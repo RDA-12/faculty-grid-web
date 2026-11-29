@@ -9,12 +9,32 @@ import {
 } from '../../../test/rtl-helper'
 import ProgramsTable from './programs-table'
 import { ProgramDegreeLevel, type Program } from '@/lib/programs/program.types'
-import { deleteProgramAction } from '@/lib/programs/programs.action'
+import {
+  deleteProgramAction,
+  updateProgramAction,
+} from '@/lib/programs/programs.action'
 import type { ActionState } from '@/lib/common/types'
 import { internalError } from '../../../test/mock/http-response/common.response'
 
 vi.mock('@/lib/programs/programs.action', () => ({
+  createProgramAction: vi.fn(),
+  updateProgramAction: vi.fn(),
   deleteProgramAction: vi.fn(),
+}))
+
+vi.mock('@/lib/faculties/faculties.hook', () => ({
+  useFaculties: vi.fn().mockReturnValue({
+    faculties: {
+      data: [{ id: 'faculty-id-0', name: 'Fakultas Ilmu Komputer' }],
+      pagination: { page: 1, pageSize: 5, total: 1 },
+    },
+  }),
+  useFaculty: vi.fn().mockReturnValue({
+    faculty: { id: 'faculty-id-0', name: 'Fakultas Ilmu Komputer' },
+    error: null,
+    isLoading: false,
+    refresh: vi.fn(),
+  }),
 }))
 
 const DEGREE_LEVEL_LABELS: Record<ProgramDegreeLevel, string> = {
@@ -105,6 +125,60 @@ describe('ProgramsTable', () => {
   })
 
   describe('Interactions', () => {
+    it('should open quick update dialog and call updateProgramAction with unchanged fields keeping dialog open', async () => {
+      vi.mocked(updateProgramAction).mockResolvedValueOnce({
+        data: {
+          ...programs[0],
+          name: 'Updated Program 0',
+        },
+      })
+      const { user } = render(<ProgramsTable programs={programs} />)
+
+      await user.click(
+        screen.getByRole('button', {
+          name: new RegExp(programs[0].name, 'i'),
+        }),
+      )
+      await user.click(screen.getByRole('menuitem', { name: /update cepat/i }))
+
+      const dialogEl = screen.getByRole('dialog', {
+        name: /perbarui program studi/i,
+      })
+      await waitFor(() => expect(dialogEl).toBeVisible())
+
+      expect(
+        within(dialogEl).getByRole('combobox', { name: 'Pilih fakultas' }),
+      ).toHaveValue('Fakultas Ilmu Komputer')
+      const inputEl = within(dialogEl).getByLabelText(/nama program studi/i)
+      expect(inputEl).toHaveValue(programs[0].name)
+
+      await user.clear(inputEl)
+      await user.type(inputEl, 'Updated Program 0')
+      await user.click(
+        within(dialogEl).getByRole('button', { name: /perbarui program/i }),
+      )
+
+      await waitFor(() =>
+        expect(updateProgramAction).toHaveBeenCalledExactlyOnceWith(
+          programs[0].id,
+          {
+            name: 'Updated Program 0',
+            facultyId: programs[0].facultyId,
+            degreeLevel: programs[0].degreeLevel,
+          },
+        ),
+      )
+
+      await waitFor(() =>
+        expect(
+          within(
+            screen.getByRole('region', { name: /notifications/i }),
+          ).getByText('Updated Program 0 berhasil diperbarui'),
+        ).toBeVisible(),
+      )
+      expect(dialogEl).toBeVisible()
+    })
+
     it('should calls deleteProgramAction when a program is deleted', async () => {
       const { user } = render(<ProgramsTable programs={programs} />)
 

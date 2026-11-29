@@ -1,10 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { getFacultyResponse } from '../../../test/mock/http-response/faculty.response'
-import { getFacultiesQuery } from './faculties.query'
+import { getFacultiesQuery, getFacultyByIdQuery } from './faculties.query'
 import type { PaginatedData } from '../common/pagination'
 import type { Faculty } from './faculty.types'
 import httpClient from '../../../test/mock/http-client'
-import type { PaginatedHTTPResponse } from '../common/http-client/common.http-client'
+import type {
+  HTTPResponse,
+  PaginatedHTTPResponse,
+} from '../common/http-client/common.http-client'
 
 describe('FacultiesQuery', () => {
   describe('getFacultiesQuery', () => {
@@ -68,6 +71,65 @@ describe('FacultiesQuery', () => {
         '/faculties',
         {},
         { search: 'lol' },
+      )
+    })
+  })
+
+  describe('getFacultyByIdQuery', () => {
+    beforeEach(() => {
+      httpClient.get.mockImplementation(
+        async (_endpoint, _options) =>
+          getFacultyResponse(
+            '/faculties/id',
+            'GET',
+            200,
+          ) as HTTPResponse<Faculty>,
+      )
+    })
+
+    it('should return error when /faculties/id returns 404', async () => {
+      const response = getFacultyResponse('/faculties/id', 'GET', 404)
+      httpClient.get.mockImplementationOnce(async () => ({
+        status: response.status,
+        error: response.error,
+      }))
+
+      const result = await getFacultyByIdQuery(httpClient, 'id')
+
+      expect(result).toMatchObject({
+        error: response.error,
+      })
+    })
+
+    it('should return error when /faculties/id failed', async () => {
+      const response = getFacultyResponse('/faculties/id', 'GET', 500)
+      httpClient.get.mockImplementationOnce(async () => ({
+        status: response.status,
+        error: response.error,
+      }))
+
+      const result = await getFacultyByIdQuery(httpClient, 'id')
+
+      expect(result).toMatchObject({
+        error: response.error,
+      })
+    })
+
+    it('should return faculty when /faculties/id success', async () => {
+      const result = await getFacultyByIdQuery(httpClient, 'id')
+
+      const expected = getFacultyResponse('/faculties/id', 'GET', 200)
+      expect(result).toMatchObject({
+        data: expected.data,
+      })
+    })
+
+    it('should call correct endpoint', async () => {
+      await getFacultyByIdQuery(httpClient, 'facultyId')
+
+      expect(httpClient.get).toHaveBeenCalledExactlyOnceWith(
+        '/faculties/facultyId',
+        {},
       )
     })
   })

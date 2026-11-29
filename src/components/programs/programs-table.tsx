@@ -7,7 +7,9 @@ import { useDeleteProgram } from '@/lib/programs/programs.hook'
 import { toast } from 'sonner'
 import { useRef } from 'react'
 import { DeleteDialog, useDeleteDialog } from '../common/delete-dialog'
+import { UpdateDialog, useUpdateDialog } from '../common/update-dialog'
 import { DataTable, type DefaultTableFeatures } from '../common/data-table'
+import ProgramForm from './program-form'
 
 const DEGREE_LEVEL_LABELS: Record<ProgramDegreeLevel, string> = {
   [ProgramDegreeLevel.bachelor]: 'S1 - Sarjana',
@@ -19,9 +21,11 @@ const columnHelper = createColumnHelper<DefaultTableFeatures, Program>()
 
 const createColumns = ({
   isDeleting,
+  onQuickUpdateClicked,
   onDeleteClicked,
 }: {
   isDeleting: (program: Program) => boolean
+  onQuickUpdateClicked?: (program: Program) => void
   onDeleteClicked?: (program: Program) => void
 }) =>
   columnHelper.columns([
@@ -49,6 +53,11 @@ const createColumns = ({
           label={row.original.name}
           detailHref={`/dashboard/programs/${row.original.id}`}
           isDeleting={isDeleting(row.original)}
+          onQuickUpdateClicked={() => {
+            if (onQuickUpdateClicked) {
+              onQuickUpdateClicked(row.original)
+            }
+          }}
           onDeleteClicked={() => {
             if (onDeleteClicked) {
               onDeleteClicked(row.original)
@@ -87,8 +96,13 @@ export default function ProgramsTable({ programs }: ProgramsTableProps) {
     },
   })
 
+  const programUpdateDialogController = useUpdateDialog<Program>()
+
   const columns = createColumns({
     isDeleting: (p) => pendingDeletion.includes(p),
+    onQuickUpdateClicked: (p) => {
+      programUpdateDialogController.open(p)
+    },
     onDeleteClicked: (p) => {
       programDeleteDialogController.open(p)
     },
@@ -102,6 +116,13 @@ export default function ProgramsTable({ programs }: ProgramsTableProps) {
         emptyMessage="Belum ada program studi yang ditambahkan"
         testId="ProgramsTable"
       />
+
+      <UpdateDialog
+        controller={programUpdateDialogController}
+        title="Perbarui Program Studi"
+      >
+        {(p) => <ProgramForm initialData={p} />}
+      </UpdateDialog>
 
       <DeleteDialog
         controller={programDeleteDialogController}

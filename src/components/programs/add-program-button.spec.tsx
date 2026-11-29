@@ -4,6 +4,7 @@ import AddProgramButton from './add-program-button'
 
 vi.mock('@/lib/programs/programs.action', () => ({
   createProgramAction: vi.fn(),
+  updateProgramAction: vi.fn(),
 }))
 
 vi.mock('@/lib/faculties/faculties.hook', () => ({
@@ -15,6 +16,12 @@ vi.mock('@/lib/faculties/faculties.hook', () => ({
       ],
       pagination: { page: 1, pageSize: 5, total: 2 },
     },
+  }),
+  useFaculty: vi.fn().mockReturnValue({
+    faculty: null,
+    error: null,
+    isLoading: false,
+    refresh: vi.fn(),
   }),
 }))
 

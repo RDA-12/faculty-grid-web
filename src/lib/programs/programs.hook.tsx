@@ -9,10 +9,15 @@ import {
 import type {
   CreateProgramRequest,
   ProgramsQueryParams,
+  UpdateProgramRequest,
 } from './programs.schema'
 import { getProgramsQuery, type GetProgramsQueryResult } from './programs.query'
 import httpClient from '../common/http-client/http-client.browser'
-import { createProgramAction, deleteProgramAction } from './programs.action'
+import {
+  createProgramAction,
+  deleteProgramAction,
+  updateProgramAction,
+} from './programs.action'
 import type { ActionState } from '../common/types'
 import type { Program } from './program.types'
 
@@ -110,5 +115,50 @@ export function useDeleteProgram(
       mutation.mutate(program)
     },
     pendingDeletion,
+  }
+}
+
+export type UpdateProgramVariables = {
+  id: string
+  data: UpdateProgramRequest
+}
+
+export function useUpdateProgram(
+  onSettled?: (
+    vars: UpdateProgramVariables,
+    res: ActionState<UpdateProgramRequest, Program>,
+  ) => void,
+) {
+  const queryClient = useQueryClient()
+  const mutationKey = ['update-program']
+
+  const mutation = useMutation({
+    mutationKey,
+    mutationFn: ({ id, data }: UpdateProgramVariables) =>
+      updateProgramAction(id, data),
+    onSettled: async (data, error, variables) => {
+      if (data && !data.error) {
+        await queryClient.invalidateQueries({ queryKey: PROGRAMS_KEY })
+      }
+      if (!onSettled) return
+      if (data) onSettled(variables, data)
+      if (error) {
+        onSettled(variables, {
+          error: { status: 500, title: 'Internal error', detail: `${error}` },
+        })
+      }
+    },
+  })
+
+  const pendingUpdate = useMutationState({
+    filters: { mutationKey, status: 'pending' },
+    select: (m) => m.state.variables as UpdateProgramVariables,
+  })
+
+  return {
+    updateProgram: (id: string, data: UpdateProgramRequest) => {
+      mutation.mutate({ id, data })
+    },
+    pendingUpdate,
   }
 }

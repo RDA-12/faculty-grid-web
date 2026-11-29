@@ -16,6 +16,10 @@ export const CreateProgramSchema = z.object({
 
 export type CreateProgramRequest = z.infer<typeof CreateProgramSchema>
 
+export const UpdateProgramSchema = CreateProgramSchema
+
+export type UpdateProgramRequest = z.infer<typeof UpdateProgramSchema>
+
 export const ProgramsQueryScheme = z
   .object({
     search: z.string().optional(),

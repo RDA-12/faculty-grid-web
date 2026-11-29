@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/input-group'
 import { ChevronDownIcon, XIcon, CheckIcon } from 'lucide-react'
 import { useDialogContentContainer } from './dialog'
+import { Spinner } from './spinner'
 
 const Combobox = ComboboxPrimitive.Root
 
@@ -56,33 +57,42 @@ function ComboboxInput({
   className,
   children,
   disabled = false,
+  isLoading = false,
   showTrigger = true,
   showClear = false,
   ...props
 }: ComboboxPrimitive.Input.Props & {
+  isLoading?: boolean
   showTrigger?: boolean
   showClear?: boolean
 }) {
+  const isDisabled = disabled || isLoading
   return (
     <InputGroup className={cn('w-auto', className)}>
       <ComboboxPrimitive.Input
-        render={<InputGroupInput disabled={disabled} />}
+        render={<InputGroupInput disabled={isDisabled} />}
         {...props}
       />
       <InputGroupAddon align="inline-end">
-        {showTrigger && (
-          <InputGroupButton
-            size="icon-xs"
-            variant="ghost"
-            asChild
-            data-slot="input-group-button"
-            className="group-has-data-[slot=combobox-clear]/input-group:hidden data-pressed:bg-transparent"
-            disabled={disabled}
-          >
-            <ComboboxTrigger />
-          </InputGroupButton>
+        {isLoading ? (
+          <Spinner />
+        ) : (
+          <>
+            {showTrigger && (
+              <InputGroupButton
+                size="icon-xs"
+                variant="ghost"
+                asChild
+                data-slot="input-group-button"
+                className="group-has-data-[slot=combobox-clear]/input-group:hidden data-pressed:bg-transparent"
+                disabled={isDisabled}
+              >
+                <ComboboxTrigger />
+              </InputGroupButton>
+            )}
+            {showClear && <ComboboxClear disabled={isDisabled} />}
+          </>
         )}
-        {showClear && <ComboboxClear disabled={disabled} />}
       </InputGroupAddon>
       {children}
     </InputGroup>

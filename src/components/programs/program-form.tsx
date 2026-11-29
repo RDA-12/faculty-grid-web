@@ -1,5 +1,6 @@
 'use client'
 
+import { useEffect, useState } from 'react'
 import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import {
@@ -12,19 +13,57 @@ import {
 import { Input } from '../ui/input'
 import { Button } from '../ui/button'
 import { Spinner } from '../ui/spinner'
-import { useCreateProgram } from '@/lib/programs/programs.hook'
+import {
+  useCreateProgram,
+  useUpdateProgram,
+} from '@/lib/programs/programs.hook'
 import {
   CreateProgramSchema,
+  UpdateProgramSchema,
   type CreateProgramRequest,
 } from '@/lib/programs/programs.schema'
+import { useFaculty } from '@/lib/faculties/faculties.hook'
+import type { Faculty } from '@/lib/faculties/faculty.types'
+import type { Program } from '@/lib/programs/program.types'
 import { toast } from 'sonner'
 import FacultiesCombobox from '../faculties/faculties-combobox'
 import ProgramDegreeSelector from './program-degree-selector'
 
+type ProgramFormProps = {
+  initialData?: Program
+}
+
 /**
- * Creates Fieldset consists of Fields to create new program
+ * Creates Fieldset consists of Fields to create or update program
  */
-export default function ProgramForm() {
+export default function ProgramForm({ initialData }: ProgramFormProps) {
+  const isUpdateMode = Boolean(initialData)
+  const [selectedFaculty, setSelectedFaculty] = useState<
+    Faculty | null | undefined
+  >(undefined)
+
+  const {
+    faculty: initialFaculty,
+    error: initialFacultyError,
+    isLoading: isLoadingInitialFaculty,
+    refresh: refreshInitialFaculty,
+  } = useFaculty(initialData?.facultyId)
+
+  useEffect(() => {
+    if (!initialFacultyError) return
+    toast.error(initialFacultyError.title, {
+      description: initialFacultyError.detail,
+      duration: Infinity,
+      position: 'top-center',
+      action: {
+        label: 'Coba lagi',
+        onClick: () => {
+          refreshInitialFaculty()
+        },
+      },
+    })
+  }, [initialFacultyError, refreshInitialFaculty])
+
   const { createProgram, pendingCreation } = useCreateProgram((_args, data) => {
     if (data.error) {
       toast.error(data.error.title, {
@@ -40,23 +79,64 @@ export default function ProgramForm() {
       })
     }
   })
+
+  const { updateProgram, pendingUpdate } = useUpdateProgram((_args, data) => {
+    if (data.error) {
+      toast.error(data.error.title, {
+        description: data.error.detail,
+        duration: Infinity,
+        position: 'top-center',
+      })
+    }
+    if (data.data) {
+      toast.success(`${data.data.name} berhasil diperbarui`, {
+        duration: Infinity,
+        position: 'top-center',
+      })
+    }
+  })
+
   const {
     register,
     handleSubmit,
     control,
     formState: { errors },
   } = useForm<CreateProgramRequest>({
-    resolver: zodResolver(CreateProgramSchema),
+    resolver: zodResolver(
+      isUpdateMode ? UpdateProgramSchema : CreateProgramSchema,
+    ),
     defaultValues: {
-      name: '',
-      facultyId: '',
-      degreeLevel: undefined,
+      name: initialData?.name ?? '',
+      facultyId: initialData?.facultyId ?? '',
+      degreeLevel: initialData?.degreeLevel ?? undefined,
     },
   })
 
+  const comboboxFaculty =
+    selectedFaculty !== undefined
+      ? selectedFaculty
+      : isUpdateMode
+        ? initialFaculty
+        : null
+  const isPending = isUpdateMode
+    ? pendingUpdate.length > 0
+    : pendingCreation.length > 0
+  const isPrefillBlocked =
+    isUpdateMode &&
+    (isLoadingInitialFaculty ||
+      (Boolean(initialFacultyError) && selectedFaculty === undefined))
+
+  const onSubmit = (data: CreateProgramRequest) => {
+    if (initialData) {
+      updateProgram(initialData.id, data)
+    } else {
+      createProgram(data)
+    }
+  }
+
   return (
     <FieldSet data-testid="ProgramForm">
-      <form onSubmit={handleSubmit(createProgram)}>
+      <form onSubmit={handleSubmit(onSubmit)}>
         <FieldGroup>
           <Field>
             <FieldLabel htmlFor="Pilih fakultas">Fakultas</FieldLabel>
@@ -65,7 +145,10 @@ export default function ProgramForm() {
               control={control}
               render={({ field }) => (
                 <FacultiesCombobox
+                  value={comboboxFaculty}
+                  isLoading={isUpdateMode && isLoadingInitialFaculty}
                   onValueChange={(faculty) => {
+                    setSelectedFaculty(faculty ?? null)
                     field.onChange(faculty?.id ?? '')
                   }}
                 />
@@ -104,11 +187,11 @@ export default function ProgramForm() {
           <Field>
             <Button
               type="submit"
-              disabled={pendingCreation.length > 0}
+              disabled={isPending || isPrefillBlocked}
               icon-data="inline-left"
             >
-              {pendingCreation.length > 0 && <Spinner />}
-              Buat program
+              {isPending && <Spinner />}
+              {isUpdateMode ? 'Perbarui program' : 'Buat program'}
             </Button>
           </Field>
         </FieldGroup>

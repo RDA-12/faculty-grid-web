@@ -15,22 +15,33 @@ import type { Faculty } from '@/lib/faculties/faculty.types'
 
 type FacultiesComboboxProps = {
   value?: Faculty | null
+  isLoading?: boolean
+  disabled?: boolean
   onValueChange?: (faculty?: Faculty | null) => void
 }
 
 export default function FacultiesCombobox({
   value,
+  isLoading = false,
+  disabled = false,
   onValueChange,
 }: FacultiesComboboxProps) {
   const [search, setSearch] = useState<string | undefined>()
   const [searchQuery] = useDebounce(search, 500)
   const { faculties } = useFaculties(undefined, { search: searchQuery })
 
+  const fetchedItems = faculties?.data ?? []
+  const items =
+    value && !fetchedItems.some((item) => item.id === value.id)
+      ? [value, ...fetchedItems]
+      : fetchedItems
+
   return (
     <Combobox<Faculty>
       autoHighlight
-      items={faculties?.data ?? []}
+      items={items}
       itemToStringLabel={(it) => it.name}
+      isItemEqualToValue={(a, b) => a.id === b.id}
       {...(value !== undefined ? { value } : {})}
       onValueChange={(e) => {
         if (onValueChange) {
@@ -42,6 +53,8 @@ export default function FacultiesCombobox({
         id="Pilih fakultas"
         aria-label="Pilih fakultas"
         placeholder="Pilih fakultas"
+        isLoading={isLoading}
+        disabled={disabled}
         showClear
         onChangeCapture={(e) => {
           const val = e.target.value

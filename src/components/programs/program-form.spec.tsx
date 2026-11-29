@@ -1,21 +1,30 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   act,
+  fireEvent,
   render,
   screen,
   waitFor,
   within,
   type UserEvent,
 } from '../../../test/rtl-helper'
-import { createProgramAction } from '@/lib/programs/programs.action'
+import {
+  createProgramAction,
+  updateProgramAction,
+} from '@/lib/programs/programs.action'
 import type { ActionState } from '@/lib/common/types'
 import { Program, ProgramDegreeLevel } from '@/lib/programs/program.types'
 import ProgramForm from './program-form'
-import type { CreateProgramRequest } from '@/lib/programs/programs.schema'
+import type {
+  CreateProgramRequest,
+  UpdateProgramRequest,
+} from '@/lib/programs/programs.schema'
 import type { Faculty } from '@/lib/faculties/faculty.types'
+import { useFaculty } from '@/lib/faculties/faculties.hook'
 
 vi.mock('@/lib/programs/programs.action', () => ({
   createProgramAction: vi.fn(),
+  updateProgramAction: vi.fn(),
 }))
 
 const faculties: Faculty[] = [
@@ -33,9 +42,24 @@ vi.mock('@/lib/faculties/faculties.hook', () => ({
       pagination: { page: 1, pageSize: 5, total: 2 },
     },
   }),
+  useFaculty: vi.fn().mockReturnValue({
+    faculty: null,
+    error: null,
+    isLoading: false,
+    refresh: vi.fn(),
+  }),
 }))
 
 describe('ProgramForm', () => {
+  beforeEach(() => {
+    vi.mocked(useFaculty).mockReturnValue({
+      faculty: null,
+      error: null,
+      isLoading: false,
+      refresh: vi.fn(),
+    })
+  })
+
   async function clickSubmit(user: UserEvent) {
     await user.click(screen.getByRole('button', { name: /buat program/i }))
   }
@@ -242,6 +266,207 @@ describe('ProgramForm', () => {
         degreeLevel: ProgramDegreeLevel.bachelor,
       }
       expect(createProgramAction).toHaveBeenCalledExactlyOnceWith(expectedArgs)
+    })
+  })
+
+  describe('Update mode', () => {
+    const initialData: Program = {
+      id: 'program-1',
+      name: 'Sistem Informasi',
+      degreeLevel: ProgramDegreeLevel.bachelor,
+      facultyId: 'faculty-1',
+    }
+
+    async function clickUpdateSubmit(user: UserEvent) {
+      await user.click(
+        screen.getByRole('button', { name: /perbarui program/i }),
+      )
+    }
+
+    it('should prefill faculty, degree level, and name fields', () => {
+      vi.mocked(useFaculty).mockReturnValue({
+        faculty: faculties[0],
+        error: null,
+        isLoading: false,
+        refresh: vi.fn(),
+      })
+
+      render(<ProgramForm initialData={initialData} />)
+
+      expect(useFaculty).toHaveBeenCalledWith(initialData.facultyId)
+      expect(
+        screen.getByRole('combobox', { name: 'Pilih fakultas' }),
+      ).toHaveValue(faculties[0].name)
+      expect(screen.getAllByText('S1 - Sarjana').length).toBeGreaterThan(0)
+      expect(screen.getByLabelText(/nama program studi/i)).toHaveValue(
+        initialData.name,
+      )
+      expect(
+        screen.getByRole('button', { name: /perbarui program/i }),
+      ).toBeVisible()
+    })
+
+    it('should disable combobox with spinner and disable save button while loading faculty', () => {
+      vi.mocked(useFaculty).mockReturnValue({
+        faculty: null,
+        error: null,
+        isLoading: true,
+        refresh: vi.fn(),
+      })
+
+      render(<ProgramForm initialData={initialData} />)
+
+      expect(
+        screen.getByRole('combobox', { name: 'Pilih fakultas' }),
+      ).toBeDisabled()
+      expect(screen.getByRole('status')).toBeVisible()
+      expect(
+        screen.getByRole('button', { name: /perbarui program/i }),
+      ).toBeDisabled()
+    })
+
+    it('should show error toast with retry action when loading faculty fails', async () => {
+      const refreshMock = vi.fn()
+      vi.mocked(useFaculty).mockReturnValue({
+        faculty: null,
+        error: {
+          status: 500,
+          title: 'Internal error',
+          detail: 'Failed to load faculty',
+        },
+        isLoading: false,
+        refresh: refreshMock,
+      })
+
+      render(<ProgramForm initialData={initialData} />)
+
+      expect(
+        screen.getByRole('button', { name: /perbarui program/i }),
+      ).toBeDisabled()
+
+      const regionEl = screen.getByRole('region', { name: /notifications/i })
+      await waitFor(() =>
+        expect(within(regionEl).getByText('Internal error')).toBeVisible(),
+      )
+      expect(within(regionEl).getByText('Failed to load faculty')).toBeVisible()
+
+      fireEvent.click(
+        within(regionEl).getByRole('button', { name: /coba lagi/i }),
+      )
+      expect(refreshMock).toHaveBeenCalledOnce()
+    })
+
+    it('should disable save button and show spinner when update is pending', async () => {
+      vi.mocked(useFaculty).mockReturnValue({
+        faculty: faculties[0],
+        error: null,
+        isLoading: false,
+        refresh: vi.fn(),
+      })
+      let resolveAction!: (
+        v: ActionState<UpdateProgramRequest, Program>,
+      ) => void
+      vi.mocked(updateProgramAction).mockImplementation(
+        () =>
+          new Promise((r) => {
+            resolveAction = r
+          }),
+      )
+
+      const { user } = render(<ProgramForm initialData={initialData} />)
+
+      await clickUpdateSubmit(user)
+
+      expect(
+        screen.getByRole('button', { name: /perbarui program/i }),
+      ).toBeDisabled()
+      expect(screen.getByRole('status')).toBeVisible()
+
+      await act(async () => {
+        resolveAction({ data: initialData })
+      })
+
+      await waitFor(() =>
+        expect(
+          screen.getByRole('button', { name: /perbarui program/i }),
+        ).not.toBeDisabled(),
+      )
+      expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    })
+
+    it('should send unchanged fields along with updated name on PUT', async () => {
+      vi.mocked(useFaculty).mockReturnValue({
+        faculty: faculties[0],
+        error: null,
+        isLoading: false,
+        refresh: vi.fn(),
+      })
+      vi.mocked(updateProgramAction).mockResolvedValueOnce({
+        data: {
+          ...initialData,
+          name: 'Teknik Informatika',
+        },
+      })
+
+      const { user } = render(<ProgramForm initialData={initialData} />)
+
+      const inputEl = screen.getByLabelText(/nama program studi/i)
+      await user.clear(inputEl)
+      await user.type(inputEl, 'Teknik Informatika')
+      await clickUpdateSubmit(user)
+
+      expect(updateProgramAction).toHaveBeenCalledExactlyOnceWith(
+        initialData.id,
+        {
+          name: 'Teknik Informatika',
+          facultyId: initialData.facultyId,
+          degreeLevel: initialData.degreeLevel,
+        },
+      )
+    })
+
+    it('should show error and success toasts on update', async () => {
+      vi.mocked(useFaculty).mockReturnValue({
+        faculty: faculties[0],
+        error: null,
+        isLoading: false,
+        refresh: vi.fn(),
+      })
+      vi.mocked(updateProgramAction)
+        .mockResolvedValueOnce({
+          error: {
+            status: 404,
+            title: 'Not found',
+            detail: 'Resource not found',
+          },
+        })
+        .mockResolvedValueOnce({
+          data: {
+            ...initialData,
+            name: 'Teknik Informatika',
+          },
+        })
+
+      const { user } = render(<ProgramForm initialData={initialData} />)
+
+      await clickUpdateSubmit(user)
+
+      const regionEl = screen.getByRole('region', { name: /notifications/i })
+      await waitFor(() =>
+        expect(within(regionEl).getByText('Not found')).toBeVisible(),
+      )
+      expect(within(regionEl).getByText('Resource not found')).toBeVisible()
+
+      const inputEl = screen.getByLabelText(/nama program studi/i)
+      await user.clear(inputEl)
+      await user.type(inputEl, 'Teknik Informatika')
+      await clickUpdateSubmit(user)
+
+      await waitFor(() =>
+        expect(
+          within(regionEl).getByText('Teknik Informatika berhasil diperbarui'),
+        ).toBeVisible(),
+      )
     })
   })
 })

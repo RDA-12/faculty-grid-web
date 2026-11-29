@@ -3,6 +3,7 @@ import {
   useCreateFaculty,
   useDeleteFaculty,
   useFaculties,
+  useFaculty,
   useUpdateFaculty,
   type UpdateFacultyVariables,
 } from './faculties.hook'
@@ -10,7 +11,9 @@ import type { PaginatedData } from '../common/pagination'
 import type { Faculty } from './faculty.types'
 import {
   getFacultiesQuery,
+  getFacultyByIdQuery,
   type GetFacultiesQueryResult,
+  type GetFacultyByIdQueryResult,
 } from './faculties.query'
 import { act, waitFor } from '@testing-library/react'
 import { internalError } from '../../../test/mock/http-response/common.response'
@@ -36,6 +39,9 @@ vi.mock('./faculties.query', () => ({
         pageSize: 10,
       },
     },
+  }),
+  getFacultyByIdQuery: vi.fn().mockResolvedValue({
+    data: { id: 'id', name: 'name' },
   }),
 }))
 vi.mock('./faculties.action', () => ({
@@ -450,6 +456,76 @@ describe('FacultiesHook', () => {
       result.current.updateFaculty('id', { name: 'updated faculty' })
 
       await waitFor(() => expect(getFacultiesQuery).toHaveBeenCalledOnce())
+    })
+  })
+
+  describe('useFaculty', () => {
+    it('should not run getFacultyByIdQuery when id is undefined or null', () => {
+      renderHook(() => useFaculty(undefined))
+      renderHook(() => useFaculty(null))
+
+      expect(getFacultyByIdQuery).not.toHaveBeenCalled()
+    })
+
+    it('should run getFacultyByIdQuery with id and return faculty', async () => {
+      const { result } = renderHook(() => useFaculty('faculty-1'))
+
+      expect(getFacultyByIdQuery).toHaveBeenCalledExactlyOnceWith(
+        expect.anything(),
+        'faculty-1',
+      )
+      await waitFor(() =>
+        expect(result.current.faculty).toStrictEqual({
+          id: 'id',
+          name: 'name',
+        }),
+      )
+    })
+
+    it('should set error when getFacultyByIdQuery fails', async () => {
+      vi.mocked(getFacultyByIdQuery).mockResolvedValueOnce({
+        error: { status: 404, title: 'Not found', detail: 'Not found' },
+      })
+
+      const { result } = renderHook(() => useFaculty('faculty-1'))
+
+      await waitFor(() => expect(result.current.isLoading).toBeFalsy())
+      expect(result.current.error).toStrictEqual({
+        status: 404,
+        title: 'Not found',
+        detail: 'Not found',
+      })
+    })
+
+    it('should refetch and clear error when refresh is called', async () => {
+      let resolve!: (v: GetFacultyByIdQueryResult) => void
+      vi.mocked(getFacultyByIdQuery).mockResolvedValueOnce({
+        error: { status: 500, ...internalError.error },
+      })
+      vi.mocked(getFacultyByIdQuery).mockImplementationOnce(
+        () =>
+          new Promise((r) => {
+            resolve = r
+          }),
+      )
+
+      const { result } = renderHook(() => useFaculty('faculty-1'))
+      await waitFor(() => expect(result.current.error).toBeTruthy())
+
+      result.current.refresh()
+
+      await waitFor(() => expect(result.current.isLoading).toBeTruthy())
+      expect(result.current.error).toBeNull()
+
+      await act(async () => {
+        resolve({ data: { id: 'faculty-1', name: 'Fakultas Teknik' } })
+      })
+
+      await waitFor(() => expect(result.current.isLoading).toBeFalsy())
+      expect(result.current.faculty).toStrictEqual({
+        id: 'faculty-1',
+        name: 'Fakultas Teknik',
+      })
     })
   })
 })

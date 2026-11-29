@@ -3,6 +3,8 @@ import {
   useCreateProgram,
   useDeleteProgram,
   usePrograms,
+  useUpdateProgram,
+  type UpdateProgramVariables,
 } from './programs.hook'
 import type { PaginatedData } from '../common/pagination'
 import { ProgramDegreeLevel, type Program } from './program.types'
@@ -10,8 +12,15 @@ import { getProgramsQuery, type GetProgramsQueryResult } from './programs.query'
 import { act, waitFor } from '@testing-library/react'
 import { internalError } from '../../../test/mock/http-response/common.response'
 import { renderHook } from '../../../test/rtl-helper'
-import { createProgramAction, deleteProgramAction } from './programs.action'
-import type { CreateProgramRequest } from './programs.schema'
+import {
+  createProgramAction,
+  deleteProgramAction,
+  updateProgramAction,
+} from './programs.action'
+import type {
+  CreateProgramRequest,
+  UpdateProgramRequest,
+} from './programs.schema'
 import type { ActionState } from '../common/types'
 
 vi.mock('./programs.query', () => ({
@@ -38,6 +47,14 @@ vi.mock('./programs.action', () => ({
     data: {
       id: 'id',
       name: 'name',
+      degreeLevel: 'bachelor',
+      facultyId: 'faculty-id',
+    },
+  }),
+  updateProgramAction: vi.fn().mockResolvedValue({
+    data: {
+      id: 'id',
+      name: 'updated name',
       degreeLevel: 'bachelor',
       facultyId: 'faculty-id',
     },
@@ -307,6 +324,115 @@ describe('ProgramsHook', () => {
       result.current.deleteProgram(expectedArgs)
 
       await waitFor(() => expect(receivedData).toStrictEqual(expectedData))
+    })
+  })
+
+  describe('useUpdateProgram', () => {
+    const updateRequest: UpdateProgramRequest = {
+      name: 'updated name',
+      facultyId: 'faculty-id',
+      degreeLevel: ProgramDegreeLevel.bachelor,
+    }
+
+    it('should call updateProgramAction once', async () => {
+      const { result } = renderHook(() => useUpdateProgram())
+
+      result.current.updateProgram('id', updateRequest)
+
+      await waitFor(() =>
+        expect(updateProgramAction).toHaveBeenCalledExactlyOnceWith(
+          'id',
+          updateRequest,
+        ),
+      )
+    })
+
+    it('should call onSettled when success', async () => {
+      const expectedData: ActionState<UpdateProgramRequest, Program> = {
+        data: {
+          id: 'id',
+          ...updateRequest,
+        },
+      }
+      vi.mocked(updateProgramAction).mockResolvedValueOnce(expectedData)
+      const expectedArgs: UpdateProgramVariables = {
+        id: 'id',
+        data: updateRequest,
+      }
+      let receivedArgs: UpdateProgramVariables
+      let receivedData: ActionState<UpdateProgramRequest, Program>
+      const { result } = renderHook(() =>
+        useUpdateProgram((args, data) => {
+          receivedArgs = args
+          receivedData = data
+        }),
+      )
+
+      result.current.updateProgram(expectedArgs.id, expectedArgs.data)
+
+      await waitFor(() => expect(receivedArgs).toStrictEqual(expectedArgs))
+      await waitFor(() => expect(receivedData).toStrictEqual(expectedData))
+    })
+
+    it('should call onSettled when failed', async () => {
+      const expectedData: ActionState<UpdateProgramRequest, Program> = {
+        error: {
+          status: 500,
+          ...internalError.error,
+        },
+      }
+      vi.mocked(updateProgramAction).mockResolvedValueOnce(expectedData)
+      const expectedArgs: UpdateProgramVariables = {
+        id: 'id',
+        data: updateRequest,
+      }
+      let receivedArgs: UpdateProgramVariables
+      let receivedData: ActionState<UpdateProgramRequest, Program>
+      const { result } = renderHook(() =>
+        useUpdateProgram((args, data) => {
+          receivedArgs = args
+          receivedData = data
+        }),
+      )
+
+      result.current.updateProgram(expectedArgs.id, expectedArgs.data)
+
+      await waitFor(() => expect(receivedArgs).toStrictEqual(expectedArgs))
+      await waitFor(() => expect(receivedData).toStrictEqual(expectedData))
+    })
+
+    it('should track pendingUpdate while mutation is pending', async () => {
+      let resolve!: (v: ActionState<UpdateProgramRequest, Program>) => void
+      vi.mocked(updateProgramAction).mockImplementationOnce(
+        () =>
+          new Promise((r) => {
+            resolve = r
+          }),
+      )
+      const { result } = renderHook(() => useUpdateProgram())
+
+      expect(result.current.pendingUpdate.length).toBe(0)
+
+      act(() => {
+        result.current.updateProgram('id', updateRequest)
+      })
+
+      await waitFor(() => expect(result.current.pendingUpdate.length).toBe(1))
+
+      await act(async () => {
+        resolve({ data: programs.data[0]! })
+      })
+
+      await waitFor(() => expect(result.current.pendingUpdate.length).toBe(0))
+    })
+
+    it('should call getProgramsQuery once when success', async () => {
+      renderHook(() => usePrograms())
+      const { result } = renderHook(() => useUpdateProgram())
+
+      result.current.updateProgram('id', updateRequest)
+
+      await waitFor(() => expect(getProgramsQuery).toHaveBeenCalledOnce())
     })
   })
 })

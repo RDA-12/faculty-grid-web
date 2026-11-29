@@ -1,5 +1,6 @@
 'use client'
 
+import { useCallback } from 'react'
 import {
   useQuery,
   useMutation,
@@ -13,6 +14,7 @@ import type {
 } from './faculties.schema'
 import {
   getFacultiesQuery,
+  getFacultyByIdQuery,
   type GetFacultiesQueryResult,
 } from './faculties.query'
 import httpClient from '../common/http-client/http-client.browser'
@@ -43,6 +45,25 @@ export function useFaculties(
     refresh: () => {
       void refetch()
     },
+  }
+}
+
+export function useFaculty(id?: string | null) {
+  const { data, isFetching, refetch } = useQuery({
+    queryKey: [...FACULTIES_KEY, id],
+    queryFn: () => getFacultyByIdQuery(httpClient, id!),
+    enabled: Boolean(id),
+  })
+
+  const refresh = useCallback(() => {
+    void refetch()
+  }, [refetch])
+
+  return {
+    faculty: data?.data ?? null,
+    error: isFetching ? null : (data?.error ?? null),
+    isLoading: isFetching,
+    refresh,
   }
 }
 

@@ -32,6 +32,8 @@ vi.mock('@/lib/programs/programs.query', () => ({
   }),
 }))
 vi.mock('@/lib/programs/programs.action', () => ({
+  createProgramAction: vi.fn(),
+  updateProgramAction: vi.fn(),
   deleteProgramAction: vi.fn(),
 }))
 
