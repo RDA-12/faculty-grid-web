@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { useCourses, useCreateCourse } from './courses.hook'
+import { useCourses, useCreateCourse, useDeleteCourse } from './courses.hook'
 import type { PaginatedData } from '../common/pagination'
 import { CourseType, type Course } from './course.types'
 import { getCoursesQuery, type GetCoursesQueryResult } from './courses.query'
 import { internalError } from '../../../test/mock/http-response/common.response'
 import { act, renderHook, waitFor } from '../../../test/rtl-helper'
-import { createCourseAction } from './courses.action'
+import { createCourseAction, deleteCourseAction } from './courses.action'
 import type { CreateCourseRequest } from './courses.schema'
 import type { ActionState } from '../common/types'
 
@@ -42,6 +42,9 @@ vi.mock('./courses.action', () => ({
       courseType: 'mandatory',
       programId: 'program-1',
     },
+  }),
+  deleteCourseAction: vi.fn().mockResolvedValue({
+    data: true,
   }),
 }))
 
@@ -266,6 +269,123 @@ describe('CourseHook', () => {
 
       await waitFor(() =>
         expect(result.current.pendingCreation).toStrictEqual([]),
+      )
+    })
+  })
+
+  describe('useDeleteCourse', () => {
+    it('should call deleteCourseAction once', async () => {
+      const { result } = renderHook(() => useDeleteCourse())
+
+      result.current.deleteCourse({
+        id: 'id',
+        code: 'IF101',
+        name: 'Algoritma dan Pemrograman',
+        credits: 3,
+        semester: 1,
+        courseType: CourseType.mandatory,
+        programId: 'program-1',
+      })
+
+      await waitFor(() =>
+        expect(deleteCourseAction).toHaveBeenCalledExactlyOnceWith('id'),
+      )
+    })
+
+    it('should call onSettled when success', async () => {
+      const expectedData: ActionState<string, boolean> = {
+        data: true,
+      }
+      vi.mocked(deleteCourseAction).mockResolvedValueOnce(expectedData)
+      const expectedArgs: Course = {
+        id: 'id',
+        code: 'IF101',
+        name: 'Algoritma dan Pemrograman',
+        credits: 3,
+        semester: 1,
+        courseType: CourseType.mandatory,
+        programId: 'program-1',
+      }
+      let receivedArgs: Course
+      let receivedData: ActionState<string, boolean>
+      const { result } = renderHook(() =>
+        useDeleteCourse((args, data) => {
+          receivedArgs = args
+          receivedData = data
+        }),
+      )
+
+      result.current.deleteCourse(expectedArgs)
+
+      await waitFor(() => expect(receivedArgs).toStrictEqual(expectedArgs))
+      await waitFor(() => expect(receivedData).toStrictEqual(expectedData))
+    })
+
+    it('should call onSettled when failed', async () => {
+      const expectedData: ActionState<string, boolean> = {
+        error: {
+          status: 500,
+          ...internalError.error,
+        },
+      }
+      vi.mocked(deleteCourseAction).mockResolvedValueOnce(expectedData)
+      const expectedArgs: Course = {
+        id: 'id',
+        code: 'IF101',
+        name: 'Algoritma dan Pemrograman',
+        credits: 3,
+        semester: 1,
+        courseType: CourseType.mandatory,
+        programId: 'program-1',
+      }
+      let receivedData: ActionState<string, boolean>
+      const { result } = renderHook(() =>
+        useDeleteCourse((_args, data) => {
+          receivedData = data
+        }),
+      )
+
+      result.current.deleteCourse(expectedArgs)
+
+      await waitFor(() => expect(receivedData).toStrictEqual(expectedData))
+    })
+
+    it('should track pendingDeletion while mutation is pending', async () => {
+      let resolve!: (v: ActionState<string, boolean>) => void
+      vi.mocked(deleteCourseAction).mockImplementationOnce(
+        () =>
+          new Promise((r) => {
+            resolve = r
+          }),
+      )
+
+      const course: Course = {
+        id: 'id',
+        code: 'IF101',
+        name: 'Algoritma dan Pemrograman',
+        credits: 3,
+        semester: 1,
+        courseType: CourseType.mandatory,
+        programId: 'program-1',
+      }
+      const { result } = renderHook(() => useDeleteCourse())
+
+      expect(result.current.pendingDeletion).toStrictEqual([])
+
+      act(() => {
+        result.current.deleteCourse(course)
+      })
+
+      await waitFor(() =>
+        expect(result.current.pendingDeletion).toStrictEqual([course]),
+      )
+
+      await act(async () => {
+        resolve({ data: true })
+      })
+
+      await waitFor(() =>
+        expect(result.current.pendingDeletion).toStrictEqual([]),
       )
     })
   })

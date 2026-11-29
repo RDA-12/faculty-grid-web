@@ -3,6 +3,10 @@
 import { createColumnHelper } from '@tanstack/react-table'
 import { CourseType, type Course } from '@/lib/courses/course.types'
 import RowActions from '../common/row-actions'
+import { useDeleteCourse } from '@/lib/courses/courses.hook'
+import { toast } from 'sonner'
+import { useRef } from 'react'
+import { DeleteDialog, useDeleteDialog } from '../common/delete-dialog'
 import { DataTable, type DefaultTableFeatures } from '../common/data-table'
 
 const COURSE_TYPE_LABELS: Record<CourseType, string> = {
@@ -12,55 +16,104 @@ const COURSE_TYPE_LABELS: Record<CourseType, string> = {
 
 const columnHelper = createColumnHelper<DefaultTableFeatures, Course>()
 
-const columns = columnHelper.columns([
-  columnHelper.display({
-    id: 'number',
-    header: '#',
-    cell: ({ row }) => {
-      const displayIndex = row.getDisplayIndex()
-      return displayIndex === -1 ? '' : displayIndex + 1
-    },
-  }),
-  columnHelper.accessor('code', {
-    id: 'code',
-    header: 'Kode',
-  }),
-  columnHelper.accessor('name', {
-    id: 'name',
-    header: 'Nama Mata Kuliah',
-  }),
-  columnHelper.accessor('courseType', {
-    id: 'courseType',
-    header: 'Jenis',
-    cell: ({ getValue }) => COURSE_TYPE_LABELS[getValue()],
-  }),
-  columnHelper.display({
-    id: 'semesterCredits',
-    header: 'Semester (SKS)',
-    cell: ({ row }) => `${row.original.semester} (${row.original.credits})`,
-  }),
-  columnHelper.display({
-    id: 'actions',
-    cell: ({ row }) => (
-      <RowActions
-        label={row.original.name}
-        detailHref={`/dashboard/courses/${row.original.id}`}
-      />
-    ),
-  }),
-])
+const createColumns = ({
+  isDeleting,
+  onDeleteClicked,
+}: {
+  isDeleting: (course: Course) => boolean
+  onDeleteClicked?: (course: Course) => void
+}) =>
+  columnHelper.columns([
+    columnHelper.display({
+      id: 'number',
+      header: '#',
+      cell: ({ row }) => {
+        const displayIndex = row.getDisplayIndex()
+        return displayIndex === -1 ? '' : displayIndex + 1
+      },
+    }),
+    columnHelper.accessor('code', {
+      id: 'code',
+      header: 'Kode',
+    }),
+    columnHelper.accessor('name', {
+      id: 'name',
+      header: 'Nama Mata Kuliah',
+    }),
+    columnHelper.accessor('courseType', {
+      id: 'courseType',
+      header: 'Jenis',
+      cell: ({ getValue }) => COURSE_TYPE_LABELS[getValue()],
+    }),
+    columnHelper.display({
+      id: 'semesterCredits',
+      header: 'Semester (SKS)',
+      cell: ({ row }) => `${row.original.semester} (${row.original.credits})`,
+    }),
+    columnHelper.display({
+      id: 'actions',
+      cell: ({ row }) => (
+        <RowActions
+          label={row.original.name}
+          detailHref={`/dashboard/courses/${row.original.id}`}
+          isDeleting={isDeleting(row.original)}
+          onDeleteClicked={() => {
+            if (onDeleteClicked) {
+              onDeleteClicked(row.original)
+            }
+          }}
+        />
+      ),
+    }),
+  ])
 
 type CoursesTableProps = {
   courses: Course[]
 }
 
 export default function CoursesTable({ courses }: CoursesTableProps) {
+  // Track course id to its loading toast id
+  const pendingDeletionRecord = useRef<Record<string, string | number>>({})
+  const { deleteCourse, pendingDeletion } = useDeleteCourse((course, data) => {
+    const loadingToastId = pendingDeletionRecord.current[course.id]
+    toast.dismiss(loadingToastId)
+    if (data.data) {
+      toast.success(`${course.name} berhasil dihapus`)
+    }
+    if (data.error) {
+      toast.error(data.error.title, { description: data.error.detail })
+    }
+  })
+
+  const courseDeleteDialogController = useDeleteDialog<Course>({
+    onDeleted(c) {
+      const toastId = toast.loading(`Menghapus ${c.name}...`)
+      pendingDeletionRecord.current[c.id] = toastId
+      deleteCourse(c)
+    },
+  })
+
+  const columns = createColumns({
+    isDeleting: (c) => pendingDeletion.includes(c),
+    onDeleteClicked: (c) => {
+      courseDeleteDialogController.open(c)
+    },
+  })
+
   return (
-    <DataTable
-      columns={columns}
-      data={courses}
-      emptyMessage="Belum ada mata kuliah yang ditambahkan"
-      testId="CoursesTable"
-    />
+    <>
+      <DataTable
+        columns={columns}
+        data={courses}
+        emptyMessage="Belum ada mata kuliah yang ditambahkan"
+        testId="CoursesTable"
+      />
+
+      <DeleteDialog
+        controller={courseDeleteDialogController}
+        accessKey="name"
+        entityName="mata kuliah"
+      />
+    </>
   )
 }

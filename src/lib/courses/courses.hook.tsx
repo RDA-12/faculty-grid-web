@@ -7,7 +7,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import type { CreateCourseRequest, CoursesQueryParams } from './courses.schema'
-import { createCourseAction } from './courses.action'
+import { createCourseAction, deleteCourseAction } from './courses.action'
 import { getCoursesQuery, type GetCoursesQueryResult } from './courses.query'
 import httpClient from '../common/http-client/http-client.browser'
 import type { ActionState } from '../common/types'
@@ -71,5 +71,41 @@ export function useCreateCourse(
       mutation.mutate(args)
     },
     pendingCreation,
+  }
+}
+
+export function useDeleteCourse(
+  onSettled?: (vars: Course, res: ActionState<string, boolean>) => void,
+) {
+  const queryClient = useQueryClient()
+  const mutationKey = ['delete-course']
+
+  const mutation = useMutation({
+    mutationKey,
+    mutationFn: (course: Course) => deleteCourseAction(course.id),
+    onSettled: async (data, error, variables) => {
+      if (data && !data.error) {
+        await queryClient.invalidateQueries({ queryKey: COURSES_KEY })
+      }
+      if (!onSettled) return
+      if (data) onSettled(variables, data)
+      if (error) {
+        onSettled(variables, {
+          error: { status: 500, title: 'Internal error', detail: `${error}` },
+        })
+      }
+    },
+  })
+
+  const pendingDeletion = useMutationState({
+    filters: { mutationKey, status: 'pending' },
+    select: (m) => m.state.variables as Course,
+  })
+
+  return {
+    deleteCourse: (course: Course) => {
+      mutation.mutate(course)
+    },
+    pendingDeletion,
   }
 }

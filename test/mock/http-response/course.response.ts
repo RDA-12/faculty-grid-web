@@ -7,7 +7,7 @@ import {
 } from './common.response'
 import { CourseType, type Course } from '../../../src/lib/courses/course.types'
 
-type CourseEndpoint = '/courses'
+type CourseEndpoint = '/courses' | '/courses/id'
 
 const courseResponse: HTTPEndpointResponseMock<CourseEndpoint, Course> = {
   '/courses': {
@@ -52,6 +52,22 @@ const courseResponse: HTTPEndpointResponseMock<CourseEndpoint, Course> = {
           pageSize: 5,
           total: 5,
         },
+      },
+      401: {
+        status: 401,
+        error: {
+          title: 'Provided credential is invalid',
+          detail: 'Email/password/both is invalid. Please check again',
+        },
+      },
+      500: internalError,
+    },
+  },
+  '/courses/id': {
+    DELETE: {
+      204: {
+        status: 204,
+        data: undefined,
       },
       401: {
         status: 401,

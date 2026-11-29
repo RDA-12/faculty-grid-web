@@ -31,6 +31,9 @@ vi.mock('@/lib/courses/courses.query', () => ({
     },
   }),
 }))
+vi.mock('@/lib/courses/courses.action', () => ({
+  deleteCourseAction: vi.fn(),
+}))
 
 describe('CoursesList', () => {
   const initialData: PaginatedData<Course> = {
