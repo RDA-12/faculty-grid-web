@@ -55,7 +55,7 @@ export type PaginatedHTTPResponse<T> = {
 
 export type HTTPOptions = {
   headers?: Record<string, any>
-  json?: Record<string, string>
+  json?: Record<string, any>
 }
 
 export function createHttpClient(axios: Axios) {

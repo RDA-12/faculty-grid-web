@@ -1,0 +1,20 @@
+export enum CourseType {
+  mandatory = 'mandatory',
+  elective = 'elective',
+}
+
+export type Course = {
+  id: string
+  code: string
+  name: string
+  /** Total SKS */
+  credits: number
+  /**
+   * Semester when this course is offered
+   *
+   * Could be 1 to 16
+   */
+  semester: number
+  courseType: CourseType
+  programId: string
+}

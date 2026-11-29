@@ -1,0 +1,294 @@
+import { describe, expect, it, vi } from 'vitest'
+import {
+  act,
+  render,
+  screen,
+  waitFor,
+  within,
+  type UserEvent,
+} from '../../../test/rtl-helper'
+import { createCourseAction } from '@/lib/courses/courses.action'
+import type { ActionState } from '@/lib/common/types'
+import { CourseType, type Course } from '@/lib/courses/course.types'
+import CourseForm from './course-form'
+import type { CreateCourseRequest } from '@/lib/courses/courses.schema'
+import { ProgramDegreeLevel, type Program } from '@/lib/programs/program.types'
+
+vi.mock('@/lib/courses/courses.action', () => ({
+  createCourseAction: vi.fn(),
+}))
+
+const programs: Program[] = [
+  {
+    id: 'program-1',
+    name: 'Sistem Informasi',
+    facultyId: 'faculty-1',
+    degreeLevel: ProgramDegreeLevel.bachelor,
+  },
+]
+
+vi.mock('@/lib/programs/programs.hook', () => ({
+  usePrograms: vi.fn().mockReturnValue({
+    programs: {
+      data: [
+        {
+          id: 'program-1',
+          name: 'Sistem Informasi',
+          facultyId: 'faculty-1',
+          degreeLevel: 'bachelor',
+        },
+      ],
+      pagination: { page: 1, pageSize: 5, total: 1 },
+    },
+  }),
+}))
+
+describe('CourseForm', () => {
+  async function clickSubmit(user: UserEvent) {
+    await user.click(screen.getByRole('button', { name: /buat mata kuliah/i }))
+  }
+
+  async function selectProgram(user: UserEvent, programName: string) {
+    await user.click(
+      screen.getByRole('combobox', { name: 'Pilih program studi' }),
+    )
+    await user.click(screen.getByRole('option', { name: programName }))
+  }
+
+  async function inputCode(user: UserEvent, code: string) {
+    const inputEl = screen.getByLabelText(/kode mata kuliah/i)
+    await user.type(inputEl, code)
+    return inputEl
+  }
+
+  async function inputName(user: UserEvent, name: string) {
+    const inputEl = screen.getByLabelText(/nama mata kuliah/i)
+    await user.type(inputEl, name)
+    return inputEl
+  }
+
+  async function inputCredits(user: UserEvent, credits: string) {
+    const inputEl = screen.getByLabelText(/sks/i)
+    await user.type(inputEl, credits)
+    return inputEl
+  }
+
+  async function inputSemester(user: UserEvent, semester: string) {
+    const inputEl = screen.getByLabelText(/semester/i)
+    await user.type(inputEl, semester)
+    return inputEl
+  }
+
+  async function selectCourseType(user: UserEvent, typeName: string) {
+    await user.click(
+      screen.getByRole('combobox', { name: /jenis mata kuliah/i }),
+    )
+    await user.click(screen.getByRole('option', { name: typeName }))
+  }
+
+  describe('Render', () => {
+    it('should show all fields with ProgramsCombobox first', () => {
+      render(<CourseForm />)
+
+      const programEl = screen.getByRole('combobox', {
+        name: 'Pilih program studi',
+      })
+      const codeEl = screen.getByLabelText(/kode mata kuliah/i)
+      const nameEl = screen.getByLabelText(/nama mata kuliah/i)
+      const creditsEl = screen.getByLabelText(/sks/i)
+      const semesterEl = screen.getByLabelText(/semester/i)
+      const typeEl = screen.getByRole('combobox', {
+        name: /jenis mata kuliah/i,
+      })
+
+      expect(programEl).toBeVisible()
+      expect(codeEl).toBeVisible()
+      expect(screen.getByPlaceholderText('IF101')).toBeVisible()
+      expect(nameEl).toBeVisible()
+      expect(
+        screen.getByPlaceholderText('Algoritma dan Pemrograman'),
+      ).toBeVisible()
+      expect(creditsEl).toBeVisible()
+      expect(screen.getByPlaceholderText('3')).toBeVisible()
+      expect(semesterEl).toBeVisible()
+      expect(screen.getByPlaceholderText('1')).toBeVisible()
+      expect(typeEl).toBeVisible()
+      expect(
+        screen.getByRole('button', { name: /buat mata kuliah/i }),
+      ).toBeVisible()
+
+      expect(
+        programEl.compareDocumentPosition(codeEl) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
+    })
+
+    it('should disable save button and show spinner when pending', async () => {
+      let resolveAction!: (v: ActionState<unknown, Course>) => void
+      vi.mocked(createCourseAction).mockImplementation(
+        () =>
+          new Promise((r) => {
+            resolveAction = r
+          }),
+      )
+
+      const { user } = render(<CourseForm />)
+
+      await selectProgram(user, programs[0].name)
+      await inputCode(user, 'IF101')
+      await inputName(user, 'Algoritma dan Pemrograman')
+      await inputCredits(user, '3')
+      await inputSemester(user, '1')
+      await selectCourseType(user, 'Wajib')
+      await clickSubmit(user)
+
+      expect(
+        screen.getByRole('button', { name: /buat mata kuliah/i }),
+      ).toBeDisabled()
+      expect(screen.getByRole('status')).toBeVisible()
+
+      await act(async () => {
+        resolveAction({
+          data: {
+            id: 'id',
+            programId: programs[0].id,
+            code: 'IF101',
+            name: 'Algoritma dan Pemrograman',
+            credits: 3,
+            semester: 1,
+            courseType: CourseType.mandatory,
+          },
+        })
+      })
+
+      await waitFor(() =>
+        expect(
+          screen.getByRole('button', { name: /buat mata kuliah/i }),
+        ).not.toBeDisabled(),
+      )
+      expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    })
+
+    it('should show validation errors when submit with empty form', async () => {
+      const { user } = render(<CourseForm />)
+
+      await clickSubmit(user)
+
+      const errorMessages = screen.getAllByText('Wajib diisi')
+      expect(errorMessages.length).toBeGreaterThan(0)
+    })
+
+    it('should show validation errors for out-of-range credits and semester', async () => {
+      const { user } = render(<CourseForm />)
+
+      await selectProgram(user, programs[0].name)
+      await inputCode(user, 'IF101')
+      await inputName(user, 'Algoritma dan Pemrograman')
+      await inputCredits(user, '0')
+      await inputSemester(user, '17')
+      await selectCourseType(user, 'Wajib')
+      await clickSubmit(user)
+
+      expect(screen.getByText('Minimal 1')).toBeVisible()
+      expect(screen.getByText('Maksimal 16')).toBeVisible()
+    })
+
+    it('should show error toast when createCourseAction is failed', async () => {
+      vi.mocked(createCourseAction).mockResolvedValue({
+        error: {
+          status: 401,
+          title: 'Error title',
+          detail: 'Error detail',
+        },
+      })
+
+      const { user } = render(<CourseForm />)
+
+      await selectProgram(user, programs[0].name)
+      await inputCode(user, 'IF101')
+      await inputName(user, 'Algoritma dan Pemrograman')
+      await inputCredits(user, '3')
+      await inputSemester(user, '1')
+      await selectCourseType(user, 'Wajib')
+      await clickSubmit(user)
+
+      const regionEl = screen.getByRole('region', { name: /notifications/i })
+      await waitFor(() =>
+        expect(within(regionEl).getByText('Error title')).toBeVisible(),
+      )
+      await waitFor(() =>
+        expect(within(regionEl).getByText('Error detail')).toBeVisible(),
+      )
+    })
+
+    it('should show success toast when createCourseAction is success', async () => {
+      vi.mocked(createCourseAction).mockResolvedValue({
+        data: {
+          id: 'id',
+          programId: programs[0].id,
+          code: 'IF101',
+          name: 'Algoritma dan Pemrograman',
+          credits: 3,
+          semester: 1,
+          courseType: CourseType.mandatory,
+        },
+      })
+
+      const { user } = render(<CourseForm />)
+
+      await selectProgram(user, programs[0].name)
+      await inputCode(user, 'IF101')
+      await inputName(user, 'Algoritma dan Pemrograman')
+      await inputCredits(user, '3')
+      await inputSemester(user, '1')
+      await selectCourseType(user, 'Wajib')
+      await clickSubmit(user)
+
+      await waitFor(() =>
+        expect(
+          within(
+            screen.getByRole('region', { name: /notifications/i }),
+          ).getByText('Algoritma dan Pemrograman berhasil dibuat'),
+        ).toBeVisible(),
+      )
+    })
+  })
+
+  describe('Interactions', () => {
+    it('allows inputting course fields', async () => {
+      const { user } = render(<CourseForm />)
+
+      const codeEl = await inputCode(user, 'IF202')
+      const nameEl = await inputName(user, 'Struktur Data')
+      const creditsEl = await inputCredits(user, '4')
+      const semesterEl = await inputSemester(user, '3')
+
+      expect(codeEl).toHaveValue('IF202')
+      expect(nameEl).toHaveValue('Struktur Data')
+      expect(creditsEl).toHaveValue(4)
+      expect(semesterEl).toHaveValue(3)
+    })
+
+    it('should call createCourseAction with correct data', async () => {
+      const { user } = render(<CourseForm />)
+
+      await selectProgram(user, programs[0].name)
+      await inputCode(user, 'IF101')
+      await inputName(user, 'Algoritma dan Pemrograman')
+      await inputCredits(user, '3')
+      await inputSemester(user, '1')
+      await selectCourseType(user, 'Pilihan')
+      await clickSubmit(user)
+
+      const expectedArgs: CreateCourseRequest = {
+        programId: programs[0].id,
+        code: 'IF101',
+        name: 'Algoritma dan Pemrograman',
+        credits: 3,
+        semester: 1,
+        courseType: CourseType.elective,
+      }
+      expect(createCourseAction).toHaveBeenCalledExactlyOnceWith(expectedArgs)
+    })
+  })
+})

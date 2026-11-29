@@ -26,6 +26,7 @@ export function DashboardSidebar() {
             label="Jabatan Fungsional"
           />
           <NavItem href="/dashboard/lecturers" label="Dosen" />
+          <NavItem href="/dashboard/courses" label="Mata Kuliah" />
         </div>
       </CardContent>
     </Card>
