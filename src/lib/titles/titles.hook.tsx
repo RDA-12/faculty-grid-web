@@ -6,8 +6,16 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
-import type { CreateTitleRequest, TitlesQueryParams } from './titles.schema'
-import { createTitleAction, deleteTitleAction } from './titles.action'
+import type {
+  CreateTitleRequest,
+  TitlesQueryParams,
+  UpdateTitleRequest,
+} from './titles.schema'
+import {
+  createTitleAction,
+  deleteTitleAction,
+  updateTitleAction,
+} from './titles.action'
 import { getTitlesQuery, type GetTitlesQueryResult } from './titles.query'
 import httpClient from '../common/http-client/http-client.browser'
 import type { ActionState } from '../common/types'
@@ -107,5 +115,50 @@ export function useDeleteTitle(
       mutation.mutate(title)
     },
     pendingDeletion,
+  }
+}
+
+export type UpdateTitleVariables = {
+  id: string
+  data: UpdateTitleRequest
+}
+
+export function useUpdateTitle(
+  onSettled?: (
+    vars: UpdateTitleVariables,
+    res: ActionState<UpdateTitleRequest, Title>,
+  ) => void,
+) {
+  const queryClient = useQueryClient()
+  const mutationKey = ['update-title']
+
+  const mutation = useMutation({
+    mutationKey,
+    mutationFn: ({ id, data }: UpdateTitleVariables) =>
+      updateTitleAction(id, data),
+    onSettled: async (data, error, variables) => {
+      if (data && !data.error) {
+        await queryClient.invalidateQueries({ queryKey: TITLES_KEY })
+      }
+      if (!onSettled) return
+      if (data) onSettled(variables, data)
+      if (error) {
+        onSettled(variables, {
+          error: { status: 500, title: 'Internal error', detail: `${error}` },
+        })
+      }
+    },
+  })
+
+  const pendingUpdate = useMutationState({
+    filters: { mutationKey, status: 'pending' },
+    select: (m) => m.state.variables as UpdateTitleVariables,
+  })
+
+  return {
+    updateTitle: (id: string, data: UpdateTitleRequest) => {
+      mutation.mutate({ id, data })
+    },
+    pendingUpdate,
   }
 }

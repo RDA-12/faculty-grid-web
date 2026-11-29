@@ -1,12 +1,22 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { useCreateTitle, useDeleteTitle, useTitles } from './titles.hook'
+import {
+  useCreateTitle,
+  useDeleteTitle,
+  useTitles,
+  useUpdateTitle,
+  type UpdateTitleVariables,
+} from './titles.hook'
 import type { PaginatedData } from '../common/pagination'
 import { TitleScope, type Title } from './titles.types'
 import { getTitlesQuery, type GetTitlesQueryResult } from './titles.query'
 import { internalError } from '../../../test/mock/http-response/common.response'
 import { act, renderHook, waitFor } from '../../../test/rtl-helper'
-import { createTitleAction, deleteTitleAction } from './titles.action'
-import type { CreateTitleRequest } from './titles.schema'
+import {
+  createTitleAction,
+  deleteTitleAction,
+  updateTitleAction,
+} from './titles.action'
+import type { CreateTitleRequest, UpdateTitleRequest } from './titles.schema'
 import type { ActionState } from '../common/types'
 
 vi.mock('./titles.query', () => ({
@@ -32,6 +42,13 @@ vi.mock('./titles.action', () => ({
     data: {
       id: 'id',
       name: 'Dekan',
+      scope: 'faculty',
+    },
+  }),
+  updateTitleAction: vi.fn().mockResolvedValue({
+    data: {
+      id: 'id',
+      name: 'Wakil Dekan',
       scope: 'faculty',
     },
   }),
@@ -368,6 +385,120 @@ describe('TitleHook', () => {
       await waitFor(() =>
         expect(result.current.pendingDeletion).toStrictEqual([]),
       )
+    })
+  })
+
+  describe('useUpdateTitle', () => {
+    const updateRequest: UpdateTitleRequest = {
+      name: 'Wakil Dekan',
+      scope: TitleScope.faculty,
+    }
+
+    it('should call updateTitleAction once', async () => {
+      const { result } = renderHook(() => useUpdateTitle())
+
+      result.current.updateTitle('id', updateRequest)
+
+      await waitFor(() =>
+        expect(updateTitleAction).toHaveBeenCalledExactlyOnceWith(
+          'id',
+          updateRequest,
+        ),
+      )
+    })
+
+    it('should call onSettled when success', async () => {
+      const expectedData: ActionState<UpdateTitleRequest, Title> = {
+        data: {
+          id: 'id',
+          ...updateRequest,
+        },
+      }
+      vi.mocked(updateTitleAction).mockResolvedValueOnce(expectedData)
+      const expectedArgs: UpdateTitleVariables = {
+        id: 'id',
+        data: updateRequest,
+      }
+      let receivedArgs: UpdateTitleVariables
+      let receivedData: ActionState<UpdateTitleRequest, Title>
+      const { result } = renderHook(() =>
+        useUpdateTitle((args, data) => {
+          receivedArgs = args
+          receivedData = data
+        }),
+      )
+
+      result.current.updateTitle(expectedArgs.id, expectedArgs.data)
+
+      await waitFor(() => expect(receivedArgs).toStrictEqual(expectedArgs))
+      await waitFor(() => expect(receivedData).toStrictEqual(expectedData))
+    })
+
+    it('should call onSettled when failed', async () => {
+      const expectedData: ActionState<UpdateTitleRequest, Title> = {
+        error: {
+          status: 500,
+          ...internalError.error,
+        },
+      }
+      vi.mocked(updateTitleAction).mockResolvedValueOnce(expectedData)
+      const expectedArgs: UpdateTitleVariables = {
+        id: 'id',
+        data: updateRequest,
+      }
+      let receivedArgs: UpdateTitleVariables
+      let receivedData: ActionState<UpdateTitleRequest, Title>
+      const { result } = renderHook(() =>
+        useUpdateTitle((args, data) => {
+          receivedArgs = args
+          receivedData = data
+        }),
+      )
+
+      result.current.updateTitle(expectedArgs.id, expectedArgs.data)
+
+      await waitFor(() => expect(receivedArgs).toStrictEqual(expectedArgs))
+      await waitFor(() => expect(receivedData).toStrictEqual(expectedData))
+    })
+
+    it('should track pendingUpdate while mutation is pending', async () => {
+      let resolve!: (v: ActionState<UpdateTitleRequest, Title>) => void
+      vi.mocked(updateTitleAction).mockImplementationOnce(
+        () =>
+          new Promise((r) => {
+            resolve = r
+          }),
+      )
+      const { result } = renderHook(() => useUpdateTitle())
+
+      expect(result.current.pendingUpdate).toStrictEqual([])
+
+      act(() => {
+        result.current.updateTitle('id', updateRequest)
+      })
+
+      await waitFor(() =>
+        expect(result.current.pendingUpdate).toStrictEqual([
+          { id: 'id', data: updateRequest },
+        ]),
+      )
+
+      await act(async () => {
+        resolve({ data: titles.data[0]! })
+      })
+
+      await waitFor(() =>
+        expect(result.current.pendingUpdate).toStrictEqual([]),
+      )
+    })
+
+    it('should call getTitlesQuery once when success', async () => {
+      renderHook(() => useTitles())
+      const { result } = renderHook(() => useUpdateTitle())
+
+      result.current.updateTitle('id', updateRequest)
+
+      await waitFor(() => expect(getTitlesQuery).toHaveBeenCalledOnce())
     })
   })
 })

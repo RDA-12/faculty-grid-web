@@ -32,6 +32,8 @@ vi.mock('@/lib/titles/titles.query', () => ({
   }),
 }))
 vi.mock('@/lib/titles/titles.action', () => ({
+  createTitleAction: vi.fn(),
+  updateTitleAction: vi.fn(),
   deleteTitleAction: vi.fn(),
 }))
 

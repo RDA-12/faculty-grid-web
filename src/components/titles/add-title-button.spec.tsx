@@ -4,6 +4,7 @@ import AddTitleButton from './add-title-button'
 
 vi.mock('@/lib/titles/titles.action', () => ({
   createTitleAction: vi.fn(),
+  updateTitleAction: vi.fn(),
 }))
 
 describe('AddTitleButton', () => {

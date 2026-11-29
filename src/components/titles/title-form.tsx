@@ -12,18 +12,25 @@ import {
 import { Input } from '../ui/input'
 import { Button } from '../ui/button'
 import { Spinner } from '../ui/spinner'
-import { useCreateTitle } from '@/lib/titles/titles.hook'
+import { useCreateTitle, useUpdateTitle } from '@/lib/titles/titles.hook'
 import {
   CreateTitleSchema,
+  UpdateTitleSchema,
   type CreateTitleRequest,
 } from '@/lib/titles/titles.schema'
+import type { Title } from '@/lib/titles/titles.types'
 import { toast } from 'sonner'
 import TitleScopeSelector from './title-scope-selector'
 
+type TitleFormProps = {
+  initialData?: Title
+}
+
 /**
- * Creates Fieldset consists of Fields to create new title
+ * Creates Fieldset consists of Fields to create or update title
  */
-export default function TitleForm() {
+export default function TitleForm({ initialData }: TitleFormProps) {
+  const isUpdateMode = Boolean(initialData)
   const { createTitle, pendingCreation } = useCreateTitle((_args, data) => {
     if (data.error) {
       toast.error(data.error.title, {
@@ -39,22 +46,49 @@ export default function TitleForm() {
       })
     }
   })
+  const { updateTitle, pendingUpdate } = useUpdateTitle((_args, data) => {
+    if (data.error) {
+      toast.error(data.error.title, {
+        description: data.error.detail,
+        duration: Infinity,
+        position: 'top-center',
+      })
+    }
+    if (data.data) {
+      toast.success(`${data.data.name} berhasil diperbarui`, {
+        duration: Infinity,
+        position: 'top-center',
+      })
+    }
+  })
   const {
     register,
     handleSubmit,
     control,
     formState: { errors },
   } = useForm<CreateTitleRequest>({
-    resolver: zodResolver(CreateTitleSchema),
+    resolver: zodResolver(isUpdateMode ? UpdateTitleSchema : CreateTitleSchema),
     defaultValues: {
-      name: '',
-      scope: undefined,
+      name: initialData?.name ?? '',
+      scope: initialData?.scope ?? undefined,
     },
   })
 
+  const isPending = isUpdateMode
+    ? pendingUpdate.length > 0
+    : pendingCreation.length > 0
+
+  const onSubmit = (data: CreateTitleRequest) => {
+    if (initialData) {
+      updateTitle(initialData.id, data)
+    } else {
+      createTitle(data)
+    }
+  }
+
   return (
     <FieldSet data-testid="TitleForm">
-      <form onSubmit={handleSubmit(createTitle)}>
+      <form onSubmit={handleSubmit(onSubmit)}>
         <FieldGroup>
           <Field>
             <FieldLabel htmlFor="scope">Lingkup Jabatan</FieldLabel>
@@ -81,13 +115,9 @@ export default function TitleForm() {
             {errors?.name && <FieldError>{errors.name?.message}</FieldError>}
           </Field>
           <Field>
-            <Button
-              type="submit"
-              disabled={pendingCreation.length > 0}
-              icon-data="inline-left"
-            >
-              {pendingCreation.length > 0 && <Spinner />}
-              Buat jabatan
+            <Button type="submit" disabled={isPending} icon-data="inline-left">
+              {isPending && <Spinner />}
+              {isUpdateMode ? 'Perbarui jabatan' : 'Buat jabatan'}
             </Button>
           </Field>
         </FieldGroup>

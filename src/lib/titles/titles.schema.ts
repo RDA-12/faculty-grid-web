@@ -13,6 +13,10 @@ export const CreateTitleSchema = z.object({
 
 export type CreateTitleRequest = z.infer<typeof CreateTitleSchema>
 
+export const UpdateTitleSchema = CreateTitleSchema
+
+export type UpdateTitleRequest = z.infer<typeof UpdateTitleSchema>
+
 export const TitlesQueryScheme = z
   .object({
     search: z.string().optional(),

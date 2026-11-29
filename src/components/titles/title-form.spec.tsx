@@ -7,14 +7,21 @@ import {
   within,
   type UserEvent,
 } from '../../../test/rtl-helper'
-import { createTitleAction } from '@/lib/titles/titles.action'
+import {
+  createTitleAction,
+  updateTitleAction,
+} from '@/lib/titles/titles.action'
 import type { ActionState } from '@/lib/common/types'
 import { Title, TitleScope } from '@/lib/titles/titles.types'
 import TitleForm from './title-form'
-import type { CreateTitleRequest } from '@/lib/titles/titles.schema'
+import type {
+  CreateTitleRequest,
+  UpdateTitleRequest,
+} from '@/lib/titles/titles.schema'
 
 vi.mock('@/lib/titles/titles.action', () => ({
   createTitleAction: vi.fn(),
+  updateTitleAction: vi.fn(),
 }))
 
 describe('TitleForm', () => {
@@ -189,6 +196,134 @@ describe('TitleForm', () => {
         scope: TitleScope.faculty,
       }
       expect(createTitleAction).toHaveBeenCalledExactlyOnceWith(expectedArgs)
+    })
+  })
+
+  describe('Update mode', () => {
+    const initialData: Title = {
+      id: 'title-1',
+      name: 'Dekan',
+      scope: TitleScope.faculty,
+    }
+
+    async function clickUpdateSubmit(user: UserEvent) {
+      await user.click(
+        screen.getByRole('button', { name: /perbarui jabatan/i }),
+      )
+    }
+
+    it('should prefill scope and name fields', () => {
+      render(<TitleForm initialData={initialData} />)
+
+      expect(screen.getAllByText('Fakultas').length).toBeGreaterThan(0)
+      expect(screen.getByLabelText(/nama jabatan/i)).toHaveValue(
+        initialData.name,
+      )
+      expect(
+        screen.getByRole('button', { name: /perbarui jabatan/i }),
+      ).toBeVisible()
+    })
+
+    it('should disable save button and show spinner when update is pending', async () => {
+      let resolveAction!: (v: ActionState<UpdateTitleRequest, Title>) => void
+      vi.mocked(updateTitleAction).mockImplementation(
+        () =>
+          new Promise((r) => {
+            resolveAction = r
+          }),
+      )
+
+      const { user } = render(<TitleForm initialData={initialData} />)
+
+      await clickUpdateSubmit(user)
+
+      expect(
+        screen.getByRole('button', { name: /perbarui jabatan/i }),
+      ).toBeDisabled()
+      expect(screen.getByRole('status')).toBeVisible()
+
+      await act(async () => {
+        resolveAction({ data: initialData })
+      })
+
+      await waitFor(() =>
+        expect(
+          screen.getByRole('button', { name: /perbarui jabatan/i }),
+        ).not.toBeDisabled(),
+      )
+      expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    })
+
+    it('should show validation error when name is cleared and submitted', async () => {
+      const { user } = render(<TitleForm initialData={initialData} />)
+
+      const inputEl = screen.getByLabelText(/nama jabatan/i)
+      await user.clear(inputEl)
+      await clickUpdateSubmit(user)
+
+      expect(screen.getByText('Wajib diisi')).toBeVisible()
+    })
+
+    it('should send unchanged scope along with updated name on PUT', async () => {
+      vi.mocked(updateTitleAction).mockResolvedValueOnce({
+        data: {
+          ...initialData,
+          name: 'Wakil Dekan',
+        },
+      })
+
+      const { user } = render(<TitleForm initialData={initialData} />)
+
+      const inputEl = screen.getByLabelText(/nama jabatan/i)
+      await user.clear(inputEl)
+      await user.type(inputEl, 'Wakil Dekan')
+      await clickUpdateSubmit(user)
+
+      expect(updateTitleAction).toHaveBeenCalledExactlyOnceWith(
+        initialData.id,
+        {
+          name: 'Wakil Dekan',
+          scope: initialData.scope,
+        },
+      )
+    })
+
+    it('should show error and success toasts on update', async () => {
+      vi.mocked(updateTitleAction)
+        .mockResolvedValueOnce({
+          error: {
+            status: 404,
+            title: 'Not found',
+            detail: 'Resource not found',
+          },
+        })
+        .mockResolvedValueOnce({
+          data: {
+            ...initialData,
+            name: 'Wakil Dekan',
+          },
+        })
+
+      const { user } = render(<TitleForm initialData={initialData} />)
+
+      await clickUpdateSubmit(user)
+
+      const regionEl = screen.getByRole('region', { name: /notifications/i })
+      await waitFor(() =>
+        expect(within(regionEl).getByText('Not found')).toBeVisible(),
+      )
+      expect(within(regionEl).getByText('Resource not found')).toBeVisible()
+
+      const inputEl = screen.getByLabelText(/nama jabatan/i)
+      await user.clear(inputEl)
+      await user.type(inputEl, 'Wakil Dekan')
+      await clickUpdateSubmit(user)
+
+      await waitFor(() =>
+        expect(
+          within(regionEl).getByText('Wakil Dekan berhasil diperbarui'),
+        ).toBeVisible(),
+      )
     })
   })
 })

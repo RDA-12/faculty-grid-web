@@ -7,7 +7,9 @@ import { useDeleteTitle } from '@/lib/titles/titles.hook'
 import { toast } from 'sonner'
 import { useRef } from 'react'
 import { DeleteDialog, useDeleteDialog } from '../common/delete-dialog'
+import { UpdateDialog, useUpdateDialog } from '../common/update-dialog'
 import { DataTable, type DefaultTableFeatures } from '../common/data-table'
+import TitleForm from './title-form'
 
 const TITLE_SCOPE_LABELS: Record<TitleScope, string> = {
   [TitleScope.faculty]: 'Fakultas',
@@ -18,9 +20,11 @@ const columnHelper = createColumnHelper<DefaultTableFeatures, Title>()
 
 const createColumns = ({
   isDeleting,
+  onQuickUpdateClicked,
   onDeleteClicked,
 }: {
   isDeleting: (title: Title) => boolean
+  onQuickUpdateClicked?: (title: Title) => void
   onDeleteClicked?: (title: Title) => void
 }) =>
   columnHelper.columns([
@@ -48,6 +52,11 @@ const createColumns = ({
           label={row.original.name}
           detailHref={`/dashboard/titles/${row.original.id}`}
           isDeleting={isDeleting(row.original)}
+          onQuickUpdateClicked={() => {
+            if (onQuickUpdateClicked) {
+              onQuickUpdateClicked(row.original)
+            }
+          }}
           onDeleteClicked={() => {
             if (onDeleteClicked) {
               onDeleteClicked(row.original)
@@ -84,8 +93,13 @@ export default function TitlesTable({ titles }: TitlesTableProps) {
     },
   })
 
+  const titleUpdateDialogController = useUpdateDialog<Title>()
+
   const columns = createColumns({
     isDeleting: (t) => pendingDeletion.includes(t),
+    onQuickUpdateClicked: (t) => {
+      titleUpdateDialogController.open(t)
+    },
     onDeleteClicked: (t) => {
       titleDeleteDialogController.open(t)
     },
@@ -99,6 +113,13 @@ export default function TitlesTable({ titles }: TitlesTableProps) {
         emptyMessage="Belum ada jabatan struktural yang ditambahkan"
         testId="TitlesTable"
       />
+
+      <UpdateDialog
+        controller={titleUpdateDialogController}
+        title="Perbarui Jabatan Struktural"
+      >
+        {(t) => <TitleForm initialData={t} />}
+      </UpdateDialog>
 
       <DeleteDialog
         controller={titleDeleteDialogController}

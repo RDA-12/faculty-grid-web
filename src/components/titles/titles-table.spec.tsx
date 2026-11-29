@@ -9,11 +9,16 @@ import {
 } from '../../../test/rtl-helper'
 import TitlesTable from './titles-table'
 import { TitleScope, type Title } from '@/lib/titles/titles.types'
-import { deleteTitleAction } from '@/lib/titles/titles.action'
+import {
+  deleteTitleAction,
+  updateTitleAction,
+} from '@/lib/titles/titles.action'
 import type { ActionState } from '@/lib/common/types'
 import { internalError } from '../../../test/mock/http-response/common.response'
 
 vi.mock('@/lib/titles/titles.action', () => ({
+  createTitleAction: vi.fn(),
+  updateTitleAction: vi.fn(),
   deleteTitleAction: vi.fn(),
 }))
 
@@ -98,6 +103,59 @@ describe('TitlesTable', () => {
   })
 
   describe('Interactions', () => {
+    it('should open quick update dialog and call updateTitleAction with unchanged scope keeping dialog open', async () => {
+      vi.mocked(updateTitleAction).mockResolvedValueOnce({
+        data: {
+          ...titles[0],
+          name: 'Updated Title 0',
+        },
+      })
+      const { user } = render(<TitlesTable titles={titles} />)
+
+      await user.click(
+        screen.getByRole('button', {
+          name: new RegExp(titles[0].name, 'i'),
+        }),
+      )
+      await user.click(screen.getByRole('menuitem', { name: /update cepat/i }))
+
+      const dialogEl = screen.getByRole('dialog', {
+        name: /perbarui jabatan struktural/i,
+      })
+      await waitFor(() => expect(dialogEl).toBeVisible())
+
+      expect(within(dialogEl).getAllByText('Fakultas').length).toBeGreaterThan(
+        0,
+      )
+      const inputEl = within(dialogEl).getByLabelText(/nama jabatan/i)
+      expect(inputEl).toHaveValue(titles[0].name)
+
+      await user.clear(inputEl)
+      await user.type(inputEl, 'Updated Title 0')
+      await user.click(
+        within(dialogEl).getByRole('button', { name: /perbarui jabatan/i }),
+      )
+
+      await waitFor(() =>
+        expect(updateTitleAction).toHaveBeenCalledExactlyOnceWith(
+          titles[0].id,
+          {
+            name: 'Updated Title 0',
+            scope: titles[0].scope,
+          },
+        ),
+      )
+
+      await waitFor(() =>
+        expect(
+          within(
+            screen.getByRole('region', { name: /notifications/i }),
+          ).getByText('Updated Title 0 berhasil diperbarui'),
+        ).toBeVisible(),
+      )
+      expect(dialogEl).toBeVisible()
+    })
+
     it('should calls deleteTitleAction when a title is deleted', async () => {
       const { user } = render(<TitlesTable titles={titles} />)
 
