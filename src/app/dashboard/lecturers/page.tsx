@@ -1,9 +1,50 @@
+export const instant = false
+
 import PageScaffold from '@/components/common/page-scaffold'
-import AddLecturerButton from '@/components/lecturers/add-lecturer-button'
+import LecturersList from '@/components/lecturers/lecturers-list'
+import LecturersSearchBar from '@/components/lecturers/lecturers-search-bar'
+import httpClient from '@/lib/common/http-client/http-client.server'
+import {
+  AcademicDegree,
+  EmploymentStatus,
+} from '@/lib/lecturers/lecturer.types'
+import { getLecturersQuery } from '@/lib/lecturers/lecturers.query'
+import { connection } from 'next/server'
 
 export default async function LecturersPage(
-  _props: PageProps<'/dashboard/lecturers'>,
+  props: PageProps<'/dashboard/lecturers'>,
 ) {
+  await connection()
+  const searchParams = (await props.searchParams) as Record<
+    string,
+    string | undefined
+  >
+  const employmentStatusParam = searchParams['employmentStatus']
+  const employmentStatus = Object.values(EmploymentStatus).includes(
+    employmentStatusParam as EmploymentStatus,
+  )
+    ? (employmentStatusParam as EmploymentStatus)
+    : undefined
+  const academicDegreeParam = searchParams['academicDegree']
+  const academicDegree = Object.values(AcademicDegree).includes(
+    academicDegreeParam as AcademicDegree,
+  )
+    ? (academicDegreeParam as AcademicDegree)
+    : undefined
+  const params = {
+    search: searchParams['search'] ?? undefined,
+    programId: searchParams['programId'] ?? undefined,
+    employmentStatus,
+    academicDegree,
+    rankId: searchParams['rankId'] ?? undefined,
+    functionalTitleId: searchParams['functionalTitleId'] ?? undefined,
+    page: searchParams['page'] ? Number(searchParams['page']) : undefined,
+    pageSize: searchParams['pageSize']
+      ? Number(searchParams['pageSize'])
+      : undefined,
+  }
+  const result = await getLecturersQuery(httpClient, params)
+
   return (
     <PageScaffold
       title="Data Dosen"
@@ -20,8 +61,11 @@ export default async function LecturersPage(
       ]}
     >
       <main className="flex-1 flex flex-col gap-4 min-h-0">
-        <AddLecturerButton />
-        <p>Data Dosen is in development</p>
+        <LecturersSearchBar initialParams={params} />
+        <LecturersList
+          initial={result.error?.status === 401 ? undefined : result}
+          params={params}
+        />
       </main>
     </PageScaffold>
   )

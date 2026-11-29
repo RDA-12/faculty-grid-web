@@ -1,4 +1,5 @@
 import z from 'zod'
+import { PaginationQuerySchema } from '../common/pagination'
 import { AcademicDegree, EmploymentStatus } from './lecturer.types'
 
 export const CreateLecturerSchema = z
@@ -36,3 +37,16 @@ export const CreateLecturerSchema = z
   })
 
 export type CreateLecturerRequest = z.infer<typeof CreateLecturerSchema>
+
+export const LecturersQueryScheme = z
+  .object({
+    search: z.string().optional(),
+    programId: z.string().optional(),
+    employmentStatus: z.enum(EmploymentStatus).optional(),
+    academicDegree: z.enum(AcademicDegree).optional(),
+    rankId: z.string().optional(),
+    functionalTitleId: z.string().optional(),
+  })
+  .and(PaginationQuerySchema)
+
+export type LecturersQueryParams = z.input<typeof LecturersQueryScheme>

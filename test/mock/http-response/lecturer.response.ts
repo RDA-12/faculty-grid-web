@@ -38,6 +38,36 @@ const lecturerResponse: HTTPEndpointResponseMock<LecturerEndpoint, Lecturer> = {
       },
       500: internalError,
     },
+    GET: {
+      200: {
+        status: 200,
+        data: [
+          {
+            id: '01a1f881-5310-76ea-b7b7-56bc21c71aeb',
+            name: 'Budi Santoso',
+            displayName: 'Dr. Budi Santoso, M.T.',
+            programId: '01a1f881-5310-76ea-b7b7-56bc21c71aec',
+            employmentStatus: EmploymentStatus.asn,
+            rankId: '01a1f881-5310-76ea-b7b7-56bc21c71aed',
+            functionalTitleId: '01a1f881-5310-76ea-b7b7-56bc21c71aee',
+            academicDegree: AcademicDegree.doctorate,
+          },
+        ],
+        pagination: {
+          page: 1,
+          pageSize: 5,
+          total: 5,
+        },
+      },
+      401: {
+        status: 401,
+        error: {
+          title: 'Provided credential is invalid',
+          detail: 'Email/password/both is invalid. Please check again',
+        },
+      },
+      500: internalError,
+    },
   },
 }
 

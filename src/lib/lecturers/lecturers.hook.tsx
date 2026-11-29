@@ -3,14 +3,43 @@
 import {
   useMutation,
   useMutationState,
+  useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
-import type { CreateLecturerRequest } from './lecturers.schema'
+import type {
+  CreateLecturerRequest,
+  LecturersQueryParams,
+} from './lecturers.schema'
 import { createLecturerAction } from './lecturers.action'
+import {
+  getLecturersQuery,
+  type GetLecturersQueryResult,
+} from './lecturers.query'
+import httpClient from '../common/http-client/http-client.browser'
 import type { ActionState } from '../common/types'
 import type { Lecturer } from './lecturer.types'
 
 const LECTURERS_KEY = ['lecturers'] as const
+
+export function useLecturers(
+  initialState?: GetLecturersQueryResult,
+  params?: LecturersQueryParams,
+) {
+  const { data, isFetching, refetch } = useQuery({
+    queryKey: params ? [...LECTURERS_KEY, params] : LECTURERS_KEY,
+    queryFn: () => getLecturersQuery(httpClient, params),
+    initialData: initialState,
+  })
+
+  return {
+    lecturers: data?.data ?? null,
+    error: isFetching ? null : (data?.error ?? null),
+    isLoading: isFetching,
+    refresh: () => {
+      void refetch()
+    },
+  }
+}
 
 export function useCreateLecturer(
   onSettled?: (
