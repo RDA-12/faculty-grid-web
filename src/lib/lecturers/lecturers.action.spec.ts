@@ -1,0 +1,199 @@
+import { describe, expect, it, vi } from 'vitest'
+import { createLecturerAction } from './lecturers.action'
+import { getLecturerResponse } from '../../../test/mock/http-response/lecturer.response'
+import httpClient from '../common/http-client/http-client.browser'
+import type { CreateLecturerRequest } from './lecturers.schema'
+import { AcademicDegree, EmploymentStatus } from './lecturer.types'
+
+vi.mock('../common/http-client/http-client.browser', () => ({
+  default: {
+    post: vi.fn().mockImplementation(() => {
+      return getLecturerResponse('/lecturers', 'POST', 201)
+    }),
+  },
+}))
+
+describe('LecturerAction', () => {
+  describe('createLecturerAction', () => {
+    const createRequest: CreateLecturerRequest = {
+      name: 'Budi Santoso',
+      displayName: 'Dr. Budi Santoso, M.T.',
+      programId: '01a1f881-5310-76ea-b7b7-56bc21c71aeb',
+      employmentStatus: EmploymentStatus.asn,
+      rankId: '01a1f881-5310-76ea-b7b7-56bc21c71aec',
+      functionalTitleId: '01a1f881-5310-76ea-b7b7-56bc21c71aed',
+      academicDegree: AcademicDegree.doctorate,
+    }
+
+    it('should return errors when name validation failed', async () => {
+      const result = await createLecturerAction({
+        ...createRequest,
+        name: '',
+      })
+
+      expect(result).toMatchObject({
+        errors: {
+          name: 'Wajib diisi',
+        },
+      })
+    })
+
+    it('should return errors when displayName validation failed', async () => {
+      const result = await createLecturerAction({
+        ...createRequest,
+        displayName: '',
+      })
+
+      expect(result).toMatchObject({
+        errors: {
+          displayName: 'Wajib diisi',
+        },
+      })
+    })
+
+    it('should return errors when programId validation failed', async () => {
+      const result = await createLecturerAction({
+        ...createRequest,
+        programId: '',
+      })
+
+      expect(result).toMatchObject({
+        errors: {
+          programId: 'Wajib diisi',
+        },
+      })
+    })
+
+    it('should return errors when employmentStatus validation failed', async () => {
+      const result = await createLecturerAction({
+        ...createRequest,
+        employmentStatus: '' as unknown as EmploymentStatus,
+      })
+
+      expect(result).toMatchObject({
+        errors: {
+          employmentStatus: 'Wajib diisi',
+        },
+      })
+    })
+
+    it('should return errors when academicDegree validation failed', async () => {
+      const result = await createLecturerAction({
+        ...createRequest,
+        academicDegree: '' as unknown as AcademicDegree,
+      })
+
+      expect(result).toMatchObject({
+        errors: {
+          academicDegree: 'Wajib diisi',
+        },
+      })
+    })
+
+    it('should return errors when rankId is null for asn status', async () => {
+      const result = await createLecturerAction({
+        ...createRequest,
+        employmentStatus: EmploymentStatus.asn,
+        rankId: null,
+      })
+
+      expect(result).toMatchObject({
+        errors: {
+          rankId: 'Wajib diisi',
+        },
+      })
+    })
+
+    it('should return errors when rankId is null for military status', async () => {
+      const result = await createLecturerAction({
+        ...createRequest,
+        employmentStatus: EmploymentStatus.military,
+        rankId: null,
+      })
+
+      expect(result).toMatchObject({
+        errors: {
+          rankId: 'Wajib diisi',
+        },
+      })
+    })
+
+    it('should succeed and send rankId as null when employmentStatus is contract', async () => {
+      const result = await createLecturerAction({
+        ...createRequest,
+        employmentStatus: EmploymentStatus.contract,
+        rankId: null,
+      })
+
+      expect(result).toMatchObject({
+        data: getLecturerResponse('/lecturers', 'POST', 201).data,
+      })
+      expect(httpClient.post).toHaveBeenCalledExactlyOnceWith('/lecturers', {
+        json: {
+          ...createRequest,
+          employmentStatus: EmploymentStatus.contract,
+          rankId: null,
+        },
+      })
+    })
+
+    it('should force rankId to null when employmentStatus is contract even if non-null rankId is passed', async () => {
+      await createLecturerAction({
+        ...createRequest,
+        employmentStatus: EmploymentStatus.contract,
+        rankId: 'stale-rank-id',
+      })
+
+      expect(httpClient.post).toHaveBeenCalledExactlyOnceWith('/lecturers', {
+        json: {
+          ...createRequest,
+          employmentStatus: EmploymentStatus.contract,
+          rankId: null,
+        },
+      })
+    })
+
+    it('should succeed and send functionalTitleId as null when not set', async () => {
+      await createLecturerAction({
+        ...createRequest,
+        functionalTitleId: null,
+      })
+
+      expect(httpClient.post).toHaveBeenCalledExactlyOnceWith('/lecturers', {
+        json: {
+          ...createRequest,
+          functionalTitleId: null,
+        },
+      })
+    })
+
+    it('should return error when /lecturers failed', async () => {
+      const response = getLecturerResponse('/lecturers', 'POST', 500)
+      vi.mocked(httpClient.post).mockImplementationOnce(async () => {
+        return response
+      })
+
+      const result = await createLecturerAction(createRequest)
+
+      expect(result).toMatchObject({
+        error: response.error,
+      })
+    })
+
+    it('should return new lecturer when /lecturers success', async () => {
+      const result = await createLecturerAction(createRequest)
+
+      expect(result).toMatchObject({
+        data: getLecturerResponse('/lecturers', 'POST', 201).data,
+      })
+    })
+
+    it('should call correct endpoint', async () => {
+      await createLecturerAction(createRequest)
+
+      expect(httpClient.post).toHaveBeenCalledExactlyOnceWith('/lecturers', {
+        json: createRequest,
+      })
+    })
+  })
+})

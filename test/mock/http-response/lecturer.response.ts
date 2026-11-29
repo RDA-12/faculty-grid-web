@@ -1,0 +1,50 @@
+import {
+  HTTPEndpointResponseMock,
+  HTTPMethod,
+  HTTPStatus,
+  internalError,
+  safeGetResponse,
+} from './common.response'
+import {
+  AcademicDegree,
+  EmploymentStatus,
+  type Lecturer,
+} from '../../../src/lib/lecturers/lecturer.types'
+
+type LecturerEndpoint = '/lecturers'
+
+const lecturerResponse: HTTPEndpointResponseMock<LecturerEndpoint, Lecturer> = {
+  '/lecturers': {
+    POST: {
+      201: {
+        status: 201,
+        data: {
+          id: '01a2029d-5106-7e9e-9f28-f108b95c930c',
+          name: 'Budi Santoso',
+          displayName: 'Dr. Budi Santoso, M.T.',
+          programId: '01a1f881-5310-76ea-b7b7-56bc21c71aeb',
+          employmentStatus: EmploymentStatus.asn,
+          rankId: '01a1f881-5310-76ea-b7b7-56bc21c71aec',
+          functionalTitleId: '01a1f881-5310-76ea-b7b7-56bc21c71aed',
+          academicDegree: AcademicDegree.doctorate,
+        },
+      },
+      401: {
+        status: 401,
+        error: {
+          title: 'Provided credential is invalid',
+          detail: 'Email/password/both is invalid. Please check again',
+        },
+      },
+      500: internalError,
+    },
+  },
+}
+
+export function getLecturerResponse(
+  endpoint: LecturerEndpoint,
+  method: HTTPMethod,
+  status: HTTPStatus,
+) {
+  return safeGetResponse(lecturerResponse, endpoint, method, status)
+}
