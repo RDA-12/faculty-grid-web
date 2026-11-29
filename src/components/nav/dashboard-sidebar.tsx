@@ -21,6 +21,10 @@ export function DashboardSidebar() {
           <NavItem href="/dashboard/programs" label="Program Studi" />
           <NavItem href="/dashboard/ranks" label="Pangkat/Golongan" />
           <NavItem href="/dashboard/titles" label="Jabatan Struktural" />
+          <NavItem
+            href="/dashboard/functional-titles"
+            label="Jabatan Fungsional"
+          />
         </div>
       </CardContent>
     </Card>
