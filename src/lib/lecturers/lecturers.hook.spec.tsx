@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { useCreateLecturer, useLecturers } from './lecturers.hook'
+import {
+  useCreateLecturer,
+  useDeleteLecturer,
+  useLecturers,
+} from './lecturers.hook'
 import type { PaginatedData } from '../common/pagination'
 import {
   AcademicDegree,
@@ -12,7 +16,7 @@ import {
 } from './lecturers.query'
 import { internalError } from '../../../test/mock/http-response/common.response'
 import { act, renderHook, waitFor } from '../../../test/rtl-helper'
-import { createLecturerAction } from './lecturers.action'
+import { createLecturerAction, deleteLecturerAction } from './lecturers.action'
 import type { CreateLecturerRequest } from './lecturers.schema'
 import type { ActionState } from '../common/types'
 
@@ -51,6 +55,9 @@ vi.mock('./lecturers.action', () => ({
       functionalTitleId: 'ft-1',
       academicDegree: 'doctorate',
     },
+  }),
+  deleteLecturerAction: vi.fn().mockResolvedValue({
+    data: true,
   }),
 }))
 
@@ -279,6 +286,127 @@ describe('LecturerHook', () => {
 
       await waitFor(() =>
         expect(result.current.pendingCreation).toStrictEqual([]),
+      )
+    })
+  })
+
+  describe('useDeleteLecturer', () => {
+    it('should call deleteLecturerAction once', async () => {
+      const { result } = renderHook(() => useDeleteLecturer())
+
+      result.current.deleteLecturer({
+        id: 'id',
+        name: 'Budi Santoso',
+        displayName: 'Dr. Budi Santoso, M.T.',
+        programId: 'program-1',
+        employmentStatus: EmploymentStatus.asn,
+        rankId: 'rank-1',
+        functionalTitleId: 'ft-1',
+        academicDegree: AcademicDegree.doctorate,
+      })
+
+      await waitFor(() =>
+        expect(deleteLecturerAction).toHaveBeenCalledExactlyOnceWith('id'),
+      )
+    })
+
+    it('should call onSettled when success', async () => {
+      const expectedData: ActionState<string, boolean> = {
+        data: true,
+      }
+      vi.mocked(deleteLecturerAction).mockResolvedValueOnce(expectedData)
+      const expectedArgs: Lecturer = {
+        id: 'id',
+        name: 'Budi Santoso',
+        displayName: 'Dr. Budi Santoso, M.T.',
+        programId: 'program-1',
+        employmentStatus: EmploymentStatus.asn,
+        rankId: 'rank-1',
+        functionalTitleId: 'ft-1',
+        academicDegree: AcademicDegree.doctorate,
+      }
+      let receivedArgs: Lecturer
+      let receivedData: ActionState<string, boolean>
+      const { result } = renderHook(() =>
+        useDeleteLecturer((args, data) => {
+          receivedArgs = args
+          receivedData = data
+        }),
+      )
+
+      result.current.deleteLecturer(expectedArgs)
+
+      await waitFor(() => expect(receivedArgs).toStrictEqual(expectedArgs))
+      await waitFor(() => expect(receivedData).toStrictEqual(expectedData))
+    })
+
+    it('should call onSettled when failed', async () => {
+      const expectedData: ActionState<string, boolean> = {
+        error: {
+          status: 500,
+          ...internalError.error,
+        },
+      }
+      vi.mocked(deleteLecturerAction).mockResolvedValueOnce(expectedData)
+      const expectedArgs: Lecturer = {
+        id: 'id',
+        name: 'Budi Santoso',
+        displayName: 'Dr. Budi Santoso, M.T.',
+        programId: 'program-1',
+        employmentStatus: EmploymentStatus.asn,
+        rankId: 'rank-1',
+        functionalTitleId: 'ft-1',
+        academicDegree: AcademicDegree.doctorate,
+      }
+      let receivedData: ActionState<string, boolean>
+      const { result } = renderHook(() =>
+        useDeleteLecturer((_args, data) => {
+          receivedData = data
+        }),
+      )
+
+      result.current.deleteLecturer(expectedArgs)
+
+      await waitFor(() => expect(receivedData).toStrictEqual(expectedData))
+    })
+
+    it('should track pendingDeletion while mutation is pending', async () => {
+      let resolve!: (v: ActionState<string, boolean>) => void
+      vi.mocked(deleteLecturerAction).mockImplementationOnce(
+        () =>
+          new Promise((r) => {
+            resolve = r
+          }),
+      )
+
+      const lecturer: Lecturer = {
+        id: 'id',
+        name: 'Budi Santoso',
+        displayName: 'Dr. Budi Santoso, M.T.',
+        programId: 'program-1',
+        employmentStatus: EmploymentStatus.asn,
+        rankId: 'rank-1',
+        functionalTitleId: 'ft-1',
+        academicDegree: AcademicDegree.doctorate,
+      }
+      const { result } = renderHook(() => useDeleteLecturer())
+
+      expect(result.current.pendingDeletion).toStrictEqual([])
+
+      act(() => {
+        result.current.deleteLecturer(lecturer)
+      })
+
+      await waitFor(() =>
+        expect(result.current.pendingDeletion).toStrictEqual([lecturer]),
+      )
+
+      await act(async () => {
+        resolve({ data: true })
+      })
+
+      await waitFor(() =>
+        expect(result.current.pendingDeletion).toStrictEqual([]),
       )
     })
   })

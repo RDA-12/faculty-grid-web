@@ -11,7 +11,7 @@ import {
   type Lecturer,
 } from '../../../src/lib/lecturers/lecturer.types'
 
-type LecturerEndpoint = '/lecturers'
+type LecturerEndpoint = '/lecturers' | '/lecturers/id'
 
 const lecturerResponse: HTTPEndpointResponseMock<LecturerEndpoint, Lecturer> = {
   '/lecturers': {
@@ -58,6 +58,22 @@ const lecturerResponse: HTTPEndpointResponseMock<LecturerEndpoint, Lecturer> = {
           pageSize: 5,
           total: 5,
         },
+      },
+      401: {
+        status: 401,
+        error: {
+          title: 'Provided credential is invalid',
+          detail: 'Email/password/both is invalid. Please check again',
+        },
+      },
+      500: internalError,
+    },
+  },
+  '/lecturers/id': {
+    DELETE: {
+      204: {
+        status: 204,
+        data: undefined,
       },
       401: {
         status: 401,

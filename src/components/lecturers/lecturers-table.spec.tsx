@@ -1,11 +1,25 @@
-import { describe, expect, it } from 'vitest'
-import { render, screen, within } from '../../../test/rtl-helper'
+import { describe, expect, it, vi } from 'vitest'
+import {
+  act,
+  render,
+  screen,
+  waitFor,
+  within,
+  type UserEvent,
+} from '../../../test/rtl-helper'
 import LecturersTable from './lecturers-table'
 import {
   AcademicDegree,
   EmploymentStatus,
   type Lecturer,
 } from '@/lib/lecturers/lecturer.types'
+import { deleteLecturerAction } from '@/lib/lecturers/lecturers.action'
+import type { ActionState } from '@/lib/common/types'
+import { internalError } from '../../../test/mock/http-response/common.response'
+
+vi.mock('@/lib/lecturers/lecturers.action', () => ({
+  deleteLecturerAction: vi.fn(),
+}))
 
 const EMPLOYMENT_STATUS_LABELS: Record<EmploymentStatus, string> = {
   [EmploymentStatus.asn]: 'ASN',
@@ -43,6 +57,24 @@ describe('LecturersTable', () => {
     functionalTitleId: null,
     academicDegree: degrees[index % degrees.length],
   }))
+
+  async function deleteLecturer(user: UserEvent, l: Lecturer) {
+    // open dropdown
+    await user.click(
+      screen.getByRole('button', {
+        name: `Aksi ${l.displayName}`,
+      }),
+    )
+    // click delete
+    await user.click(screen.getByRole('menuitem', { name: /hapus/i }))
+    const dialogEl = screen.getByRole('alertdialog', {
+      name: /hapus dosen/i,
+    })
+    await waitFor(() => expect(dialogEl).toBeVisible())
+
+    // click delete on dialog
+    await user.click(within(dialogEl).getByRole('button', { name: /hapus/i }))
+  }
 
   describe('Render', () => {
     it('should shows correct header', () => {
@@ -98,6 +130,122 @@ describe('LecturersTable', () => {
           screen.getByRole('button', { name: `Aksi ${l.displayName}` }),
         ).toBeVisible()
       }
+    })
+  })
+
+  describe('Interactions', () => {
+    it('should calls deleteLecturerAction when a lecturer is deleted', async () => {
+      const { user } = render(<LecturersTable lecturers={lecturers} />)
+
+      await deleteLecturer(user, lecturers[0])
+
+      await waitFor(() =>
+        expect(deleteLecturerAction).toHaveBeenCalledExactlyOnceWith(
+          lecturers[0].id,
+        ),
+      )
+    })
+  })
+
+  describe('Side Effects', () => {
+    it('should shows loading toast when one of lecturers is deleted', async () => {
+      let resolve!: (v: ActionState<string, boolean>) => void
+      vi.mocked(deleteLecturerAction).mockImplementationOnce(
+        () => new Promise((r) => (resolve = r)),
+      )
+      const { user } = render(<LecturersTable lecturers={lecturers} />)
+
+      await deleteLecturer(user, lecturers[0])
+
+      await waitFor(() =>
+        expect(
+          within(
+            screen.getByRole('region', { name: /notifications/i }),
+          ).getByText(`Menghapus ${lecturers[0].displayName}...`),
+        ).toBeVisible(),
+      )
+
+      act(() => {
+        resolve({ data: true })
+      })
+
+      await waitFor(() =>
+        expect(
+          within(
+            screen.getByRole('region', { name: /notifications/i }),
+          ).queryByText(`Menghapus ${lecturers[0].displayName}...`),
+        ).not.toBeInTheDocument(),
+      )
+    })
+
+    it('should shows success toast when one of lecturers is successfully deleted', async () => {
+      let resolve!: (v: ActionState<string, boolean>) => void
+      vi.mocked(deleteLecturerAction).mockImplementationOnce(
+        () => new Promise((r) => (resolve = r)),
+      )
+      const { user } = render(<LecturersTable lecturers={lecturers} />)
+
+      await deleteLecturer(user, lecturers[0])
+
+      await waitFor(() =>
+        expect(
+          within(
+            screen.getByRole('region', { name: /notifications/i }),
+          ).getByText(`Menghapus ${lecturers[0].displayName}...`),
+        ).toBeVisible(),
+      )
+
+      act(() => {
+        resolve({ data: true })
+      })
+
+      const toastEl = screen.getByRole('region', { name: /notifications/i })
+      await waitFor(() =>
+        expect(
+          within(toastEl).getByText(
+            `${lecturers[0].displayName} berhasil dihapus`,
+          ),
+        ).toBeVisible(),
+      )
+    })
+
+    it('should shows error toast when one of lecturers is failed to be deleted', async () => {
+      let resolve!: (v: ActionState<string, boolean>) => void
+      vi.mocked(deleteLecturerAction).mockImplementationOnce(
+        () => new Promise((r) => (resolve = r)),
+      )
+      const { user } = render(<LecturersTable lecturers={lecturers} />)
+
+      await deleteLecturer(user, lecturers[0])
+
+      await waitFor(() =>
+        expect(
+          within(
+            screen.getByRole('region', { name: /notifications/i }),
+          ).getByText(`Menghapus ${lecturers[0].displayName}...`),
+        ).toBeVisible(),
+      )
+
+      act(() => {
+        resolve({
+          error: {
+            status: 500,
+            ...internalError.error,
+          },
+        })
+      })
+
+      const toastEl = screen.getByRole('region', { name: /notifications/i })
+      await waitFor(() =>
+        expect(
+          within(toastEl).getByText(internalError.error.title),
+        ).toBeVisible(),
+      )
+      await waitFor(() =>
+        expect(
+          within(toastEl).getByText(internalError.error.detail),
+        ).toBeVisible(),
+      )
     })
   })
 })

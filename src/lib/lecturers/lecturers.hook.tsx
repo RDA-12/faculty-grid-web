@@ -10,7 +10,7 @@ import type {
   CreateLecturerRequest,
   LecturersQueryParams,
 } from './lecturers.schema'
-import { createLecturerAction } from './lecturers.action'
+import { createLecturerAction, deleteLecturerAction } from './lecturers.action'
 import {
   getLecturersQuery,
   type GetLecturersQueryResult,
@@ -77,5 +77,41 @@ export function useCreateLecturer(
       mutation.mutate(args)
     },
     pendingCreation,
+  }
+}
+
+export function useDeleteLecturer(
+  onSettled?: (vars: Lecturer, res: ActionState<string, boolean>) => void,
+) {
+  const queryClient = useQueryClient()
+  const mutationKey = ['delete-lecturer']
+
+  const mutation = useMutation({
+    mutationKey,
+    mutationFn: (lecturer: Lecturer) => deleteLecturerAction(lecturer.id),
+    onSettled: async (data, error, variables) => {
+      if (data && !data.error) {
+        await queryClient.invalidateQueries({ queryKey: LECTURERS_KEY })
+      }
+      if (!onSettled) return
+      if (data) onSettled(variables, data)
+      if (error) {
+        onSettled(variables, {
+          error: { status: 500, title: 'Internal error', detail: `${error}` },
+        })
+      }
+    },
+  })
+
+  const pendingDeletion = useMutationState({
+    filters: { mutationKey, status: 'pending' },
+    select: (m) => m.state.variables as Lecturer,
+  })
+
+  return {
+    deleteLecturer: (lecturer: Lecturer) => {
+      mutation.mutate(lecturer)
+    },
+    pendingDeletion,
   }
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createLecturerAction } from './lecturers.action'
+import { createLecturerAction, deleteLecturerAction } from './lecturers.action'
 import { getLecturerResponse } from '../../../test/mock/http-response/lecturer.response'
 import httpClient from '../common/http-client/http-client.browser'
 import type { CreateLecturerRequest } from './lecturers.schema'
@@ -10,6 +10,11 @@ vi.mock('../common/http-client/http-client.browser', () => ({
     post: vi.fn().mockImplementation(() => {
       return getLecturerResponse('/lecturers', 'POST', 201)
     }),
+    delete: vi
+      .fn()
+      .mockImplementation(() =>
+        getLecturerResponse('/lecturers/id', 'DELETE', 204),
+      ),
   },
 }))
 
@@ -194,6 +199,38 @@ describe('LecturerAction', () => {
       expect(httpClient.post).toHaveBeenCalledExactlyOnceWith('/lecturers', {
         json: createRequest,
       })
+    })
+  })
+
+  describe('deleteLecturerAction', () => {
+    it('should return error when /lecturers/id failed', async () => {
+      const response = getLecturerResponse('/lecturers/id', 'DELETE', 500)
+      vi.mocked(httpClient.delete).mockImplementationOnce(async () => {
+        return response
+      })
+
+      const result = await deleteLecturerAction('id')
+
+      expect(result).toMatchObject({
+        error: response.error,
+      })
+    })
+
+    it('should return success when /lecturers/id success', async () => {
+      const result = await deleteLecturerAction('id')
+
+      expect(result).toMatchObject({
+        data: true,
+      })
+    })
+
+    it('should call correct endpoint', async () => {
+      await deleteLecturerAction('lecturerId')
+
+      expect(httpClient.delete).toHaveBeenCalledExactlyOnceWith(
+        '/lecturers/lecturerId',
+        {},
+      )
     })
   })
 })

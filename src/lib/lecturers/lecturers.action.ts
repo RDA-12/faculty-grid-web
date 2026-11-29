@@ -54,3 +54,26 @@ export async function createLecturerAction(
     data: response.data,
   }
 }
+
+export async function deleteLecturerAction(
+  id: string,
+): Promise<ActionState<string, boolean>> {
+  const logger = getLogger('deleteLecturerAction')
+
+  logger.debug('start deleting a lecturer', { id })
+  const response = await httpClient.delete(`/lecturers/${id}`, {})
+
+  if (response?.error) {
+    logger.debug('delete lecturer failed', { error: response.error })
+    return {
+      error: {
+        status: response.status,
+        ...response.error,
+      },
+    }
+  }
+  logger.debug('delete lecturer success', { data: response.data })
+  return {
+    data: true,
+  }
+}
