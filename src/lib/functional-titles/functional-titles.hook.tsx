@@ -3,14 +3,45 @@
 import {
   useMutation,
   useMutationState,
+  useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
-import type { CreateFunctionalTitleRequest } from './functional-titles.schema'
+import type {
+  CreateFunctionalTitleRequest,
+  FunctionalTitlesQueryParams,
+} from './functional-titles.schema'
 import { createFunctionalTitleAction } from './functional-titles.action'
+import {
+  getFunctionalTitlesQuery,
+  type GetFunctionalTitlesQueryResult,
+} from './functional-titles.query'
+import httpClient from '../common/http-client/http-client.browser'
 import type { ActionState } from '../common/types'
 import type { FunctionalTitle } from './functional-titles.types'
 
 const FUNCTIONAL_TITLES_KEY = ['functional-titles'] as const
+
+export function useFunctionalTitles(
+  initialState?: GetFunctionalTitlesQueryResult,
+  params?: FunctionalTitlesQueryParams,
+) {
+  const { data, isFetching, refetch } = useQuery({
+    queryKey: params
+      ? [...FUNCTIONAL_TITLES_KEY, params]
+      : FUNCTIONAL_TITLES_KEY,
+    queryFn: () => getFunctionalTitlesQuery(httpClient, params),
+    initialData: initialState,
+  })
+
+  return {
+    functionalTitles: data?.data ?? null,
+    error: isFetching ? null : (data?.error ?? null),
+    isLoading: isFetching,
+    refresh: () => {
+      void refetch()
+    },
+  }
+}
 
 export function useCreateFunctionalTitle(
   onSettled?: (

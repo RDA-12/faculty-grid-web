@@ -1,12 +1,37 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { useCreateFunctionalTitle } from './functional-titles.hook'
+import {
+  useCreateFunctionalTitle,
+  useFunctionalTitles,
+} from './functional-titles.hook'
+import type { PaginatedData } from '../common/pagination'
 import type { FunctionalTitle } from './functional-titles.types'
+import {
+  getFunctionalTitlesQuery,
+  type GetFunctionalTitlesQueryResult,
+} from './functional-titles.query'
 import { internalError } from '../../../test/mock/http-response/common.response'
 import { act, renderHook, waitFor } from '../../../test/rtl-helper'
 import { createFunctionalTitleAction } from './functional-titles.action'
 import type { CreateFunctionalTitleRequest } from './functional-titles.schema'
 import type { ActionState } from '../common/types'
 
+vi.mock('./functional-titles.query', () => ({
+  getFunctionalTitlesQuery: vi.fn().mockResolvedValue({
+    data: {
+      data: [
+        {
+          id: 'id',
+          name: 'Lektor',
+        },
+      ],
+      pagination: {
+        total: 1,
+        page: 1,
+        pageSize: 10,
+      },
+    },
+  }),
+}))
 vi.mock('./functional-titles.action', () => ({
   createFunctionalTitleAction: vi.fn().mockResolvedValue({
     data: {
@@ -17,8 +42,130 @@ vi.mock('./functional-titles.action', () => ({
 }))
 
 describe('FunctionalTitleHook', () => {
+  const functionalTitles: PaginatedData<FunctionalTitle> = {
+    data: [
+      {
+        id: 'id',
+        name: 'Lektor',
+      },
+    ],
+    pagination: {
+      total: 1,
+      page: 1,
+      pageSize: 10,
+    },
+  }
+
   afterEach(() => {
     vi.clearAllMocks()
+  })
+
+  describe('useFunctionalTitles', () => {
+    it('should have functionalTitles set when initialState have it and not run getFunctionalTitlesQuery', () => {
+      const { result } = renderHook(() =>
+        useFunctionalTitles({ data: functionalTitles }),
+      )
+
+      expect(result.current.functionalTitles).toStrictEqual(functionalTitles)
+      expect(getFunctionalTitlesQuery).not.toHaveBeenCalled()
+    })
+
+    it('should have error set when initialState have it and not run getFunctionalTitlesQuery', async () => {
+      const { result } = renderHook(() =>
+        useFunctionalTitles({
+          error: {
+            status: 500,
+            ...internalError.error,
+          },
+        }),
+      )
+
+      expect(result.current.error).toStrictEqual({
+        status: 500,
+        ...internalError.error,
+      })
+      expect(getFunctionalTitlesQuery).not.toHaveBeenCalled()
+    })
+
+    it('should run getFunctionalTitlesQuery when initialState is empty', async () => {
+      const { result } = renderHook(() => useFunctionalTitles())
+
+      expect(getFunctionalTitlesQuery).toHaveBeenCalledOnce()
+      await waitFor(() => expect(result.current.functionalTitles).toBeTruthy())
+    })
+
+    it('should run getFunctionalTitlesQuery when initialState is empty with correct params', async () => {
+      const { result } = renderHook(() =>
+        useFunctionalTitles(undefined, { search: 'lektor' }),
+      )
+
+      expect(getFunctionalTitlesQuery).toHaveBeenCalledExactlyOnceWith(
+        expect.anything(),
+        {
+          search: 'lektor',
+        },
+      )
+      await waitFor(() => expect(result.current.functionalTitles).toBeTruthy())
+    })
+
+    describe('refresh', () => {
+      it('should set isLoading to true and error to null when refresh invoked', async () => {
+        let resolve: (v: GetFunctionalTitlesQueryResult) => void
+        vi.mocked(getFunctionalTitlesQuery).mockImplementationOnce(
+          () =>
+            new Promise((r) => {
+              resolve = r
+            }),
+        )
+        const { result } = renderHook(() =>
+          useFunctionalTitles({
+            error: { status: 500, ...internalError.error },
+          }),
+        )
+        await waitFor(() => expect(result.current.isLoading).toBeFalsy())
+        await waitFor(() => expect(result.current.error).toBeTruthy())
+
+        result.current.refresh()
+
+        await waitFor(() => expect(result.current.isLoading).toBeTruthy())
+        await waitFor(() => expect(result.current.error).toBeFalsy())
+
+        await act(async () => {
+          resolve({ data: functionalTitles })
+        })
+
+        await waitFor(() => expect(result.current.isLoading).toBeFalsy())
+        await waitFor(() => expect(result.current.error).toBeFalsy())
+      })
+
+      it('should call getFunctionalTitlesQuery once', async () => {
+        const { result } = renderHook(() => useFunctionalTitles())
+        await waitFor(() =>
+          expect(result.current.functionalTitles).toBeTruthy(),
+        )
+
+        result.current.refresh()
+
+        await waitFor(() =>
+          expect(getFunctionalTitlesQuery).toHaveBeenCalledTimes(2),
+        )
+      })
+
+      it('should set error when getFunctionalTitlesQuery failed', async () => {
+        vi.mocked(getFunctionalTitlesQuery).mockResolvedValueOnce({
+          error: { ...internalError.error, status: 500 },
+        })
+        const { result } = renderHook(() => useFunctionalTitles())
+
+        await waitFor(() => expect(result.current.isLoading).toBeFalsy())
+        await waitFor(() =>
+          expect(result.current.error).toStrictEqual({
+            ...internalError.error,
+            status: 500,
+          }),
+        )
+      })
+    })
   })
 
   describe('useCreateFunctionalTitle', () => {

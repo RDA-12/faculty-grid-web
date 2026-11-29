@@ -1,4 +1,5 @@
 import z from 'zod'
+import { PaginationQuerySchema } from '../common/pagination'
 
 export const CreateFunctionalTitleSchema = z.object({
   name: z
@@ -8,4 +9,14 @@ export const CreateFunctionalTitleSchema = z.object({
 
 export type CreateFunctionalTitleRequest = z.infer<
   typeof CreateFunctionalTitleSchema
+>
+
+export const FunctionalTitlesQueryScheme = z
+  .object({
+    search: z.string().optional(),
+  })
+  .and(PaginationQuerySchema)
+
+export type FunctionalTitlesQueryParams = z.input<
+  typeof FunctionalTitlesQueryScheme
 >
