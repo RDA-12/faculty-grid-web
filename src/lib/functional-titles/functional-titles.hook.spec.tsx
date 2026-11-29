@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   useCreateFunctionalTitle,
+  useDeleteFunctionalTitle,
   useFunctionalTitles,
 } from './functional-titles.hook'
 import type { PaginatedData } from '../common/pagination'
@@ -11,7 +12,10 @@ import {
 } from './functional-titles.query'
 import { internalError } from '../../../test/mock/http-response/common.response'
 import { act, renderHook, waitFor } from '../../../test/rtl-helper'
-import { createFunctionalTitleAction } from './functional-titles.action'
+import {
+  createFunctionalTitleAction,
+  deleteFunctionalTitleAction,
+} from './functional-titles.action'
 import type { CreateFunctionalTitleRequest } from './functional-titles.schema'
 import type { ActionState } from '../common/types'
 
@@ -38,6 +42,9 @@ vi.mock('./functional-titles.action', () => ({
       id: 'id',
       name: 'Lektor',
     },
+  }),
+  deleteFunctionalTitleAction: vi.fn().mockResolvedValue({
+    data: true,
   }),
 }))
 
@@ -281,6 +288,105 @@ describe('FunctionalTitleHook', () => {
 
       await waitFor(() =>
         expect(result.current.pendingCreation).toStrictEqual([]),
+      )
+    })
+  })
+
+  describe('useDeleteFunctionalTitle', () => {
+    it('should call deleteFunctionalTitleAction once', async () => {
+      const { result } = renderHook(() => useDeleteFunctionalTitle())
+
+      result.current.deleteFunctionalTitle({
+        id: 'id',
+        name: 'Lektor',
+      })
+
+      await waitFor(() =>
+        expect(deleteFunctionalTitleAction).toHaveBeenCalledExactlyOnceWith(
+          'id',
+        ),
+      )
+    })
+
+    it('should call onSettled when success', async () => {
+      const expectedData: ActionState<string, boolean> = {
+        data: true,
+      }
+      vi.mocked(deleteFunctionalTitleAction).mockResolvedValueOnce(expectedData)
+      const expectedArgs: FunctionalTitle = {
+        id: 'id',
+        name: 'Lektor',
+      }
+      let receivedArgs: FunctionalTitle
+      let receivedData: ActionState<string, boolean>
+      const { result } = renderHook(() =>
+        useDeleteFunctionalTitle((args, data) => {
+          receivedArgs = args
+          receivedData = data
+        }),
+      )
+
+      result.current.deleteFunctionalTitle(expectedArgs)
+
+      await waitFor(() => expect(receivedArgs).toStrictEqual(expectedArgs))
+      await waitFor(() => expect(receivedData).toStrictEqual(expectedData))
+    })
+
+    it('should call onSettled when failed', async () => {
+      const expectedData: ActionState<string, boolean> = {
+        error: {
+          status: 500,
+          ...internalError.error,
+        },
+      }
+      vi.mocked(deleteFunctionalTitleAction).mockResolvedValueOnce(expectedData)
+      const expectedArgs: FunctionalTitle = {
+        id: 'id',
+        name: 'Lektor',
+      }
+      let receivedData: ActionState<string, boolean>
+      const { result } = renderHook(() =>
+        useDeleteFunctionalTitle((_args, data) => {
+          receivedData = data
+        }),
+      )
+
+      result.current.deleteFunctionalTitle(expectedArgs)
+
+      await waitFor(() => expect(receivedData).toStrictEqual(expectedData))
+    })
+
+    it('should track pendingDeletion while mutation is pending', async () => {
+      let resolve!: (v: ActionState<string, boolean>) => void
+      vi.mocked(deleteFunctionalTitleAction).mockImplementationOnce(
+        () =>
+          new Promise((r) => {
+            resolve = r
+          }),
+      )
+
+      const functionalTitle: FunctionalTitle = {
+        id: 'id',
+        name: 'Lektor',
+      }
+      const { result } = renderHook(() => useDeleteFunctionalTitle())
+
+      expect(result.current.pendingDeletion).toStrictEqual([])
+
+      act(() => {
+        result.current.deleteFunctionalTitle(functionalTitle)
+      })
+
+      await waitFor(() =>
+        expect(result.current.pendingDeletion).toStrictEqual([functionalTitle]),
+      )
+
+      await act(async () => {
+        resolve({ data: true })
+      })
+
+      await waitFor(() =>
+        expect(result.current.pendingDeletion).toStrictEqual([]),
       )
     })
   })

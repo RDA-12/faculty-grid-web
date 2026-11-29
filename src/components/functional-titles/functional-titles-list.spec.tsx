@@ -31,6 +31,9 @@ vi.mock('@/lib/functional-titles/functional-titles.query', () => ({
     },
   }),
 }))
+vi.mock('@/lib/functional-titles/functional-titles.action', () => ({
+  deleteFunctionalTitleAction: vi.fn(),
+}))
 
 describe('FunctionalTitlesList', () => {
   const initialData: PaginatedData<FunctionalTitle> = {

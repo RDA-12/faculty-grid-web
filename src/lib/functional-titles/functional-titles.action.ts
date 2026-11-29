@@ -43,3 +43,26 @@ export async function createFunctionalTitleAction(
     data: response.data,
   }
 }
+
+export async function deleteFunctionalTitleAction(
+  id: string,
+): Promise<ActionState<string, boolean>> {
+  const logger = getLogger('deleteFunctionalTitleAction')
+
+  logger.debug('start deleting a functional title', { id })
+  const response = await httpClient.delete(`/functional-titles/${id}`, {})
+
+  if (response?.error) {
+    logger.debug('delete functional title failed', { error: response.error })
+    return {
+      error: {
+        status: response.status,
+        ...response.error,
+      },
+    }
+  }
+  logger.debug('delete functional title success', { data: response.data })
+  return {
+    data: true,
+  }
+}

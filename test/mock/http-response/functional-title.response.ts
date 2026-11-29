@@ -7,7 +7,7 @@ import {
 } from './common.response'
 import type { FunctionalTitle } from '../../../src/lib/functional-titles/functional-titles.types'
 
-type FunctionalTitleEndpoint = '/functional-titles'
+type FunctionalTitleEndpoint = '/functional-titles' | '/functional-titles/id'
 
 const functionalTitleResponse: HTTPEndpointResponseMock<
   FunctionalTitleEndpoint,
@@ -45,6 +45,22 @@ const functionalTitleResponse: HTTPEndpointResponseMock<
           pageSize: 5,
           total: 5,
         },
+      },
+      401: {
+        status: 401,
+        error: {
+          title: 'Provided credential is invalid',
+          detail: 'Email/password/both is invalid. Please check again',
+        },
+      },
+      500: internalError,
+    },
+  },
+  '/functional-titles/id': {
+    DELETE: {
+      204: {
+        status: 204,
+        data: undefined,
       },
       401: {
         status: 401,

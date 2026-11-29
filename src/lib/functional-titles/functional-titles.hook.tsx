@@ -10,7 +10,10 @@ import type {
   CreateFunctionalTitleRequest,
   FunctionalTitlesQueryParams,
 } from './functional-titles.schema'
-import { createFunctionalTitleAction } from './functional-titles.action'
+import {
+  createFunctionalTitleAction,
+  deleteFunctionalTitleAction,
+} from './functional-titles.action'
 import {
   getFunctionalTitlesQuery,
   type GetFunctionalTitlesQueryResult,
@@ -80,5 +83,45 @@ export function useCreateFunctionalTitle(
       mutation.mutate(args)
     },
     pendingCreation,
+  }
+}
+
+export function useDeleteFunctionalTitle(
+  onSettled?: (
+    vars: FunctionalTitle,
+    res: ActionState<string, boolean>,
+  ) => void,
+) {
+  const queryClient = useQueryClient()
+  const mutationKey = ['delete-functional-title']
+
+  const mutation = useMutation({
+    mutationKey,
+    mutationFn: (functionalTitle: FunctionalTitle) =>
+      deleteFunctionalTitleAction(functionalTitle.id),
+    onSettled: async (data, error, variables) => {
+      if (data && !data.error) {
+        await queryClient.invalidateQueries({ queryKey: FUNCTIONAL_TITLES_KEY })
+      }
+      if (!onSettled) return
+      if (data) onSettled(variables, data)
+      if (error) {
+        onSettled(variables, {
+          error: { status: 500, title: 'Internal error', detail: `${error}` },
+        })
+      }
+    },
+  })
+
+  const pendingDeletion = useMutationState({
+    filters: { mutationKey, status: 'pending' },
+    select: (m) => m.state.variables as FunctionalTitle,
+  })
+
+  return {
+    deleteFunctionalTitle: (functionalTitle: FunctionalTitle) => {
+      mutation.mutate(functionalTitle)
+    },
+    pendingDeletion,
   }
 }
