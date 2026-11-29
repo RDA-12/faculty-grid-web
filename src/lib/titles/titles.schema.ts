@@ -1,4 +1,5 @@
 import z from 'zod'
+import { PaginationQuerySchema } from '../common/pagination'
 import { TitleScope } from './titles.types'
 
 export const CreateTitleSchema = z.object({
@@ -11,3 +12,12 @@ export const CreateTitleSchema = z.object({
 })
 
 export type CreateTitleRequest = z.infer<typeof CreateTitleSchema>
+
+export const TitlesQueryScheme = z
+  .object({
+    search: z.string().optional(),
+    scope: z.enum(TitleScope).optional(),
+  })
+  .and(PaginationQuerySchema)
+
+export type TitlesQueryParams = z.input<typeof TitlesQueryScheme>

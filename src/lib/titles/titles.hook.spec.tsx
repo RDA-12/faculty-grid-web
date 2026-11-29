@@ -1,12 +1,32 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { useCreateTitle } from './titles.hook'
+import { useCreateTitle, useTitles } from './titles.hook'
+import type { PaginatedData } from '../common/pagination'
 import { TitleScope, type Title } from './titles.types'
+import { getTitlesQuery, type GetTitlesQueryResult } from './titles.query'
 import { internalError } from '../../../test/mock/http-response/common.response'
 import { act, renderHook, waitFor } from '../../../test/rtl-helper'
 import { createTitleAction } from './titles.action'
 import type { CreateTitleRequest } from './titles.schema'
 import type { ActionState } from '../common/types'
 
+vi.mock('./titles.query', () => ({
+  getTitlesQuery: vi.fn().mockResolvedValue({
+    data: {
+      data: [
+        {
+          id: 'id',
+          name: 'Dekan',
+          scope: 'faculty',
+        },
+      ],
+      pagination: {
+        total: 1,
+        page: 1,
+        pageSize: 10,
+      },
+    },
+  }),
+}))
 vi.mock('./titles.action', () => ({
   createTitleAction: vi.fn().mockResolvedValue({
     data: {
@@ -18,8 +38,124 @@ vi.mock('./titles.action', () => ({
 }))
 
 describe('TitleHook', () => {
+  const titles: PaginatedData<Title> = {
+    data: [
+      {
+        id: 'id',
+        name: 'Dekan',
+        scope: TitleScope.faculty,
+      },
+    ],
+    pagination: {
+      total: 1,
+      page: 1,
+      pageSize: 10,
+    },
+  }
+
   afterEach(() => {
     vi.clearAllMocks()
+  })
+
+  describe('useTitles', () => {
+    it('should have titles set when initialState have it and not run getTitlesQuery', () => {
+      const { result } = renderHook(() => useTitles({ data: titles }))
+
+      expect(result.current.titles).toStrictEqual(titles)
+      expect(getTitlesQuery).not.toHaveBeenCalled()
+    })
+
+    it('should have error set when initialState have it and not run getTitlesQuery', async () => {
+      const { result } = renderHook(() =>
+        useTitles({
+          error: {
+            status: 500,
+            ...internalError.error,
+          },
+        }),
+      )
+
+      expect(result.current.error).toStrictEqual({
+        status: 500,
+        ...internalError.error,
+      })
+      expect(getTitlesQuery).not.toHaveBeenCalled()
+    })
+
+    it('should run getTitlesQuery when initialState is empty', async () => {
+      const { result } = renderHook(() => useTitles())
+
+      expect(getTitlesQuery).toHaveBeenCalledOnce()
+      await waitFor(() => expect(result.current.titles).toBeTruthy())
+    })
+
+    it('should run getTitlesQuery when initialState is empty with correct params', async () => {
+      const { result } = renderHook(() =>
+        useTitles(undefined, { search: 'dekan', scope: TitleScope.faculty }),
+      )
+
+      expect(getTitlesQuery).toHaveBeenCalledExactlyOnceWith(
+        expect.anything(),
+        {
+          search: 'dekan',
+          scope: TitleScope.faculty,
+        },
+      )
+      await waitFor(() => expect(result.current.titles).toBeTruthy())
+    })
+
+    describe('refresh', () => {
+      it('should set isLoading to true and error to null when refresh invoked', async () => {
+        let resolve: (v: GetTitlesQueryResult) => void
+        vi.mocked(getTitlesQuery).mockImplementationOnce(
+          () =>
+            new Promise((r) => {
+              resolve = r
+            }),
+        )
+        const { result } = renderHook(() =>
+          useTitles({ error: { status: 500, ...internalError.error } }),
+        )
+        await waitFor(() => expect(result.current.isLoading).toBeFalsy())
+        await waitFor(() => expect(result.current.error).toBeTruthy())
+
+        result.current.refresh()
+
+        await waitFor(() => expect(result.current.isLoading).toBeTruthy())
+        await waitFor(() => expect(result.current.error).toBeFalsy())
+
+        await act(async () => {
+          resolve({ data: titles })
+        })
+
+        await waitFor(() => expect(result.current.isLoading).toBeFalsy())
+        await waitFor(() => expect(result.current.error).toBeFalsy())
+      })
+
+      it('should call getTitlesQuery once', async () => {
+        const { result } = renderHook(() => useTitles())
+        await waitFor(() => expect(result.current.titles).toBeTruthy())
+
+        result.current.refresh()
+
+        await waitFor(() => expect(getTitlesQuery).toHaveBeenCalledTimes(2))
+      })
+
+      it('should set error when getTitlesQuery failed', async () => {
+        vi.mocked(getTitlesQuery).mockResolvedValueOnce({
+          error: { ...internalError.error, status: 500 },
+        })
+        const { result } = renderHook(() => useTitles())
+
+        await waitFor(() => expect(result.current.isLoading).toBeFalsy())
+        await waitFor(() =>
+          expect(result.current.error).toStrictEqual({
+            ...internalError.error,
+            status: 500,
+          }),
+        )
+      })
+    })
   })
 
   describe('useCreateTitle', () => {

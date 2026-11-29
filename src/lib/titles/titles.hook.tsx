@@ -3,14 +3,37 @@
 import {
   useMutation,
   useMutationState,
+  useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
-import type { CreateTitleRequest } from './titles.schema'
+import type { CreateTitleRequest, TitlesQueryParams } from './titles.schema'
 import { createTitleAction } from './titles.action'
+import { getTitlesQuery, type GetTitlesQueryResult } from './titles.query'
+import httpClient from '../common/http-client/http-client.browser'
 import type { ActionState } from '../common/types'
 import type { Title } from './titles.types'
 
 const TITLES_KEY = ['titles'] as const
+
+export function useTitles(
+  initialState?: GetTitlesQueryResult,
+  params?: TitlesQueryParams,
+) {
+  const { data, isFetching, refetch } = useQuery({
+    queryKey: params ? [...TITLES_KEY, params] : TITLES_KEY,
+    queryFn: () => getTitlesQuery(httpClient, params),
+    initialData: initialState,
+  })
+
+  return {
+    titles: data?.data ?? null,
+    error: isFetching ? null : (data?.error ?? null),
+    isLoading: isFetching,
+    refresh: () => {
+      void refetch()
+    },
+  }
+}
 
 export function useCreateTitle(
   onSettled?: (
