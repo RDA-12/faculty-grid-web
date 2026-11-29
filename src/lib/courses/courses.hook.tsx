@@ -3,14 +3,37 @@
 import {
   useMutation,
   useMutationState,
+  useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
-import type { CreateCourseRequest } from './courses.schema'
+import type { CreateCourseRequest, CoursesQueryParams } from './courses.schema'
 import { createCourseAction } from './courses.action'
+import { getCoursesQuery, type GetCoursesQueryResult } from './courses.query'
+import httpClient from '../common/http-client/http-client.browser'
 import type { ActionState } from '../common/types'
 import type { Course } from './course.types'
 
 const COURSES_KEY = ['courses'] as const
+
+export function useCourses(
+  initialState?: GetCoursesQueryResult,
+  params?: CoursesQueryParams,
+) {
+  const { data, isFetching, refetch } = useQuery({
+    queryKey: params ? [...COURSES_KEY, params] : COURSES_KEY,
+    queryFn: () => getCoursesQuery(httpClient, params),
+    initialData: initialState,
+  })
+
+  return {
+    courses: data?.data ?? null,
+    error: isFetching ? null : (data?.error ?? null),
+    isLoading: isFetching,
+    refresh: () => {
+      void refetch()
+    },
+  }
+}
 
 export function useCreateCourse(
   onSettled?: (

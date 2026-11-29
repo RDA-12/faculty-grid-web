@@ -1,9 +1,49 @@
+export const instant = false
+
 import PageScaffold from '@/components/common/page-scaffold'
-import AddCourseButton from '@/components/courses/add-course-button'
+import CoursesList from '@/components/courses/courses-list'
+import CoursesSearchBar from '@/components/courses/courses-search-bar'
+import httpClient from '@/lib/common/http-client/http-client.server'
+import { CourseType } from '@/lib/courses/course.types'
+import { getCoursesQuery } from '@/lib/courses/courses.query'
+import { connection } from 'next/server'
 
 export default async function CoursesPage(
-  _props: PageProps<'/dashboard/courses'>,
+  props: PageProps<'/dashboard/courses'>,
 ) {
+  await connection()
+  const searchParams = (await props.searchParams) as Record<
+    string,
+    string | undefined
+  >
+  const courseTypeParam = searchParams['courseType']
+  const courseType = Object.values(CourseType).includes(
+    courseTypeParam as CourseType,
+  )
+    ? (courseTypeParam as CourseType)
+    : undefined
+  const semesterNum = searchParams['semester']
+    ? Number(searchParams['semester'])
+    : undefined
+  const semester =
+    semesterNum !== undefined &&
+    Number.isInteger(semesterNum) &&
+    semesterNum >= 1 &&
+    semesterNum <= 16
+      ? semesterNum
+      : undefined
+  const params = {
+    search: searchParams['search'] ?? undefined,
+    programId: searchParams['programId'] ?? undefined,
+    semester,
+    courseType,
+    page: searchParams['page'] ? Number(searchParams['page']) : undefined,
+    pageSize: searchParams['pageSize']
+      ? Number(searchParams['pageSize'])
+      : undefined,
+  }
+  const result = await getCoursesQuery(httpClient, params)
+
   return (
     <PageScaffold
       title="Data Mata Kuliah"
@@ -20,8 +60,11 @@ export default async function CoursesPage(
       ]}
     >
       <main className="flex-1 flex flex-col gap-4 min-h-0">
-        <AddCourseButton />
-        <p>Data Mata Kuliah is in development</p>
+        <CoursesSearchBar initialParams={params} />
+        <CoursesList
+          initial={result.error?.status === 401 ? undefined : result}
+          params={params}
+        />
       </main>
     </PageScaffold>
   )
