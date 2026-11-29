@@ -11,6 +11,12 @@ export type CreateFunctionalTitleRequest = z.infer<
   typeof CreateFunctionalTitleSchema
 >
 
+export const UpdateFunctionalTitleSchema = CreateFunctionalTitleSchema
+
+export type UpdateFunctionalTitleRequest = z.infer<
+  typeof UpdateFunctionalTitleSchema
+>
+
 export const FunctionalTitlesQueryScheme = z
   .object({
     search: z.string().optional(),

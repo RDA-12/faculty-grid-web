@@ -9,11 +9,16 @@ import {
 } from '../../../test/rtl-helper'
 import FunctionalTitlesTable from './functional-titles-table'
 import type { FunctionalTitle } from '@/lib/functional-titles/functional-titles.types'
-import { deleteFunctionalTitleAction } from '@/lib/functional-titles/functional-titles.action'
+import {
+  deleteFunctionalTitleAction,
+  updateFunctionalTitleAction,
+} from '@/lib/functional-titles/functional-titles.action'
 import type { ActionState } from '@/lib/common/types'
 import { internalError } from '../../../test/mock/http-response/common.response'
 
 vi.mock('@/lib/functional-titles/functional-titles.action', () => ({
+  createFunctionalTitleAction: vi.fn(),
+  updateFunctionalTitleAction: vi.fn(),
   deleteFunctionalTitleAction: vi.fn(),
 }))
 
@@ -88,6 +93,61 @@ describe('FunctionalTitlesTable', () => {
   })
 
   describe('Interactions', () => {
+    it('should open quick update dialog and call updateFunctionalTitleAction keeping dialog open', async () => {
+      vi.mocked(updateFunctionalTitleAction).mockResolvedValueOnce({
+        data: {
+          id: functionalTitles[0].id,
+          name: 'Updated Functional Title 0',
+        },
+      })
+      const { user } = render(
+        <FunctionalTitlesTable functionalTitles={functionalTitles} />,
+      )
+
+      await user.click(
+        screen.getByRole('button', {
+          name: new RegExp(functionalTitles[0].name, 'i'),
+        }),
+      )
+      await user.click(screen.getByRole('menuitem', { name: /update cepat/i }))
+
+      const dialogEl = screen.getByRole('dialog', {
+        name: /perbarui jabatan fungsional/i,
+      })
+      await waitFor(() => expect(dialogEl).toBeVisible())
+
+      const inputEl = within(dialogEl).getByLabelText(
+        /nama jabatan fungsional/i,
+      )
+      expect(inputEl).toHaveValue(functionalTitles[0].name)
+
+      await user.clear(inputEl)
+      await user.type(inputEl, 'Updated Functional Title 0')
+      await user.click(
+        within(dialogEl).getByRole('button', {
+          name: /perbarui jabatan fungsional/i,
+        }),
+      )
+
+      await waitFor(() =>
+        expect(updateFunctionalTitleAction).toHaveBeenCalledExactlyOnceWith(
+          functionalTitles[0].id,
+          {
+            name: 'Updated Functional Title 0',
+          },
+        ),
+      )
+
+      await waitFor(() =>
+        expect(
+          within(
+            screen.getByRole('region', { name: /notifications/i }),
+          ).getByText('Updated Functional Title 0 berhasil diperbarui'),
+        ).toBeVisible(),
+      )
+      expect(dialogEl).toBeVisible()
+    })
+
     it('should calls deleteFunctionalTitleAction when a functional title is deleted', async () => {
       const { user } = render(
         <FunctionalTitlesTable functionalTitles={functionalTitles} />,

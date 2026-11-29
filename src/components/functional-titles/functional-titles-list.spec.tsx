@@ -32,6 +32,8 @@ vi.mock('@/lib/functional-titles/functional-titles.query', () => ({
   }),
 }))
 vi.mock('@/lib/functional-titles/functional-titles.action', () => ({
+  createFunctionalTitleAction: vi.fn(),
+  updateFunctionalTitleAction: vi.fn(),
   deleteFunctionalTitleAction: vi.fn(),
 }))
 

@@ -3,6 +3,8 @@ import {
   useCreateFunctionalTitle,
   useDeleteFunctionalTitle,
   useFunctionalTitles,
+  useUpdateFunctionalTitle,
+  type UpdateFunctionalTitleVariables,
 } from './functional-titles.hook'
 import type { PaginatedData } from '../common/pagination'
 import type { FunctionalTitle } from './functional-titles.types'
@@ -15,8 +17,12 @@ import { act, renderHook, waitFor } from '../../../test/rtl-helper'
 import {
   createFunctionalTitleAction,
   deleteFunctionalTitleAction,
+  updateFunctionalTitleAction,
 } from './functional-titles.action'
-import type { CreateFunctionalTitleRequest } from './functional-titles.schema'
+import type {
+  CreateFunctionalTitleRequest,
+  UpdateFunctionalTitleRequest,
+} from './functional-titles.schema'
 import type { ActionState } from '../common/types'
 
 vi.mock('./functional-titles.query', () => ({
@@ -41,6 +47,12 @@ vi.mock('./functional-titles.action', () => ({
     data: {
       id: 'id',
       name: 'Lektor',
+    },
+  }),
+  updateFunctionalTitleAction: vi.fn().mockResolvedValue({
+    data: {
+      id: 'id',
+      name: 'Lektor Kepala',
     },
   }),
   deleteFunctionalTitleAction: vi.fn().mockResolvedValue({
@@ -387,6 +399,135 @@ describe('FunctionalTitleHook', () => {
 
       await waitFor(() =>
         expect(result.current.pendingDeletion).toStrictEqual([]),
+      )
+    })
+  })
+
+  describe('useUpdateFunctionalTitle', () => {
+    const updateRequest: UpdateFunctionalTitleRequest = {
+      name: 'Lektor Kepala',
+    }
+
+    it('should call updateFunctionalTitleAction once', async () => {
+      const { result } = renderHook(() => useUpdateFunctionalTitle())
+
+      result.current.updateFunctionalTitle('id', updateRequest)
+
+      await waitFor(() =>
+        expect(updateFunctionalTitleAction).toHaveBeenCalledExactlyOnceWith(
+          'id',
+          updateRequest,
+        ),
+      )
+    })
+
+    it('should call onSettled when success', async () => {
+      const expectedData: ActionState<
+        UpdateFunctionalTitleRequest,
+        FunctionalTitle
+      > = {
+        data: {
+          id: 'id',
+          ...updateRequest,
+        },
+      }
+      vi.mocked(updateFunctionalTitleAction).mockResolvedValueOnce(expectedData)
+      const expectedArgs: UpdateFunctionalTitleVariables = {
+        id: 'id',
+        data: updateRequest,
+      }
+      let receivedArgs: UpdateFunctionalTitleVariables
+      let receivedData: ActionState<
+        UpdateFunctionalTitleRequest,
+        FunctionalTitle
+      >
+      const { result } = renderHook(() =>
+        useUpdateFunctionalTitle((args, data) => {
+          receivedArgs = args
+          receivedData = data
+        }),
+      )
+
+      result.current.updateFunctionalTitle(expectedArgs.id, expectedArgs.data)
+
+      await waitFor(() => expect(receivedArgs).toStrictEqual(expectedArgs))
+      await waitFor(() => expect(receivedData).toStrictEqual(expectedData))
+    })
+
+    it('should call onSettled when failed', async () => {
+      const expectedData: ActionState<
+        UpdateFunctionalTitleRequest,
+        FunctionalTitle
+      > = {
+        error: {
+          status: 500,
+          ...internalError.error,
+        },
+      }
+      vi.mocked(updateFunctionalTitleAction).mockResolvedValueOnce(expectedData)
+      const expectedArgs: UpdateFunctionalTitleVariables = {
+        id: 'id',
+        data: updateRequest,
+      }
+      let receivedArgs: UpdateFunctionalTitleVariables
+      let receivedData: ActionState<
+        UpdateFunctionalTitleRequest,
+        FunctionalTitle
+      >
+      const { result } = renderHook(() =>
+        useUpdateFunctionalTitle((args, data) => {
+          receivedArgs = args
+          receivedData = data
+        }),
+      )
+
+      result.current.updateFunctionalTitle(expectedArgs.id, expectedArgs.data)
+
+      await waitFor(() => expect(receivedArgs).toStrictEqual(expectedArgs))
+      await waitFor(() => expect(receivedData).toStrictEqual(expectedData))
+    })
+
+    it('should track pendingUpdate while mutation is pending', async () => {
+      let resolve!: (
+        v: ActionState<UpdateFunctionalTitleRequest, FunctionalTitle>,
+      ) => void
+      vi.mocked(updateFunctionalTitleAction).mockImplementationOnce(
+        () =>
+          new Promise((r) => {
+            resolve = r
+          }),
+      )
+      const { result } = renderHook(() => useUpdateFunctionalTitle())
+
+      expect(result.current.pendingUpdate).toStrictEqual([])
+
+      act(() => {
+        result.current.updateFunctionalTitle('id', updateRequest)
+      })
+
+      await waitFor(() =>
+        expect(result.current.pendingUpdate).toStrictEqual([
+          { id: 'id', data: updateRequest },
+        ]),
+      )
+
+      await act(async () => {
+        resolve({ data: functionalTitles.data[0]! })
+      })
+
+      await waitFor(() =>
+        expect(result.current.pendingUpdate).toStrictEqual([]),
+      )
+    })
+
+    it('should call getFunctionalTitlesQuery once when success', async () => {
+      renderHook(() => useFunctionalTitles())
+      const { result } = renderHook(() => useUpdateFunctionalTitle())
+
+      result.current.updateFunctionalTitle('id', updateRequest)
+
+      await waitFor(() =>
+        expect(getFunctionalTitlesQuery).toHaveBeenCalledOnce(),
       )
     })
   })

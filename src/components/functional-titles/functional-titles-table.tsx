@@ -7,15 +7,19 @@ import { useDeleteFunctionalTitle } from '@/lib/functional-titles/functional-tit
 import { toast } from 'sonner'
 import { useRef } from 'react'
 import { DeleteDialog, useDeleteDialog } from '../common/delete-dialog'
+import { UpdateDialog, useUpdateDialog } from '../common/update-dialog'
 import { DataTable, type DefaultTableFeatures } from '../common/data-table'
+import FunctionalTitleForm from './functional-title-form'
 
 const columnHelper = createColumnHelper<DefaultTableFeatures, FunctionalTitle>()
 
 const createColumns = ({
   isDeleting,
+  onQuickUpdateClicked,
   onDeleteClicked,
 }: {
   isDeleting: (functionalTitle: FunctionalTitle) => boolean
+  onQuickUpdateClicked?: (functionalTitle: FunctionalTitle) => void
   onDeleteClicked?: (functionalTitle: FunctionalTitle) => void
 }) =>
   columnHelper.columns([
@@ -38,6 +42,11 @@ const createColumns = ({
           label={row.original.name}
           detailHref={`/dashboard/functional-titles/${row.original.id}`}
           isDeleting={isDeleting(row.original)}
+          onQuickUpdateClicked={() => {
+            if (onQuickUpdateClicked) {
+              onQuickUpdateClicked(row.original)
+            }
+          }}
           onDeleteClicked={() => {
             if (onDeleteClicked) {
               onDeleteClicked(row.original)
@@ -79,8 +88,14 @@ export default function FunctionalTitlesTable({
       },
     })
 
+  const functionalTitleUpdateDialogController =
+    useUpdateDialog<FunctionalTitle>()
+
   const columns = createColumns({
     isDeleting: (ft) => pendingDeletion.includes(ft),
+    onQuickUpdateClicked: (ft) => {
+      functionalTitleUpdateDialogController.open(ft)
+    },
     onDeleteClicked: (ft) => {
       functionalTitleDeleteDialogController.open(ft)
     },
@@ -94,6 +109,13 @@ export default function FunctionalTitlesTable({
         emptyMessage="Belum ada jabatan fungsional yang ditambahkan"
         testId="FunctionalTitlesTable"
       />
+
+      <UpdateDialog
+        controller={functionalTitleUpdateDialogController}
+        title="Perbarui Jabatan Fungsional"
+      >
+        {(ft) => <FunctionalTitleForm initialData={ft} />}
+      </UpdateDialog>
 
       <DeleteDialog
         controller={functionalTitleDeleteDialogController}

@@ -4,6 +4,7 @@ import AddFunctionalTitleButton from './add-functional-title-button'
 
 vi.mock('@/lib/functional-titles/functional-titles.action', () => ({
   createFunctionalTitleAction: vi.fn(),
+  updateFunctionalTitleAction: vi.fn(),
 }))
 
 describe('AddFunctionalTitleButton', () => {
