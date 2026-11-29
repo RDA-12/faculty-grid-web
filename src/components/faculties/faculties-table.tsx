@@ -7,15 +7,19 @@ import { useDeleteFaculty } from '@/lib/faculties/faculties.hook'
 import { toast } from 'sonner'
 import { useRef } from 'react'
 import { DeleteDialog, useDeleteDialog } from '../common/delete-dialog'
+import { UpdateDialog, useUpdateDialog } from '../common/update-dialog'
 import { DataTable, type DefaultTableFeatures } from '../common/data-table'
+import FacultyForm from './faculty-form'
 
 const columnHelper = createColumnHelper<DefaultTableFeatures, Faculty>()
 
 const createColumns = ({
   isDeleting,
+  onQuickUpdateClicked,
   onDeleteClicked,
 }: {
   isDeleting: (faculty: Faculty) => boolean
+  onQuickUpdateClicked?: (faculty: Faculty) => void
   onDeleteClicked?: (faculty: Faculty) => void
 }) =>
   columnHelper.columns([
@@ -38,6 +42,11 @@ const createColumns = ({
           label={row.original.name}
           detailHref={`/dashboard/faculties/${row.original.id}`}
           isDeleting={isDeleting(row.original)}
+          onQuickUpdateClicked={() => {
+            if (onQuickUpdateClicked) {
+              onQuickUpdateClicked(row.original)
+            }
+          }}
           onDeleteClicked={() => {
             if (onDeleteClicked) {
               onDeleteClicked(row.original)
@@ -76,8 +85,13 @@ export default function FacultiesTable({ faculties }: FacultiesTableProps) {
     },
   })
 
+  const facultyUpdateDialogController = useUpdateDialog<Faculty>()
+
   const columns = createColumns({
     isDeleting: (f) => pendingDeletion.includes(f),
+    onQuickUpdateClicked: (f) => {
+      facultyUpdateDialogController.open(f)
+    },
     onDeleteClicked: (f) => {
       facultyDeleteDialogController.open(f)
     },
@@ -91,6 +105,13 @@ export default function FacultiesTable({ faculties }: FacultiesTableProps) {
         emptyMessage="Belum ada fakultas yang ditambahkan"
         testId="FacultiesTable"
       />
+
+      <UpdateDialog
+        controller={facultyUpdateDialogController}
+        title="Perbarui Fakultas"
+      >
+        {(f) => <FacultyForm initialData={f} />}
+      </UpdateDialog>
 
       <DeleteDialog
         controller={facultyDeleteDialogController}

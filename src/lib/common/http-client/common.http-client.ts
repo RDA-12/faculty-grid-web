@@ -97,6 +97,43 @@ export function createHttpClient(axios: Axios) {
   }
 
   /**
+   * Make put request to endpoint with options.
+   *
+   * It will automatically add Authorization header.
+   *
+   * NOTE: It assumes the T is single object not a list
+   */
+  async function put<T>(
+    endpoint: string,
+    options: HTTPOptions = {},
+  ): Promise<HTTPResponse<T>> {
+    const logger = getLogger('httpClient.put')
+
+    logger.debug('start making request', { endpoint, options })
+    const response = await axios.put<ServerHTTPResponse<T>>(
+      endpoint,
+      options.json,
+      {
+        headers: options.headers,
+        validateStatus: () => true,
+      },
+    )
+    const jsonResponse = response.data
+    if (response.status >= 200 && response.status < 300) {
+      logger.debug('request success. return data', jsonResponse)
+      return {
+        status: response.status,
+        data: (jsonResponse as ServerSuccessHTTPResponse<T>).data,
+      }
+    }
+    logger.debug('request failed. return error', jsonResponse)
+    return {
+      status: response.status,
+      error: jsonResponse as ServerErrorHTTPResponse,
+    }
+  }
+
+  /**
    * Make get request to endpoint with options.
    *
    * It will automatically add Authorization header
@@ -173,7 +210,7 @@ export function createHttpClient(axios: Axios) {
     }
   }
 
-  return { post, get, delete: deleteMethod }
+  return { post, put, get, delete: deleteMethod }
 }
 
 export type HTTPClient = ReturnType<typeof createHttpClient>

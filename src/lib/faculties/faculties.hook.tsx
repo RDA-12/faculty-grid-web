@@ -9,13 +9,18 @@ import {
 import type {
   CreateFacultyRequest,
   FacultiesQueryParams,
+  UpdateFacultyRequest,
 } from './faculties.schema'
 import {
   getFacultiesQuery,
   type GetFacultiesQueryResult,
 } from './faculties.query'
 import httpClient from '../common/http-client/http-client.browser'
-import { createFacultyAction, deleteFacultyAction } from './faculties.action'
+import {
+  createFacultyAction,
+  deleteFacultyAction,
+  updateFacultyAction,
+} from './faculties.action'
 import type { ActionState } from '../common/types'
 import type { Faculty } from './faculty.types'
 
@@ -113,5 +118,50 @@ export function useDeleteFaculty(
       mutation.mutate(faculty)
     },
     pendingDeletion,
+  }
+}
+
+export type UpdateFacultyVariables = {
+  id: string
+  data: UpdateFacultyRequest
+}
+
+export function useUpdateFaculty(
+  onSettled?: (
+    vars: UpdateFacultyVariables,
+    res: ActionState<UpdateFacultyRequest, Faculty>,
+  ) => void,
+) {
+  const queryClient = useQueryClient()
+  const mutationKey = ['update-faculty']
+
+  const mutation = useMutation({
+    mutationKey,
+    mutationFn: ({ id, data }: UpdateFacultyVariables) =>
+      updateFacultyAction(id, data),
+    onSettled: async (data, error, variables) => {
+      if (data && !data.error) {
+        await queryClient.invalidateQueries({ queryKey: FACULTIES_KEY })
+      }
+      if (!onSettled) return
+      if (data) onSettled(variables, data)
+      if (error) {
+        onSettled(variables, {
+          error: { status: 500, title: 'Internal error', detail: `${error}` },
+        })
+      }
+    },
+  })
+
+  const pendingUpdate = useMutationState({
+    filters: { mutationKey, status: 'pending' },
+    select: (m) => m.state.variables as UpdateFacultyVariables,
+  })
+
+  return {
+    updateFaculty: (id: string, data: UpdateFacultyRequest) => {
+      mutation.mutate({ id, data })
+    },
+    pendingUpdate,
   }
 }

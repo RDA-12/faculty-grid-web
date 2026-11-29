@@ -81,6 +81,25 @@ describe('RowActions', () => {
   })
 
   describe('Interactions', () => {
+    it('should call onQuickUpdateClicked when update item is pressed', async () => {
+      let pressed = false
+      const { user } = render(
+        <RowActions
+          label={label}
+          detailHref={detailHref}
+          onQuickUpdateClicked={() => {
+            pressed = true
+          }}
+        />,
+      )
+
+      await openDropdown(user)
+
+      await user.click(screen.getByRole('menuitem', { name: /update cepat/i }))
+
+      expect(pressed).toBeTruthy()
+    })
+
     it('should call onDeleteClicked when delete item is pressed', async () => {
       let pressed = false
       const { user } = render(

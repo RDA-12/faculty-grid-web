@@ -7,14 +7,21 @@ import {
   within,
   type UserEvent,
 } from '../../../test/rtl-helper'
-import { createFacultyAction } from '@/lib/faculties/faculties.action'
+import {
+  createFacultyAction,
+  updateFacultyAction,
+} from '@/lib/faculties/faculties.action'
 import { ActionState } from '@/lib/common/types'
 import { Faculty } from '@/lib/faculties/faculty.types'
 import FacultyForm from './faculty-form'
-import type { CreateFacultyRequest } from '@/lib/faculties/faculties.schema'
+import type {
+  CreateFacultyRequest,
+  UpdateFacultyRequest,
+} from '@/lib/faculties/faculties.schema'
 
 vi.mock('@/lib/faculties/faculties.action', () => ({
   createFacultyAction: vi.fn(),
+  updateFacultyAction: vi.fn(),
 }))
 
 vi.mock('@/lib/faculties/faculties.query', () => ({
@@ -161,6 +168,139 @@ describe('FacultyForm', () => {
         name: 'fakultas teknik',
       }
       expect(createFacultyAction).toHaveBeenCalledExactlyOnceWith(expectedArgs)
+    })
+  })
+
+  describe('Update mode', () => {
+    const initialData: Faculty = {
+      id: 'faculty-1',
+      name: 'Fakultas Teknik',
+    }
+
+    async function clickUpdateSubmit(user: UserEvent) {
+      await user.click(
+        screen.getByRole('button', { name: /perbarui fakultas/i }),
+      )
+    }
+
+    it('should prefill name field and show update button', () => {
+      render(<FacultyForm initialData={initialData} />)
+
+      expect(screen.getByLabelText(/nama fakultas/i)).toHaveValue(
+        initialData.name,
+      )
+      expect(
+        screen.getByRole('button', { name: /perbarui fakultas/i }),
+      ).toBeVisible()
+    })
+
+    it('should disable save button and show spinner when update is pending', async () => {
+      let resolveAction!: (
+        v: ActionState<UpdateFacultyRequest, Faculty>,
+      ) => void
+      vi.mocked(updateFacultyAction).mockImplementation(
+        () =>
+          new Promise((r) => {
+            resolveAction = r
+          }),
+      )
+
+      const { user } = render(<FacultyForm initialData={initialData} />)
+
+      await clickUpdateSubmit(user)
+
+      expect(
+        screen.getByRole('button', { name: /perbarui fakultas/i }),
+      ).toBeDisabled()
+      expect(screen.getByRole('status')).toBeVisible()
+
+      await act(async () => {
+        resolveAction({ data: initialData })
+      })
+
+      expect(
+        screen.getByRole('button', { name: /perbarui fakultas/i }),
+      ).not.toBeDisabled()
+      expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    })
+
+    it('should show validation error when name is cleared and submitted', async () => {
+      const { user } = render(<FacultyForm initialData={initialData} />)
+
+      const inputEl = screen.getByLabelText(/nama fakultas/i)
+      await user.clear(inputEl)
+      await clickUpdateSubmit(user)
+
+      expect(screen.getByText('Wajib diisi')).toBeVisible()
+    })
+
+    it('should show error toast when updateFacultyAction fails', async () => {
+      vi.mocked(updateFacultyAction).mockResolvedValue({
+        error: {
+          status: 404,
+          title: 'Not found',
+          detail: 'Resource not found',
+        },
+      })
+
+      const { user } = render(<FacultyForm initialData={initialData} />)
+
+      await clickUpdateSubmit(user)
+
+      const regionEl = screen.getByRole('region', { name: /notifications/i })
+      await waitFor(() =>
+        expect(within(regionEl).getByText('Not found')).toBeVisible(),
+      )
+      await waitFor(() =>
+        expect(within(regionEl).getByText('Resource not found')).toBeVisible(),
+      )
+    })
+
+    it('should show success toast when updateFacultyAction succeeds', async () => {
+      vi.mocked(updateFacultyAction).mockResolvedValue({
+        data: {
+          id: initialData.id,
+          name: 'Fakultas Sains',
+        },
+      })
+
+      const { user } = render(<FacultyForm initialData={initialData} />)
+
+      const inputEl = screen.getByLabelText(/nama fakultas/i)
+      await user.clear(inputEl)
+      await user.type(inputEl, 'Fakultas Sains')
+      await clickUpdateSubmit(user)
+
+      await waitFor(() =>
+        expect(
+          within(
+            screen.getByRole('region', { name: /notifications/i }),
+          ).getByText('Fakultas Sains berhasil diperbarui'),
+        ).toBeVisible(),
+      )
+    })
+
+    it('should call updateFacultyAction with id and updated data', async () => {
+      vi.mocked(updateFacultyAction).mockResolvedValue({
+        data: {
+          id: initialData.id,
+          name: 'Fakultas Sains',
+        },
+      })
+
+      const { user } = render(<FacultyForm initialData={initialData} />)
+
+      const inputEl = screen.getByLabelText(/nama fakultas/i)
+      await user.clear(inputEl)
+      await user.type(inputEl, 'Fakultas Sains')
+      await clickUpdateSubmit(user)
+
+      expect(updateFacultyAction).toHaveBeenCalledExactlyOnceWith(
+        initialData.id,
+        {
+          name: 'Fakultas Sains',
+        },
+      )
     })
   })
 })

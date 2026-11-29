@@ -18,6 +18,7 @@ type RowActionsProps<T extends string> = {
   label: string
   detailHref: Route<T>
   isDeleting?: boolean
+  onQuickUpdateClicked?: () => void
   onDeleteClicked?: () => void
 }
 
@@ -28,6 +29,7 @@ export default function RowActions<T extends string>({
   label,
   detailHref,
   isDeleting = false,
+  onQuickUpdateClicked,
   onDeleteClicked,
 }: RowActionsProps<T>) {
   return (
@@ -55,7 +57,7 @@ export default function RowActions<T extends string>({
               <span>Lihat detail</span>
             </Link>
           </DropdownMenuItem>
-          <DropdownMenuItem>
+          <DropdownMenuItem onClick={onQuickUpdateClicked}>
             <Pencil />
             Update cepat
           </DropdownMenuItem>

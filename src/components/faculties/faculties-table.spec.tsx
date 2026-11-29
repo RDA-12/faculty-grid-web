@@ -9,11 +9,16 @@ import {
 } from '../../../test/rtl-helper'
 import FacultiesTable from './faculties-table'
 import type { Faculty } from '@/lib/faculties/faculty.types'
-import { deleteFacultyAction } from '@/lib/faculties/faculties.action'
+import {
+  deleteFacultyAction,
+  updateFacultyAction,
+} from '@/lib/faculties/faculties.action'
 import type { ActionState } from '@/lib/common/types'
 import { internalError } from '../../../test/mock/http-response/common.response'
 
 vi.mock('@/lib/faculties/faculties.action', () => ({
+  createFacultyAction: vi.fn(),
+  updateFacultyAction: vi.fn(),
   deleteFacultyAction: vi.fn(),
 }))
 
@@ -81,6 +86,53 @@ describe('FacultiesTable', () => {
   })
 
   describe('Interactions', () => {
+    it('should open quick update dialog and call updateFacultyAction keeping dialog open on success', async () => {
+      vi.mocked(updateFacultyAction).mockResolvedValueOnce({
+        data: {
+          id: faculties[0].id,
+          name: 'Updated Faculty 0',
+        },
+      })
+      const { user } = render(<FacultiesTable faculties={faculties} />)
+
+      await user.click(
+        screen.getByRole('button', {
+          name: new RegExp(faculties[0].name, 'i'),
+        }),
+      )
+      await user.click(screen.getByRole('menuitem', { name: /update cepat/i }))
+
+      const dialogEl = screen.getByRole('dialog', {
+        name: /perbarui fakultas/i,
+      })
+      await waitFor(() => expect(dialogEl).toBeVisible())
+
+      const inputEl = within(dialogEl).getByLabelText(/nama fakultas/i)
+      expect(inputEl).toHaveValue(faculties[0].name)
+
+      await user.clear(inputEl)
+      await user.type(inputEl, 'Updated Faculty 0')
+      await user.click(
+        within(dialogEl).getByRole('button', { name: /perbarui fakultas/i }),
+      )
+
+      await waitFor(() =>
+        expect(updateFacultyAction).toHaveBeenCalledExactlyOnceWith(
+          faculties[0].id,
+          { name: 'Updated Faculty 0' },
+        ),
+      )
+
+      await waitFor(() =>
+        expect(
+          within(
+            screen.getByRole('region', { name: /notifications/i }),
+          ).getByText('Updated Faculty 0 berhasil diperbarui'),
+        ).toBeVisible(),
+      )
+      expect(dialogEl).toBeVisible()
+    })
+
     it('should calls deleteFacultyAction when a faculty is deleted', async () => {
       const { user } = render(<FacultiesTable faculties={faculties} />)
 

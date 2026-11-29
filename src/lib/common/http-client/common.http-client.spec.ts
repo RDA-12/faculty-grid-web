@@ -17,10 +17,12 @@ describe('httpClient', () => {
 
   let getMock = vi.fn().mockResolvedValue({ status: 200, data: mockResponse })
   let postMock = vi.fn().mockResolvedValue({ status: 200, data: mockResponse })
+  let putMock = vi.fn().mockResolvedValue({ status: 200, data: mockResponse })
   let deleteMock = vi.fn().mockResolvedValue({ status: 204, data: undefined })
   let axiosMock = {
     get: getMock,
     post: postMock,
+    put: putMock,
     delete: deleteMock,
   }
   let httpClient: HTTPClient
@@ -68,6 +70,51 @@ describe('httpClient', () => {
       })
 
       const result = await httpClient.post('/external', {
+        headers: { Authorization: 'Bearer accessToken' },
+      })
+
+      expect(result).toStrictEqual({
+        status: 500,
+        error: mockErrorResponse,
+      })
+    })
+  })
+
+  describe('put', () => {
+    it('should do correct axios request to the url', async () => {
+      await httpClient.put('/external', {
+        headers: { Authorization: 'Bearer accessToken' },
+        json: {
+          name: 'lol',
+        },
+      })
+
+      expect(axiosMock.put).toHaveBeenCalledExactlyOnceWith(
+        '/external',
+        {
+          name: 'lol',
+        },
+        expect.objectContaining({
+          headers: { Authorization: 'Bearer accessToken' },
+        }),
+      )
+    })
+
+    it('should forward formatted response when success', async () => {
+      const result = await httpClient.put('/external', {
+        headers: { Authorization: 'Bearer accessToken' },
+      })
+
+      expect(result).toStrictEqual(mockResponse)
+    })
+
+    it('should forward formatted response when failed', async () => {
+      axiosMock.put.mockResolvedValueOnce({
+        status: 500,
+        data: mockErrorResponse,
+      })
+
+      const result = await httpClient.put('/external', {
         headers: { Authorization: 'Bearer accessToken' },
       })
 

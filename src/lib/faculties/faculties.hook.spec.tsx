@@ -3,6 +3,8 @@ import {
   useCreateFaculty,
   useDeleteFaculty,
   useFaculties,
+  useUpdateFaculty,
+  type UpdateFacultyVariables,
 } from './faculties.hook'
 import type { PaginatedData } from '../common/pagination'
 import type { Faculty } from './faculty.types'
@@ -13,8 +15,15 @@ import {
 import { act, waitFor } from '@testing-library/react'
 import { internalError } from '../../../test/mock/http-response/common.response'
 import { renderHook } from '../../../test/rtl-helper'
-import { createFacultyAction, deleteFacultyAction } from './faculties.action'
-import type { CreateFacultyRequest } from './faculties.schema'
+import {
+  createFacultyAction,
+  deleteFacultyAction,
+  updateFacultyAction,
+} from './faculties.action'
+import type {
+  CreateFacultyRequest,
+  UpdateFacultyRequest,
+} from './faculties.schema'
 import type { ActionState } from '../common/types'
 
 vi.mock('./faculties.query', () => ({
@@ -32,6 +41,9 @@ vi.mock('./faculties.query', () => ({
 vi.mock('./faculties.action', () => ({
   createFacultyAction: vi.fn().mockResolvedValue({
     data: { id: 'id', name: 'name' },
+  }),
+  updateFacultyAction: vi.fn().mockResolvedValue({
+    data: { id: 'id', name: 'updated faculty' },
   }),
   deleteFacultyAction: vi.fn().mockResolvedValue({
     data: true,
@@ -336,6 +348,106 @@ describe('FacultiesHook', () => {
       const { result } = renderHook(() => useDeleteFaculty())
 
       result.current.deleteFaculty(faculties.data[0])
+
+      await waitFor(() => expect(getFacultiesQuery).toHaveBeenCalledOnce())
+    })
+  })
+
+  describe('useUpdateFaculty', () => {
+    it('should calls updateFacultyAction once', async () => {
+      const { result } = renderHook(() => useUpdateFaculty())
+
+      result.current.updateFaculty('id', { name: 'updated faculty' })
+
+      await waitFor(() =>
+        expect(updateFacultyAction).toHaveBeenCalledExactlyOnceWith('id', {
+          name: 'updated faculty',
+        }),
+      )
+    })
+
+    it('should calls onSettled when success', async () => {
+      const expectedData: ActionState<UpdateFacultyRequest, Faculty> = {
+        data: {
+          id: 'id',
+          name: 'updated faculty',
+        },
+      }
+      vi.mocked(updateFacultyAction).mockResolvedValueOnce(expectedData)
+      const expectedArgs: UpdateFacultyVariables = {
+        id: 'id',
+        data: { name: 'updated faculty' },
+      }
+      let receivedArgs: UpdateFacultyVariables
+      let receivedData: ActionState<UpdateFacultyRequest, Faculty>
+      const { result } = renderHook(() =>
+        useUpdateFaculty((args, data) => {
+          receivedArgs = args
+          receivedData = data
+        }),
+      )
+
+      result.current.updateFaculty(expectedArgs.id, expectedArgs.data)
+
+      await waitFor(() => expect(receivedArgs).toStrictEqual(expectedArgs))
+      await waitFor(() => expect(receivedData).toStrictEqual(expectedData))
+    })
+
+    it('should calls onSettled when failed', async () => {
+      const expectedData: ActionState<UpdateFacultyRequest, Faculty> = {
+        error: {
+          status: 500,
+          ...internalError.error,
+        },
+      }
+      vi.mocked(updateFacultyAction).mockResolvedValueOnce(expectedData)
+      const expectedArgs: UpdateFacultyVariables = {
+        id: 'id',
+        data: { name: 'updated faculty' },
+      }
+      let receivedArgs: UpdateFacultyVariables
+      let receivedData: ActionState<UpdateFacultyRequest, Faculty>
+      const { result } = renderHook(() =>
+        useUpdateFaculty((args, data) => {
+          receivedArgs = args
+          receivedData = data
+        }),
+      )
+
+      result.current.updateFaculty(expectedArgs.id, expectedArgs.data)
+
+      await waitFor(() => expect(receivedArgs).toStrictEqual(expectedArgs))
+      await waitFor(() => expect(receivedData).toStrictEqual(expectedData))
+    })
+
+    it('should update pendingUpdate list when called', async () => {
+      let resolve!: (v: ActionState<UpdateFacultyRequest, Faculty>) => void
+      vi.mocked(updateFacultyAction).mockImplementationOnce(
+        () =>
+          new Promise((r) => {
+            resolve = r
+          }),
+      )
+      const { result } = renderHook(() => useUpdateFaculty())
+
+      expect(result.current.pendingUpdate.length).toBe(0)
+
+      result.current.updateFaculty('id', { name: 'updated faculty' })
+
+      await waitFor(() => expect(result.current.pendingUpdate.length).toBe(1))
+
+      await act(async () => {
+        resolve({ data: faculties.data[0]! })
+      })
+
+      await waitFor(() => expect(result.current.pendingUpdate.length).toBe(0))
+    })
+
+    it('should call getFacultiesQuery once when success', async () => {
+      renderHook(() => useFaculties())
+      const { result } = renderHook(() => useUpdateFaculty())
+
+      result.current.updateFaculty('id', { name: 'updated faculty' })
 
       await waitFor(() => expect(getFacultiesQuery).toHaveBeenCalledOnce())
     })

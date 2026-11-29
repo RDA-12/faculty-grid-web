@@ -12,14 +12,27 @@ import {
 import { Input } from '../ui/input'
 import { Button } from '../ui/button'
 import { Spinner } from '../ui/spinner'
-import { useCreateFaculty } from '@/lib/faculties/faculties.hook'
-import { CreateFacultySchema } from '@/lib/faculties/faculties.schema'
+import {
+  useCreateFaculty,
+  useUpdateFaculty,
+} from '@/lib/faculties/faculties.hook'
+import {
+  CreateFacultySchema,
+  UpdateFacultySchema,
+  type CreateFacultyRequest,
+} from '@/lib/faculties/faculties.schema'
+import type { Faculty } from '@/lib/faculties/faculty.types'
 import { toast } from 'sonner'
 
+type FacultyFormProps = {
+  initialData?: Faculty
+}
+
 /**
- * Creates Fieldset consists of Fields to create new faculty
+ * Creates Fieldset consists of Fields to create or update faculty
  */
-export default function FacultyForm() {
+export default function FacultyForm({ initialData }: FacultyFormProps) {
+  const isUpdateMode = Boolean(initialData)
   const { createFaculty, pendingCreation } = useCreateFaculty((_args, data) => {
     if (data.error) {
       toast.error(data.error.title, {
@@ -35,17 +48,49 @@ export default function FacultyForm() {
       })
     }
   })
+  const { updateFaculty, pendingUpdate } = useUpdateFaculty((_args, data) => {
+    if (data.error) {
+      toast.error(data.error.title, {
+        description: data.error.detail,
+        duration: Infinity,
+        position: 'top-center',
+      })
+    }
+    if (data.data) {
+      toast.success(`${data.data.name} berhasil diperbarui`, {
+        duration: Infinity,
+        position: 'top-center',
+      })
+    }
+  })
   const {
     register,
     handleSubmit,
     formState: { errors },
-  } = useForm({
-    resolver: zodResolver(CreateFacultySchema),
+  } = useForm<CreateFacultyRequest>({
+    resolver: zodResolver(
+      isUpdateMode ? UpdateFacultySchema : CreateFacultySchema,
+    ),
+    defaultValues: {
+      name: initialData?.name ?? '',
+    },
   })
+
+  const isPending = isUpdateMode
+    ? pendingUpdate.length > 0
+    : pendingCreation.length > 0
+
+  const onSubmit = (data: CreateFacultyRequest) => {
+    if (initialData) {
+      updateFaculty(initialData.id, data)
+    } else {
+      createFaculty(data)
+    }
+  }
 
   return (
     <FieldSet data-testid="FacultyForm">
-      <form onSubmit={handleSubmit(createFaculty)}>
+      <form onSubmit={handleSubmit(onSubmit)}>
         <FieldGroup>
           <Field>
             <FieldLabel htmlFor="name">Nama Fakultas</FieldLabel>
@@ -58,13 +103,9 @@ export default function FacultyForm() {
             {errors?.name && <FieldError>{errors.name?.message}</FieldError>}
           </Field>
           <Field>
-            <Button
-              type="submit"
-              disabled={pendingCreation.length > 0}
-              icon-data="inline-left"
-            >
-              {pendingCreation.length > 0 && <Spinner />}
-              Buat fakultas
+            <Button type="submit" disabled={isPending} icon-data="inline-left">
+              {isPending && <Spinner />}
+              {isUpdateMode ? 'Perbarui fakultas' : 'Buat fakultas'}
             </Button>
           </Field>
         </FieldGroup>

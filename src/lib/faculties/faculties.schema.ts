@@ -9,6 +9,10 @@ export const CreateFacultySchema = z.object({
 
 export type CreateFacultyRequest = z.infer<typeof CreateFacultySchema>
 
+export const UpdateFacultySchema = CreateFacultySchema
+
+export type UpdateFacultyRequest = z.infer<typeof UpdateFacultySchema>
+
 export const FacultiesQueryScheme = z
   .object({
     search: z.string().optional(),
