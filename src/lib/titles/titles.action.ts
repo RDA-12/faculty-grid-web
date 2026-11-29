@@ -38,3 +38,26 @@ export async function createTitleAction(
     data: response.data,
   }
 }
+
+export async function deleteTitleAction(
+  id: string,
+): Promise<ActionState<string, boolean>> {
+  const logger = getLogger('deleteTitleAction')
+
+  logger.debug('start deleting a title', { id })
+  const response = await httpClient.delete(`/titles/${id}`, {})
+
+  if (response?.error) {
+    logger.debug('delete title failed', { error: response.error })
+    return {
+      error: {
+        status: response.status,
+        ...response.error,
+      },
+    }
+  }
+  logger.debug('delete title success', { data: response.data })
+  return {
+    data: true,
+  }
+}

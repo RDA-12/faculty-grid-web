@@ -7,7 +7,7 @@ import {
 } from './common.response'
 import { TitleScope, type Title } from '../../../src/lib/titles/titles.types'
 
-type TitleEndpoint = '/titles'
+type TitleEndpoint = '/titles' | '/titles/id'
 
 const titleResponse: HTTPEndpointResponseMock<TitleEndpoint, Title> = {
   '/titles': {
@@ -44,6 +44,22 @@ const titleResponse: HTTPEndpointResponseMock<TitleEndpoint, Title> = {
           pageSize: 5,
           total: 5,
         },
+      },
+      401: {
+        status: 401,
+        error: {
+          title: 'Provided credential is invalid',
+          detail: 'Email/password/both is invalid. Please check again',
+        },
+      },
+      500: internalError,
+    },
+  },
+  '/titles/id': {
+    DELETE: {
+      204: {
+        status: 204,
+        data: undefined,
       },
       401: {
         status: 401,

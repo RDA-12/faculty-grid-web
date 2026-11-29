@@ -1,7 +1,21 @@
-import { describe, expect, it } from 'vitest'
-import { render, screen, within } from '../../../test/rtl-helper'
+import { describe, expect, it, vi } from 'vitest'
+import {
+  act,
+  render,
+  screen,
+  waitFor,
+  within,
+  type UserEvent,
+} from '../../../test/rtl-helper'
 import TitlesTable from './titles-table'
 import { TitleScope, type Title } from '@/lib/titles/titles.types'
+import { deleteTitleAction } from '@/lib/titles/titles.action'
+import type { ActionState } from '@/lib/common/types'
+import { internalError } from '../../../test/mock/http-response/common.response'
+
+vi.mock('@/lib/titles/titles.action', () => ({
+  deleteTitleAction: vi.fn(),
+}))
 
 const TITLE_SCOPE_LABELS: Record<TitleScope, string> = {
   [TitleScope.faculty]: 'Fakultas',
@@ -15,6 +29,24 @@ describe('TitlesTable', () => {
     name: `title ${index}`,
     scope: titleScopes[index % titleScopes.length],
   }))
+
+  async function deleteTitle(user: UserEvent, t: Title) {
+    // open dropdown
+    await user.click(
+      screen.getByRole('button', {
+        name: new RegExp(t.name, 'i'),
+      }),
+    )
+    // click delete
+    await user.click(screen.getByRole('menuitem', { name: /hapus/i }))
+    const dialogEl = screen.getByRole('alertdialog', {
+      name: /hapus jabatan struktural/i,
+    })
+    await waitFor(() => expect(dialogEl).toBeVisible())
+
+    // click delete on dialog
+    await user.click(within(dialogEl).getByRole('button', { name: /hapus/i }))
+  }
 
   describe('Render', () => {
     it('should shows correct header', () => {
@@ -62,6 +94,118 @@ describe('TitlesTable', () => {
           screen.getByRole('button', { name: new RegExp(t.name, 'i') }),
         ).toBeVisible()
       }
+    })
+  })
+
+  describe('Interactions', () => {
+    it('should calls deleteTitleAction when a title is deleted', async () => {
+      const { user } = render(<TitlesTable titles={titles} />)
+
+      await deleteTitle(user, titles[0])
+
+      await waitFor(() =>
+        expect(deleteTitleAction).toHaveBeenCalledExactlyOnceWith(titles[0].id),
+      )
+    })
+  })
+
+  describe('Side Effects', () => {
+    it('should shows loading toast when one of titles is deleted', async () => {
+      let resolve!: (v: ActionState<string, boolean>) => void
+      vi.mocked(deleteTitleAction).mockImplementationOnce(
+        () => new Promise((r) => (resolve = r)),
+      )
+      const { user } = render(<TitlesTable titles={titles} />)
+
+      await deleteTitle(user, titles[0])
+
+      await waitFor(() =>
+        expect(
+          within(
+            screen.getByRole('region', { name: /notifications/i }),
+          ).getByText(`Menghapus ${titles[0].name}...`),
+        ).toBeVisible(),
+      )
+
+      act(() => {
+        resolve({ data: true })
+      })
+
+      await waitFor(() =>
+        expect(
+          within(
+            screen.getByRole('region', { name: /notifications/i }),
+          ).queryByText(`Menghapus ${titles[0].name}...`),
+        ).not.toBeInTheDocument(),
+      )
+    })
+
+    it('should shows success toast when one of titles is successfully deleted', async () => {
+      let resolve!: (v: ActionState<string, boolean>) => void
+      vi.mocked(deleteTitleAction).mockImplementationOnce(
+        () => new Promise((r) => (resolve = r)),
+      )
+      const { user } = render(<TitlesTable titles={titles} />)
+
+      await deleteTitle(user, titles[0])
+
+      await waitFor(() =>
+        expect(
+          within(
+            screen.getByRole('region', { name: /notifications/i }),
+          ).getByText(`Menghapus ${titles[0].name}...`),
+        ).toBeVisible(),
+      )
+
+      act(() => {
+        resolve({ data: true })
+      })
+
+      const toastEl = screen.getByRole('region', { name: /notifications/i })
+      await waitFor(() =>
+        expect(
+          within(toastEl).getByText(`${titles[0].name} berhasil dihapus`),
+        ).toBeVisible(),
+      )
+    })
+
+    it('should shows error toast when one of titles is failed to be deleted', async () => {
+      let resolve!: (v: ActionState<string, boolean>) => void
+      vi.mocked(deleteTitleAction).mockImplementationOnce(
+        () => new Promise((r) => (resolve = r)),
+      )
+      const { user } = render(<TitlesTable titles={titles} />)
+
+      await deleteTitle(user, titles[0])
+
+      await waitFor(() =>
+        expect(
+          within(
+            screen.getByRole('region', { name: /notifications/i }),
+          ).getByText(`Menghapus ${titles[0].name}...`),
+        ).toBeVisible(),
+      )
+
+      act(() => {
+        resolve({
+          error: {
+            status: 500,
+            ...internalError.error,
+          },
+        })
+      })
+
+      const toastEl = screen.getByRole('region', { name: /notifications/i })
+      await waitFor(() =>
+        expect(
+          within(toastEl).getByText(internalError.error.title),
+        ).toBeVisible(),
+      )
+      await waitFor(() =>
+        expect(
+          within(toastEl).getByText(internalError.error.detail),
+        ).toBeVisible(),
+      )
     })
   })
 })

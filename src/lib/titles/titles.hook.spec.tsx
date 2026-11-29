@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { useCreateTitle, useTitles } from './titles.hook'
+import { useCreateTitle, useDeleteTitle, useTitles } from './titles.hook'
 import type { PaginatedData } from '../common/pagination'
 import { TitleScope, type Title } from './titles.types'
 import { getTitlesQuery, type GetTitlesQueryResult } from './titles.query'
 import { internalError } from '../../../test/mock/http-response/common.response'
 import { act, renderHook, waitFor } from '../../../test/rtl-helper'
-import { createTitleAction } from './titles.action'
+import { createTitleAction, deleteTitleAction } from './titles.action'
 import type { CreateTitleRequest } from './titles.schema'
 import type { ActionState } from '../common/types'
 
@@ -34,6 +34,9 @@ vi.mock('./titles.action', () => ({
       name: 'Dekan',
       scope: 'faculty',
     },
+  }),
+  deleteTitleAction: vi.fn().mockResolvedValue({
+    data: true,
   }),
 }))
 
@@ -263,6 +266,107 @@ describe('TitleHook', () => {
 
       await waitFor(() =>
         expect(result.current.pendingCreation).toStrictEqual([]),
+      )
+    })
+  })
+
+  describe('useDeleteTitle', () => {
+    it('should call deleteTitleAction once', async () => {
+      const { result } = renderHook(() => useDeleteTitle())
+
+      result.current.deleteTitle({
+        id: 'id',
+        name: 'Dekan',
+        scope: TitleScope.faculty,
+      })
+
+      await waitFor(() =>
+        expect(deleteTitleAction).toHaveBeenCalledExactlyOnceWith('id'),
+      )
+    })
+
+    it('should call onSettled when success', async () => {
+      const expectedData: ActionState<string, boolean> = {
+        data: true,
+      }
+      vi.mocked(deleteTitleAction).mockResolvedValueOnce(expectedData)
+      const expectedArgs: Title = {
+        id: 'id',
+        name: 'Dekan',
+        scope: TitleScope.faculty,
+      }
+      let receivedArgs: Title
+      let receivedData: ActionState<string, boolean>
+      const { result } = renderHook(() =>
+        useDeleteTitle((args, data) => {
+          receivedArgs = args
+          receivedData = data
+        }),
+      )
+
+      result.current.deleteTitle(expectedArgs)
+
+      await waitFor(() => expect(receivedArgs).toStrictEqual(expectedArgs))
+      await waitFor(() => expect(receivedData).toStrictEqual(expectedData))
+    })
+
+    it('should call onSettled when failed', async () => {
+      const expectedData: ActionState<string, boolean> = {
+        error: {
+          status: 500,
+          ...internalError.error,
+        },
+      }
+      vi.mocked(deleteTitleAction).mockResolvedValueOnce(expectedData)
+      const expectedArgs: Title = {
+        id: 'id',
+        name: 'Dekan',
+        scope: TitleScope.faculty,
+      }
+      let receivedData: ActionState<string, boolean>
+      const { result } = renderHook(() =>
+        useDeleteTitle((_args, data) => {
+          receivedData = data
+        }),
+      )
+
+      result.current.deleteTitle(expectedArgs)
+
+      await waitFor(() => expect(receivedData).toStrictEqual(expectedData))
+    })
+
+    it('should track pendingDeletion while mutation is pending', async () => {
+      let resolve!: (v: ActionState<string, boolean>) => void
+      vi.mocked(deleteTitleAction).mockImplementationOnce(
+        () =>
+          new Promise((r) => {
+            resolve = r
+          }),
+      )
+
+      const title: Title = {
+        id: 'id',
+        name: 'Dekan',
+        scope: TitleScope.faculty,
+      }
+      const { result } = renderHook(() => useDeleteTitle())
+
+      expect(result.current.pendingDeletion).toStrictEqual([])
+
+      act(() => {
+        result.current.deleteTitle(title)
+      })
+
+      await waitFor(() =>
+        expect(result.current.pendingDeletion).toStrictEqual([title]),
+      )
+
+      await act(async () => {
+        resolve({ data: true })
+      })
+
+      await waitFor(() =>
+        expect(result.current.pendingDeletion).toStrictEqual([]),
       )
     })
   })

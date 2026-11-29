@@ -7,7 +7,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import type { CreateTitleRequest, TitlesQueryParams } from './titles.schema'
-import { createTitleAction } from './titles.action'
+import { createTitleAction, deleteTitleAction } from './titles.action'
 import { getTitlesQuery, type GetTitlesQueryResult } from './titles.query'
 import httpClient from '../common/http-client/http-client.browser'
 import type { ActionState } from '../common/types'
@@ -71,5 +71,41 @@ export function useCreateTitle(
       mutation.mutate(args)
     },
     pendingCreation,
+  }
+}
+
+export function useDeleteTitle(
+  onSettled?: (vars: Title, res: ActionState<string, boolean>) => void,
+) {
+  const queryClient = useQueryClient()
+  const mutationKey = ['delete-title']
+
+  const mutation = useMutation({
+    mutationKey,
+    mutationFn: (title: Title) => deleteTitleAction(title.id),
+    onSettled: async (data, error, variables) => {
+      if (data && !data.error) {
+        await queryClient.invalidateQueries({ queryKey: TITLES_KEY })
+      }
+      if (!onSettled) return
+      if (data) onSettled(variables, data)
+      if (error) {
+        onSettled(variables, {
+          error: { status: 500, title: 'Internal error', detail: `${error}` },
+        })
+      }
+    },
+  })
+
+  const pendingDeletion = useMutationState({
+    filters: { mutationKey, status: 'pending' },
+    select: (m) => m.state.variables as Title,
+  })
+
+  return {
+    deleteTitle: (title: Title) => {
+      mutation.mutate(title)
+    },
+    pendingDeletion,
   }
 }

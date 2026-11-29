@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createTitleAction } from './titles.action'
+import { createTitleAction, deleteTitleAction } from './titles.action'
 import { getTitleResponse } from '../../../test/mock/http-response/title.response'
 import httpClient from '../common/http-client/http-client.browser'
 import type { CreateTitleRequest } from './titles.schema'
@@ -10,6 +10,9 @@ vi.mock('../common/http-client/http-client.browser', () => ({
     post: vi.fn().mockImplementation(() => {
       return getTitleResponse('/titles', 'POST', 201)
     }),
+    delete: vi
+      .fn()
+      .mockImplementation(() => getTitleResponse('/titles/id', 'DELETE', 204)),
   },
 }))
 
@@ -76,6 +79,38 @@ describe('TitleAction', () => {
           scope: createRequest.scope,
         },
       })
+    })
+  })
+
+  describe('deleteTitleAction', () => {
+    it('should return error when /titles/id failed', async () => {
+      const response = getTitleResponse('/titles/id', 'DELETE', 500)
+      vi.mocked(httpClient.delete).mockImplementationOnce(async () => {
+        return response
+      })
+
+      const result = await deleteTitleAction('id')
+
+      expect(result).toMatchObject({
+        error: response.error,
+      })
+    })
+
+    it('should return success when /titles/id success', async () => {
+      const result = await deleteTitleAction('id')
+
+      expect(result).toMatchObject({
+        data: true,
+      })
+    })
+
+    it('should call correct endpoint', async () => {
+      await deleteTitleAction('titleId')
+
+      expect(httpClient.delete).toHaveBeenCalledExactlyOnceWith(
+        '/titles/titleId',
+        {},
+      )
     })
   })
 })

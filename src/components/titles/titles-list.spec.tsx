@@ -31,6 +31,9 @@ vi.mock('@/lib/titles/titles.query', () => ({
     },
   }),
 }))
+vi.mock('@/lib/titles/titles.action', () => ({
+  deleteTitleAction: vi.fn(),
+}))
 
 describe('TitlesList', () => {
   const initialData: PaginatedData<Title> = {
