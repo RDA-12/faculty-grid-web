@@ -1,12 +1,22 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { useCreateRank, useDeleteRank, useRanks } from './rank.hook'
+import {
+  useCreateRank,
+  useDeleteRank,
+  useRanks,
+  useUpdateRank,
+  type UpdateRankVariables,
+} from './rank.hook'
 import type { PaginatedData } from '../common/pagination'
 import { RankType, type Rank } from './rank.types'
 import { getRanksQuery, type GetRanksQueryResult } from './rank.query'
 import { internalError } from '../../../test/mock/http-response/common.response'
 import { act, renderHook, waitFor } from '../../../test/rtl-helper'
-import { createRankAction, deleteRankAction } from './rank.action'
-import type { CreateRankRequest } from './rank.schema'
+import {
+  createRankAction,
+  deleteRankAction,
+  updateRankAction,
+} from './rank.action'
+import type { CreateRankRequest, UpdateRankRequest } from './rank.schema'
 import type { ActionState } from '../common/types'
 
 vi.mock('./rank.query', () => ({
@@ -32,6 +42,13 @@ vi.mock('./rank.action', () => ({
     data: {
       id: 'id',
       name: 'Penata Muda (III/a)',
+      type: 'asn',
+    },
+  }),
+  updateRankAction: vi.fn().mockResolvedValue({
+    data: {
+      id: 'id',
+      name: 'Penata (III/c)',
       type: 'asn',
     },
   }),
@@ -365,6 +382,120 @@ describe('RankHook', () => {
       await waitFor(() =>
         expect(result.current.pendingDeletion).toStrictEqual([]),
       )
+    })
+  })
+
+  describe('useUpdateRank', () => {
+    const updateRequest: UpdateRankRequest = {
+      name: 'Penata (III/c)',
+      type: RankType.asn,
+    }
+
+    it('should call updateRankAction once', async () => {
+      const { result } = renderHook(() => useUpdateRank())
+
+      result.current.updateRank('id', updateRequest)
+
+      await waitFor(() =>
+        expect(updateRankAction).toHaveBeenCalledExactlyOnceWith(
+          'id',
+          updateRequest,
+        ),
+      )
+    })
+
+    it('should call onSettled when success', async () => {
+      const expectedData: ActionState<UpdateRankRequest, Rank> = {
+        data: {
+          id: 'id',
+          ...updateRequest,
+        },
+      }
+      vi.mocked(updateRankAction).mockResolvedValueOnce(expectedData)
+      const expectedArgs: UpdateRankVariables = {
+        id: 'id',
+        data: updateRequest,
+      }
+      let receivedArgs: UpdateRankVariables
+      let receivedData: ActionState<UpdateRankRequest, Rank>
+      const { result } = renderHook(() =>
+        useUpdateRank((args, data) => {
+          receivedArgs = args
+          receivedData = data
+        }),
+      )
+
+      result.current.updateRank(expectedArgs.id, expectedArgs.data)
+
+      await waitFor(() => expect(receivedArgs).toStrictEqual(expectedArgs))
+      await waitFor(() => expect(receivedData).toStrictEqual(expectedData))
+    })
+
+    it('should call onSettled when failed', async () => {
+      const expectedData: ActionState<UpdateRankRequest, Rank> = {
+        error: {
+          status: 500,
+          ...internalError.error,
+        },
+      }
+      vi.mocked(updateRankAction).mockResolvedValueOnce(expectedData)
+      const expectedArgs: UpdateRankVariables = {
+        id: 'id',
+        data: updateRequest,
+      }
+      let receivedArgs: UpdateRankVariables
+      let receivedData: ActionState<UpdateRankRequest, Rank>
+      const { result } = renderHook(() =>
+        useUpdateRank((args, data) => {
+          receivedArgs = args
+          receivedData = data
+        }),
+      )
+
+      result.current.updateRank(expectedArgs.id, expectedArgs.data)
+
+      await waitFor(() => expect(receivedArgs).toStrictEqual(expectedArgs))
+      await waitFor(() => expect(receivedData).toStrictEqual(expectedData))
+    })
+
+    it('should track pendingUpdate while mutation is pending', async () => {
+      let resolve!: (v: ActionState<UpdateRankRequest, Rank>) => void
+      vi.mocked(updateRankAction).mockImplementationOnce(
+        () =>
+          new Promise((r) => {
+            resolve = r
+          }),
+      )
+      const { result } = renderHook(() => useUpdateRank())
+
+      expect(result.current.pendingUpdate).toStrictEqual([])
+
+      act(() => {
+        result.current.updateRank('id', updateRequest)
+      })
+
+      await waitFor(() =>
+        expect(result.current.pendingUpdate).toStrictEqual([
+          { id: 'id', data: updateRequest },
+        ]),
+      )
+
+      await act(async () => {
+        resolve({ data: ranks.data[0]! })
+      })
+
+      await waitFor(() =>
+        expect(result.current.pendingUpdate).toStrictEqual([]),
+      )
+    })
+
+    it('should call getRanksQuery once when success', async () => {
+      renderHook(() => useRanks())
+      const { result } = renderHook(() => useUpdateRank())
+
+      result.current.updateRank('id', updateRequest)
+
+      await waitFor(() => expect(getRanksQuery).toHaveBeenCalledOnce())
     })
   })
 })

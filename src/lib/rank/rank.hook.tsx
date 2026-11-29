@@ -6,8 +6,16 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
-import type { CreateRankRequest, RanksQueryParams } from './rank.schema'
-import { createRankAction, deleteRankAction } from './rank.action'
+import type {
+  CreateRankRequest,
+  RanksQueryParams,
+  UpdateRankRequest,
+} from './rank.schema'
+import {
+  createRankAction,
+  deleteRankAction,
+  updateRankAction,
+} from './rank.action'
 import { getRanksQuery, type GetRanksQueryResult } from './rank.query'
 import httpClient from '../common/http-client/http-client.browser'
 import type { ActionState } from '../common/types'
@@ -107,5 +115,50 @@ export function useDeleteRank(
       mutation.mutate(rank)
     },
     pendingDeletion,
+  }
+}
+
+export type UpdateRankVariables = {
+  id: string
+  data: UpdateRankRequest
+}
+
+export function useUpdateRank(
+  onSettled?: (
+    vars: UpdateRankVariables,
+    res: ActionState<UpdateRankRequest, Rank>,
+  ) => void,
+) {
+  const queryClient = useQueryClient()
+  const mutationKey = ['update-rank']
+
+  const mutation = useMutation({
+    mutationKey,
+    mutationFn: ({ id, data }: UpdateRankVariables) =>
+      updateRankAction(id, data),
+    onSettled: async (data, error, variables) => {
+      if (data && !data.error) {
+        await queryClient.invalidateQueries({ queryKey: RANKS_KEY })
+      }
+      if (!onSettled) return
+      if (data) onSettled(variables, data)
+      if (error) {
+        onSettled(variables, {
+          error: { status: 500, title: 'Internal error', detail: `${error}` },
+        })
+      }
+    },
+  })
+
+  const pendingUpdate = useMutationState({
+    filters: { mutationKey, status: 'pending' },
+    select: (m) => m.state.variables as UpdateRankVariables,
+  })
+
+  return {
+    updateRank: (id: string, data: UpdateRankRequest) => {
+      mutation.mutate({ id, data })
+    },
+    pendingUpdate,
   }
 }

@@ -7,14 +7,18 @@ import {
   within,
   type UserEvent,
 } from '../../../test/rtl-helper'
-import { createRankAction } from '@/lib/rank/rank.action'
+import { createRankAction, updateRankAction } from '@/lib/rank/rank.action'
 import type { ActionState } from '@/lib/common/types'
 import { Rank, RankType } from '@/lib/rank/rank.types'
 import RankForm from './rank-form'
-import type { CreateRankRequest } from '@/lib/rank/rank.schema'
+import type {
+  CreateRankRequest,
+  UpdateRankRequest,
+} from '@/lib/rank/rank.schema'
 
 vi.mock('@/lib/rank/rank.action', () => ({
   createRankAction: vi.fn(),
+  updateRankAction: vi.fn(),
 }))
 
 describe('RankForm', () => {
@@ -193,6 +197,131 @@ describe('RankForm', () => {
         type: RankType.asn,
       }
       expect(createRankAction).toHaveBeenCalledExactlyOnceWith(expectedArgs)
+    })
+  })
+
+  describe('Update mode', () => {
+    const initialData: Rank = {
+      id: 'rank-1',
+      name: 'Penata Muda (III/a)',
+      type: RankType.asn,
+    }
+
+    async function clickUpdateSubmit(user: UserEvent) {
+      await user.click(
+        screen.getByRole('button', { name: /perbarui pangkat\/golongan/i }),
+      )
+    }
+
+    it('should prefill type and name fields', () => {
+      render(<RankForm initialData={initialData} />)
+
+      expect(screen.getAllByText('ASN').length).toBeGreaterThan(0)
+      expect(screen.getByLabelText(/nama pangkat\/golongan/i)).toHaveValue(
+        initialData.name,
+      )
+      expect(
+        screen.getByRole('button', { name: /perbarui pangkat\/golongan/i }),
+      ).toBeVisible()
+    })
+
+    it('should disable save button and show spinner when update is pending', async () => {
+      let resolveAction!: (v: ActionState<UpdateRankRequest, Rank>) => void
+      vi.mocked(updateRankAction).mockImplementation(
+        () =>
+          new Promise((r) => {
+            resolveAction = r
+          }),
+      )
+
+      const { user } = render(<RankForm initialData={initialData} />)
+
+      await clickUpdateSubmit(user)
+
+      expect(
+        screen.getByRole('button', { name: /perbarui pangkat\/golongan/i }),
+      ).toBeDisabled()
+      expect(screen.getByRole('status')).toBeVisible()
+
+      await act(async () => {
+        resolveAction({ data: initialData })
+      })
+
+      await waitFor(() =>
+        expect(
+          screen.getByRole('button', { name: /perbarui pangkat\/golongan/i }),
+        ).not.toBeDisabled(),
+      )
+      expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    })
+
+    it('should show validation error when name is cleared and submitted', async () => {
+      const { user } = render(<RankForm initialData={initialData} />)
+
+      const inputEl = screen.getByLabelText(/nama pangkat\/golongan/i)
+      await user.clear(inputEl)
+      await clickUpdateSubmit(user)
+
+      expect(screen.getByText('Wajib diisi')).toBeVisible()
+    })
+
+    it('should send unchanged type along with updated name on PUT', async () => {
+      vi.mocked(updateRankAction).mockResolvedValueOnce({
+        data: {
+          ...initialData,
+          name: 'Penata (III/c)',
+        },
+      })
+
+      const { user } = render(<RankForm initialData={initialData} />)
+
+      const inputEl = screen.getByLabelText(/nama pangkat\/golongan/i)
+      await user.clear(inputEl)
+      await user.type(inputEl, 'Penata (III/c)')
+      await clickUpdateSubmit(user)
+
+      expect(updateRankAction).toHaveBeenCalledExactlyOnceWith(initialData.id, {
+        name: 'Penata (III/c)',
+        type: initialData.type,
+      })
+    })
+
+    it('should show error and success toasts on update', async () => {
+      vi.mocked(updateRankAction)
+        .mockResolvedValueOnce({
+          error: {
+            status: 404,
+            title: 'Not found',
+            detail: 'Resource not found',
+          },
+        })
+        .mockResolvedValueOnce({
+          data: {
+            ...initialData,
+            name: 'Penata (III/c)',
+          },
+        })
+
+      const { user } = render(<RankForm initialData={initialData} />)
+
+      await clickUpdateSubmit(user)
+
+      const regionEl = screen.getByRole('region', { name: /notifications/i })
+      await waitFor(() =>
+        expect(within(regionEl).getByText('Not found')).toBeVisible(),
+      )
+      expect(within(regionEl).getByText('Resource not found')).toBeVisible()
+
+      const inputEl = screen.getByLabelText(/nama pangkat\/golongan/i)
+      await user.clear(inputEl)
+      await user.type(inputEl, 'Penata (III/c)')
+      await clickUpdateSubmit(user)
+
+      await waitFor(() =>
+        expect(
+          within(regionEl).getByText('Penata (III/c) berhasil diperbarui'),
+        ).toBeVisible(),
+      )
     })
   })
 })

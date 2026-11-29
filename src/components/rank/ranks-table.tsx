@@ -7,7 +7,9 @@ import { useDeleteRank } from '@/lib/rank/rank.hook'
 import { toast } from 'sonner'
 import { useRef } from 'react'
 import { DeleteDialog, useDeleteDialog } from '../common/delete-dialog'
+import { UpdateDialog, useUpdateDialog } from '../common/update-dialog'
 import { DataTable, type DefaultTableFeatures } from '../common/data-table'
+import RankForm from './rank-form'
 
 const RANK_TYPE_LABELS: Record<RankType, string> = {
   [RankType.asn]: 'ASN',
@@ -18,9 +20,11 @@ const columnHelper = createColumnHelper<DefaultTableFeatures, Rank>()
 
 const createColumns = ({
   isDeleting,
+  onQuickUpdateClicked,
   onDeleteClicked,
 }: {
   isDeleting: (rank: Rank) => boolean
+  onQuickUpdateClicked?: (rank: Rank) => void
   onDeleteClicked?: (rank: Rank) => void
 }) =>
   columnHelper.columns([
@@ -48,6 +52,11 @@ const createColumns = ({
           label={row.original.name}
           detailHref={`/dashboard/ranks/${row.original.id}`}
           isDeleting={isDeleting(row.original)}
+          onQuickUpdateClicked={() => {
+            if (onQuickUpdateClicked) {
+              onQuickUpdateClicked(row.original)
+            }
+          }}
           onDeleteClicked={() => {
             if (onDeleteClicked) {
               onDeleteClicked(row.original)
@@ -84,8 +93,13 @@ export default function RanksTable({ ranks }: RanksTableProps) {
     },
   })
 
+  const rankUpdateDialogController = useUpdateDialog<Rank>()
+
   const columns = createColumns({
     isDeleting: (r) => pendingDeletion.includes(r),
+    onQuickUpdateClicked: (r) => {
+      rankUpdateDialogController.open(r)
+    },
     onDeleteClicked: (r) => {
       rankDeleteDialogController.open(r)
     },
@@ -99,6 +113,13 @@ export default function RanksTable({ ranks }: RanksTableProps) {
         emptyMessage="Belum ada pangkat/golongan yang ditambahkan"
         testId="RanksTable"
       />
+
+      <UpdateDialog
+        controller={rankUpdateDialogController}
+        title="Perbarui Pangkat/Golongan"
+      >
+        {(r) => <RankForm initialData={r} />}
+      </UpdateDialog>
 
       <DeleteDialog
         controller={rankDeleteDialogController}

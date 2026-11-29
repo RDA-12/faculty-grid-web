@@ -9,11 +9,13 @@ import {
 } from '../../../test/rtl-helper'
 import RanksTable from './ranks-table'
 import { RankType, type Rank } from '@/lib/rank/rank.types'
-import { deleteRankAction } from '@/lib/rank/rank.action'
+import { deleteRankAction, updateRankAction } from '@/lib/rank/rank.action'
 import type { ActionState } from '@/lib/common/types'
 import { internalError } from '../../../test/mock/http-response/common.response'
 
 vi.mock('@/lib/rank/rank.action', () => ({
+  createRankAction: vi.fn(),
+  updateRankAction: vi.fn(),
   deleteRankAction: vi.fn(),
 }))
 
@@ -98,6 +100,56 @@ describe('RanksTable', () => {
   })
 
   describe('Interactions', () => {
+    it('should open quick update dialog and call updateRankAction with unchanged type keeping dialog open', async () => {
+      vi.mocked(updateRankAction).mockResolvedValueOnce({
+        data: {
+          ...ranks[0],
+          name: 'Updated Rank 0',
+        },
+      })
+      const { user } = render(<RanksTable ranks={ranks} />)
+
+      await user.click(
+        screen.getByRole('button', {
+          name: new RegExp(ranks[0].name, 'i'),
+        }),
+      )
+      await user.click(screen.getByRole('menuitem', { name: /update cepat/i }))
+
+      const dialogEl = screen.getByRole('dialog', {
+        name: /perbarui pangkat\/golongan/i,
+      })
+      await waitFor(() => expect(dialogEl).toBeVisible())
+
+      expect(within(dialogEl).getAllByText('ASN').length).toBeGreaterThan(0)
+      const inputEl = within(dialogEl).getByLabelText(/nama pangkat\/golongan/i)
+      expect(inputEl).toHaveValue(ranks[0].name)
+
+      await user.clear(inputEl)
+      await user.type(inputEl, 'Updated Rank 0')
+      await user.click(
+        within(dialogEl).getByRole('button', {
+          name: /perbarui pangkat\/golongan/i,
+        }),
+      )
+
+      await waitFor(() =>
+        expect(updateRankAction).toHaveBeenCalledExactlyOnceWith(ranks[0].id, {
+          name: 'Updated Rank 0',
+          type: ranks[0].type,
+        }),
+      )
+
+      await waitFor(() =>
+        expect(
+          within(
+            screen.getByRole('region', { name: /notifications/i }),
+          ).getByText('Updated Rank 0 berhasil diperbarui'),
+        ).toBeVisible(),
+      )
+      expect(dialogEl).toBeVisible()
+    })
+
     it('should calls deleteRankAction when a rank is deleted', async () => {
       const { user } = render(<RanksTable ranks={ranks} />)
 

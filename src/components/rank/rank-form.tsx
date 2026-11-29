@@ -12,18 +12,25 @@ import {
 import { Input } from '../ui/input'
 import { Button } from '../ui/button'
 import { Spinner } from '../ui/spinner'
-import { useCreateRank } from '@/lib/rank/rank.hook'
+import { useCreateRank, useUpdateRank } from '@/lib/rank/rank.hook'
 import {
   CreateRankSchema,
+  UpdateRankSchema,
   type CreateRankRequest,
 } from '@/lib/rank/rank.schema'
+import type { Rank } from '@/lib/rank/rank.types'
 import { toast } from 'sonner'
 import RankTypeSelector from './rank-type-selector'
 
+type RankFormProps = {
+  initialData?: Rank
+}
+
 /**
- * Creates Fieldset consists of Fields to create new rank
+ * Creates Fieldset consists of Fields to create or update rank
  */
-export default function RankForm() {
+export default function RankForm({ initialData }: RankFormProps) {
+  const isUpdateMode = Boolean(initialData)
   const { createRank, pendingCreation } = useCreateRank((_args, data) => {
     if (data.error) {
       toast.error(data.error.title, {
@@ -39,22 +46,49 @@ export default function RankForm() {
       })
     }
   })
+  const { updateRank, pendingUpdate } = useUpdateRank((_args, data) => {
+    if (data.error) {
+      toast.error(data.error.title, {
+        description: data.error.detail,
+        duration: Infinity,
+        position: 'top-center',
+      })
+    }
+    if (data.data) {
+      toast.success(`${data.data.name} berhasil diperbarui`, {
+        duration: Infinity,
+        position: 'top-center',
+      })
+    }
+  })
   const {
     register,
     handleSubmit,
     control,
     formState: { errors },
   } = useForm<CreateRankRequest>({
-    resolver: zodResolver(CreateRankSchema),
+    resolver: zodResolver(isUpdateMode ? UpdateRankSchema : CreateRankSchema),
     defaultValues: {
-      name: '',
-      type: undefined,
+      name: initialData?.name ?? '',
+      type: initialData?.type ?? undefined,
     },
   })
 
+  const isPending = isUpdateMode
+    ? pendingUpdate.length > 0
+    : pendingCreation.length > 0
+
+  const onSubmit = (data: CreateRankRequest) => {
+    if (initialData) {
+      updateRank(initialData.id, data)
+    } else {
+      createRank(data)
+    }
+  }
+
   return (
     <FieldSet data-testid="RankForm">
-      <form onSubmit={handleSubmit(createRank)}>
+      <form onSubmit={handleSubmit(onSubmit)}>
         <FieldGroup>
           <Field>
             <FieldLabel htmlFor="type">Jenis Pangkat/Golongan</FieldLabel>
@@ -81,13 +115,11 @@ export default function RankForm() {
             {errors?.name && <FieldError>{errors.name?.message}</FieldError>}
           </Field>
           <Field>
-            <Button
-              type="submit"
-              disabled={pendingCreation.length > 0}
-              icon-data="inline-left"
-            >
-              {pendingCreation.length > 0 && <Spinner />}
-              Buat pangkat/golongan
+            <Button type="submit" disabled={isPending} icon-data="inline-left">
+              {isPending && <Spinner />}
+              {isUpdateMode
+                ? 'Perbarui pangkat/golongan'
+                : 'Buat pangkat/golongan'}
             </Button>
           </Field>
         </FieldGroup>

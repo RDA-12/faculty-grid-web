@@ -29,6 +29,8 @@ vi.mock('@/lib/rank/rank.query', () => ({
   }),
 }))
 vi.mock('@/lib/rank/rank.action', () => ({
+  createRankAction: vi.fn(),
+  updateRankAction: vi.fn(),
   deleteRankAction: vi.fn(),
 }))
 

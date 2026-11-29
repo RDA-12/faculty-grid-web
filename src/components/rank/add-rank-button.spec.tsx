@@ -4,6 +4,7 @@ import AddRankButton from './add-rank-button'
 
 vi.mock('@/lib/rank/rank.action', () => ({
   createRankAction: vi.fn(),
+  updateRankAction: vi.fn(),
 }))
 
 describe('AddRankButton', () => {

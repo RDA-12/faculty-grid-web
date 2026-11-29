@@ -13,6 +13,10 @@ export const CreateRankSchema = z.object({
 
 export type CreateRankRequest = z.infer<typeof CreateRankSchema>
 
+export const UpdateRankSchema = CreateRankSchema
+
+export type UpdateRankRequest = z.infer<typeof UpdateRankSchema>
+
 export const RanksQueryScheme = z
   .object({
     search: z.string().optional(),
