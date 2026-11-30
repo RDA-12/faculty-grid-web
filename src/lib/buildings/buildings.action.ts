@@ -37,3 +37,26 @@ export async function createBuildingAction(
     data: response.data,
   }
 }
+
+export async function deleteBuildingAction(
+  id: string,
+): Promise<ActionState<string, boolean>> {
+  const logger = getLogger('deleteBuildingAction')
+
+  logger.debug('start deleting a building', { id })
+  const response = await httpClient.delete(`/buildings/${id}`, {})
+
+  if (response?.error) {
+    logger.debug('delete building failed', { error: response.error })
+    return {
+      error: {
+        status: response.status,
+        ...response.error,
+      },
+    }
+  }
+  logger.debug('delete building success', { data: response.data })
+  return {
+    data: true,
+  }
+}

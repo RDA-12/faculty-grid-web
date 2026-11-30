@@ -10,7 +10,7 @@ import type {
   BuildingsQueryParams,
   CreateBuildingRequest,
 } from './buildings.schema'
-import { createBuildingAction } from './buildings.action'
+import { createBuildingAction, deleteBuildingAction } from './buildings.action'
 import {
   getBuildingsQuery,
   type GetBuildingsQueryResult,
@@ -77,5 +77,41 @@ export function useCreateBuilding(
       mutation.mutate(args)
     },
     pendingCreation,
+  }
+}
+
+export function useDeleteBuilding(
+  onSettled?: (vars: Building, res: ActionState<string, boolean>) => void,
+) {
+  const queryClient = useQueryClient()
+  const mutationKey = ['delete-building']
+
+  const mutation = useMutation({
+    mutationKey,
+    mutationFn: (building: Building) => deleteBuildingAction(building.id),
+    onSettled: async (data, error, variables) => {
+      if (data && !data.error) {
+        await queryClient.invalidateQueries({ queryKey: BUILDINGS_KEY })
+      }
+      if (!onSettled) return
+      if (data) onSettled(variables, data)
+      if (error) {
+        onSettled(variables, {
+          error: { status: 500, title: 'Internal error', detail: `${error}` },
+        })
+      }
+    },
+  })
+
+  const pendingDeletion = useMutationState({
+    filters: { mutationKey, status: 'pending' },
+    select: (m) => m.state.variables as Building,
+  })
+
+  return {
+    deleteBuilding: (building: Building) => {
+      mutation.mutate(building)
+    },
+    pendingDeletion,
   }
 }

@@ -1,10 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { useBuildings, useCreateBuilding } from './buildings.hook'
+import {
+  useBuildings,
+  useCreateBuilding,
+  useDeleteBuilding,
+} from './buildings.hook'
 import type { Building } from './building.types'
 import { act, waitFor } from '@testing-library/react'
 import { internalError } from '../../../test/mock/http-response/common.response'
 import { renderHook } from '../../../test/rtl-helper'
-import { createBuildingAction } from './buildings.action'
+import { createBuildingAction, deleteBuildingAction } from './buildings.action'
 import {
   getBuildingsQuery,
   type GetBuildingsQueryResult,
@@ -35,6 +39,9 @@ vi.mock('./buildings.query', () => ({
 vi.mock('./buildings.action', () => ({
   createBuildingAction: vi.fn().mockResolvedValue({
     data: { id: 'id', name: 'name' },
+  }),
+  deleteBuildingAction: vi.fn().mockResolvedValue({
+    data: true,
   }),
 }))
 
@@ -253,6 +260,114 @@ describe('BuildingsHook', () => {
       const { result } = renderHook(() => useCreateBuilding())
 
       result.current.createBuilding({ name: 'new name' })
+
+      await waitFor(() =>
+        expect(spy).toHaveBeenCalledWith({ queryKey: ['buildings'] }),
+      )
+    })
+  })
+
+  describe('useDeleteBuilding', () => {
+    it('should call deleteBuildingAction once', async () => {
+      const { result } = renderHook(() => useDeleteBuilding())
+
+      result.current.deleteBuilding({
+        id: 'id',
+        name: 'Gedung A',
+      })
+
+      await waitFor(() =>
+        expect(deleteBuildingAction).toHaveBeenCalledExactlyOnceWith('id'),
+      )
+    })
+
+    it('should call onSettled when success', async () => {
+      const expectedData: ActionState<string, boolean> = {
+        data: true,
+      }
+      vi.mocked(deleteBuildingAction).mockResolvedValueOnce(expectedData)
+      const expectedArgs: Building = {
+        id: 'id',
+        name: 'Gedung A',
+      }
+      let receivedArgs: Building
+      let receivedData: ActionState<string, boolean>
+      const { result } = renderHook(() =>
+        useDeleteBuilding((args, data) => {
+          receivedArgs = args
+          receivedData = data
+        }),
+      )
+
+      result.current.deleteBuilding(expectedArgs)
+
+      await waitFor(() => expect(receivedArgs).toStrictEqual(expectedArgs))
+      await waitFor(() => expect(receivedData).toStrictEqual(expectedData))
+    })
+
+    it('should call onSettled when failed', async () => {
+      const expectedData: ActionState<string, boolean> = {
+        error: {
+          status: 500,
+          ...internalError.error,
+        },
+      }
+      vi.mocked(deleteBuildingAction).mockResolvedValueOnce(expectedData)
+      const expectedArgs: Building = {
+        id: 'id',
+        name: 'Gedung A',
+      }
+      let receivedData: ActionState<string, boolean>
+      const { result } = renderHook(() =>
+        useDeleteBuilding((_args, data) => {
+          receivedData = data
+        }),
+      )
+
+      result.current.deleteBuilding(expectedArgs)
+
+      await waitFor(() => expect(receivedData).toStrictEqual(expectedData))
+    })
+
+    it('should track pendingDeletion while mutation is pending', async () => {
+      let resolve!: (v: ActionState<string, boolean>) => void
+      vi.mocked(deleteBuildingAction).mockImplementationOnce(
+        () =>
+          new Promise((r) => {
+            resolve = r
+          }),
+      )
+
+      const building: Building = {
+        id: 'id',
+        name: 'Gedung A',
+      }
+      const { result } = renderHook(() => useDeleteBuilding())
+
+      expect(result.current.pendingDeletion).toStrictEqual([])
+
+      act(() => {
+        result.current.deleteBuilding(building)
+      })
+
+      await waitFor(() =>
+        expect(result.current.pendingDeletion).toStrictEqual([building]),
+      )
+
+      await act(async () => {
+        resolve({ data: true })
+      })
+
+      await waitFor(() =>
+        expect(result.current.pendingDeletion).toStrictEqual([]),
+      )
+    })
+
+    it('should invalidate buildings query when success', async () => {
+      const spy = vi.spyOn(queryClient, 'invalidateQueries')
+      const { result } = renderHook(() => useDeleteBuilding())
+
+      result.current.deleteBuilding({ id: 'id', name: 'Gedung A' })
 
       await waitFor(() =>
         expect(spy).toHaveBeenCalledWith({ queryKey: ['buildings'] }),

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createBuildingAction } from './buildings.action'
+import { createBuildingAction, deleteBuildingAction } from './buildings.action'
 import { getBuildingResponse } from '../../../test/mock/http-response/building.response'
 import httpClient from '../common/http-client/http-client.browser'
 import type { CreateBuildingRequest } from './buildings.schema'
@@ -9,6 +9,11 @@ vi.mock('../common/http-client/http-client.browser', () => ({
     post: vi.fn().mockImplementation(() => {
       return getBuildingResponse('/buildings', 'POST', 200)
     }),
+    delete: vi
+      .fn()
+      .mockImplementation(() =>
+        getBuildingResponse('/buildings/id', 'DELETE', 204),
+      ),
   },
 }))
 
@@ -59,6 +64,38 @@ describe('BuildingsAction', () => {
           name: createRequest.name,
         },
       })
+    })
+  })
+
+  describe('deleteBuildingAction', () => {
+    it('should return error when /buildings/id failed', async () => {
+      const response = getBuildingResponse('/buildings/id', 'DELETE', 500)
+      vi.mocked(httpClient.delete).mockImplementationOnce(async () => {
+        return response
+      })
+
+      const result = await deleteBuildingAction('id')
+
+      expect(result).toMatchObject({
+        error: response.error,
+      })
+    })
+
+    it('should return success when /buildings/id success', async () => {
+      const result = await deleteBuildingAction('id')
+
+      expect(result).toMatchObject({
+        data: true,
+      })
+    })
+
+    it('should call correct endpoint', async () => {
+      await deleteBuildingAction('buildingId')
+
+      expect(httpClient.delete).toHaveBeenCalledExactlyOnceWith(
+        '/buildings/buildingId',
+        {},
+      )
     })
   })
 })
