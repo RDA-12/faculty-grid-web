@@ -1,12 +1,23 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { useCourses, useCreateCourse, useDeleteCourse } from './courses.hook'
+import {
+  useCourses,
+  useCreateCourse,
+  useDeleteCourse,
+  useUpdateCourse,
+  type UpdateCourseVariables,
+} from './courses.hook'
 import type { PaginatedData } from '../common/pagination'
 import { CourseType, type Course } from './course.types'
 import { getCoursesQuery, type GetCoursesQueryResult } from './courses.query'
 import { internalError } from '../../../test/mock/http-response/common.response'
 import { act, renderHook, waitFor } from '../../../test/rtl-helper'
-import { createCourseAction, deleteCourseAction } from './courses.action'
-import type { CreateCourseRequest } from './courses.schema'
+import { queryClient } from '../common/query-client'
+import {
+  createCourseAction,
+  deleteCourseAction,
+  updateCourseAction,
+} from './courses.action'
+import type { CreateCourseRequest, UpdateCourseRequest } from './courses.schema'
 import type { ActionState } from '../common/types'
 
 vi.mock('./courses.query', () => ({
@@ -37,6 +48,17 @@ vi.mock('./courses.action', () => ({
       id: 'id',
       code: 'IF101',
       name: 'Algoritma dan Pemrograman',
+      credits: 3,
+      semester: 1,
+      courseType: 'mandatory',
+      programId: 'program-1',
+    },
+  }),
+  updateCourseAction: vi.fn().mockResolvedValue({
+    data: {
+      id: 'id',
+      code: 'IF101',
+      name: 'Algoritma dan Pemrograman Lanjut',
       credits: 3,
       semester: 1,
       courseType: 'mandatory',
@@ -269,6 +291,111 @@ describe('CourseHook', () => {
 
       await waitFor(() =>
         expect(result.current.pendingCreation).toStrictEqual([]),
+      )
+    })
+  })
+
+  describe('useUpdateCourse', () => {
+    const updateRequest: UpdateCourseRequest = {
+      ...request,
+      name: 'Algoritma dan Pemrograman Lanjut',
+    }
+
+    it('should call updateCourseAction once', async () => {
+      const { result } = renderHook(() => useUpdateCourse())
+
+      result.current.updateCourse('id', updateRequest)
+
+      await waitFor(() =>
+        expect(updateCourseAction).toHaveBeenCalledExactlyOnceWith(
+          'id',
+          updateRequest,
+        ),
+      )
+    })
+
+    it('should call onSettled and invalidate courses query when success', async () => {
+      const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries')
+      const expectedData: ActionState<UpdateCourseRequest, Course> = {
+        data: {
+          id: 'id',
+          ...updateRequest,
+        },
+      }
+      vi.mocked(updateCourseAction).mockResolvedValueOnce(expectedData)
+      let receivedVars: UpdateCourseVariables
+      let receivedData: ActionState<UpdateCourseRequest, Course>
+      const { result } = renderHook(() =>
+        useUpdateCourse((vars, data) => {
+          receivedVars = vars
+          receivedData = data
+        }),
+      )
+
+      result.current.updateCourse('id', updateRequest)
+
+      await waitFor(() =>
+        expect(receivedVars).toStrictEqual({ id: 'id', data: updateRequest }),
+      )
+      await waitFor(() => expect(receivedData).toStrictEqual(expectedData))
+      expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['courses'] })
+    })
+
+    it('should call onSettled when failed', async () => {
+      const expectedData: ActionState<UpdateCourseRequest, Course> = {
+        error: {
+          status: 404,
+          title: 'Not found',
+          detail: 'Course not found',
+        },
+      }
+      vi.mocked(updateCourseAction).mockResolvedValueOnce(expectedData)
+      let receivedData: ActionState<UpdateCourseRequest, Course>
+      const { result } = renderHook(() =>
+        useUpdateCourse((_vars, data) => {
+          receivedData = data
+        }),
+      )
+
+      result.current.updateCourse('id', updateRequest)
+
+      await waitFor(() => expect(receivedData).toStrictEqual(expectedData))
+    })
+
+    it('should track pendingUpdate while mutation is pending', async () => {
+      let resolve!: (v: ActionState<UpdateCourseRequest, Course>) => void
+      vi.mocked(updateCourseAction).mockImplementationOnce(
+        () =>
+          new Promise((r) => {
+            resolve = r
+          }),
+      )
+
+      const { result } = renderHook(() => useUpdateCourse())
+
+      expect(result.current.pendingUpdate).toStrictEqual([])
+
+      act(() => {
+        result.current.updateCourse('id', updateRequest)
+      })
+
+      await waitFor(() =>
+        expect(result.current.pendingUpdate).toStrictEqual([
+          { id: 'id', data: updateRequest },
+        ]),
+      )
+
+      await act(async () => {
+        resolve({
+          data: {
+            id: 'id',
+            ...updateRequest,
+          },
+        })
+      })
+
+      await waitFor(() =>
+        expect(result.current.pendingUpdate).toStrictEqual([]),
       )
     })
   })

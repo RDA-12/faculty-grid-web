@@ -7,7 +7,9 @@ import { useDeleteCourse } from '@/lib/courses/courses.hook'
 import { toast } from 'sonner'
 import { useRef } from 'react'
 import { DeleteDialog, useDeleteDialog } from '../common/delete-dialog'
+import { UpdateDialog, useUpdateDialog } from '../common/update-dialog'
 import { DataTable, type DefaultTableFeatures } from '../common/data-table'
+import CourseForm from './course-form'
 
 const COURSE_TYPE_LABELS: Record<CourseType, string> = {
   [CourseType.mandatory]: 'Wajib',
@@ -18,9 +20,11 @@ const columnHelper = createColumnHelper<DefaultTableFeatures, Course>()
 
 const createColumns = ({
   isDeleting,
+  onQuickUpdateClicked,
   onDeleteClicked,
 }: {
   isDeleting: (course: Course) => boolean
+  onQuickUpdateClicked?: (course: Course) => void
   onDeleteClicked?: (course: Course) => void
 }) =>
   columnHelper.columns([
@@ -57,6 +61,11 @@ const createColumns = ({
           label={row.original.name}
           detailHref={`/dashboard/courses/${row.original.id}`}
           isDeleting={isDeleting(row.original)}
+          onQuickUpdateClicked={() => {
+            if (onQuickUpdateClicked) {
+              onQuickUpdateClicked(row.original)
+            }
+          }}
           onDeleteClicked={() => {
             if (onDeleteClicked) {
               onDeleteClicked(row.original)
@@ -93,8 +102,13 @@ export default function CoursesTable({ courses }: CoursesTableProps) {
     },
   })
 
+  const courseUpdateDialogController = useUpdateDialog<Course>()
+
   const columns = createColumns({
     isDeleting: (c) => pendingDeletion.includes(c),
+    onQuickUpdateClicked: (c) => {
+      courseUpdateDialogController.open(c)
+    },
     onDeleteClicked: (c) => {
       courseDeleteDialogController.open(c)
     },
@@ -108,6 +122,13 @@ export default function CoursesTable({ courses }: CoursesTableProps) {
         emptyMessage="Belum ada mata kuliah yang ditambahkan"
         testId="CoursesTable"
       />
+
+      <UpdateDialog
+        controller={courseUpdateDialogController}
+        title="Perbarui Mata Kuliah"
+      >
+        {(c) => <CourseForm initialData={c} />}
+      </UpdateDialog>
 
       <DeleteDialog
         controller={courseDeleteDialogController}

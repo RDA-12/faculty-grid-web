@@ -1,5 +1,6 @@
 'use client'
 
+import { useEffect, useState } from 'react'
 import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import {
@@ -12,19 +13,54 @@ import {
 import { Input } from '../ui/input'
 import { Button } from '../ui/button'
 import { Spinner } from '../ui/spinner'
-import { useCreateCourse } from '@/lib/courses/courses.hook'
+import { useCreateCourse, useUpdateCourse } from '@/lib/courses/courses.hook'
 import {
   CreateCourseSchema,
+  UpdateCourseSchema,
   type CreateCourseRequest,
 } from '@/lib/courses/courses.schema'
+import type { Course } from '@/lib/courses/course.types'
+import { useProgram } from '@/lib/programs/programs.hook'
+import type { Program } from '@/lib/programs/program.types'
 import { toast } from 'sonner'
 import ProgramsCombobox from '../programs/programs-combobox'
 import CourseTypeSelector from './course-type-selector'
 
+type CourseFormProps = {
+  initialData?: Course
+}
+
 /**
- * Creates Fieldset consists of Fields to create new course
+ * Creates Fieldset consists of Fields to create or update course
  */
-export default function CourseForm() {
+export default function CourseForm({ initialData }: CourseFormProps) {
+  const isUpdateMode = Boolean(initialData)
+  const [selectedProgram, setSelectedProgram] = useState<
+    Program | null | undefined
+  >(undefined)
+
+  const {
+    program: initialProgram,
+    error: initialProgramError,
+    isLoading: isLoadingInitialProgram,
+    refresh: refreshInitialProgram,
+  } = useProgram(initialData?.programId)
+
+  useEffect(() => {
+    if (!initialProgramError) return
+    toast.error(initialProgramError.title, {
+      description: initialProgramError.detail,
+      duration: Infinity,
+      position: 'top-center',
+      action: {
+        label: 'Coba lagi',
+        onClick: () => {
+          refreshInitialProgram()
+        },
+      },
+    })
+  }, [initialProgramError, refreshInitialProgram])
+
   const { createCourse, pendingCreation } = useCreateCourse((_args, data) => {
     if (data.error) {
       toast.error(data.error.title, {
@@ -40,26 +76,67 @@ export default function CourseForm() {
       })
     }
   })
+
+  const { updateCourse, pendingUpdate } = useUpdateCourse((_args, data) => {
+    if (data.error) {
+      toast.error(data.error.title, {
+        description: data.error.detail,
+        duration: Infinity,
+        position: 'top-center',
+      })
+    }
+    if (data.data) {
+      toast.success(`${data.data.name} berhasil diperbarui`, {
+        duration: Infinity,
+        position: 'top-center',
+      })
+    }
+  })
+
   const {
     register,
     handleSubmit,
     control,
     formState: { errors },
   } = useForm<CreateCourseRequest>({
-    resolver: zodResolver(CreateCourseSchema),
+    resolver: zodResolver(
+      isUpdateMode ? UpdateCourseSchema : CreateCourseSchema,
+    ),
     defaultValues: {
-      programId: '',
-      code: '',
-      name: '',
-      credits: undefined,
-      semester: undefined,
-      courseType: undefined,
+      programId: initialData?.programId ?? '',
+      code: initialData?.code ?? '',
+      name: initialData?.name ?? '',
+      credits: initialData?.credits ?? undefined,
+      semester: initialData?.semester ?? undefined,
+      courseType: initialData?.courseType ?? undefined,
     },
   })
 
+  const comboboxProgram =
+    selectedProgram !== undefined
+      ? selectedProgram
+      : isUpdateMode
+        ? initialProgram
+        : null
+  const isPending = isUpdateMode
+    ? pendingUpdate.length > 0
+    : pendingCreation.length > 0
+  const isPrefillBlocked =
+    isUpdateMode &&
+    (isLoadingInitialProgram ||
+      (Boolean(initialProgramError) && selectedProgram === undefined))
+
+  const onSubmit = (data: CreateCourseRequest) => {
+    if (initialData) {
+      updateCourse(initialData.id, data)
+    } else {
+      createCourse(data)
+    }
+  }
+
   return (
     <FieldSet data-testid="CourseForm">
-      <form noValidate onSubmit={handleSubmit(createCourse)}>
+      <form noValidate onSubmit={handleSubmit(onSubmit)}>
         <FieldGroup>
           <Field>
             <FieldLabel htmlFor="Pilih program studi">Program Studi</FieldLabel>
@@ -68,7 +145,10 @@ export default function CourseForm() {
               control={control}
               render={({ field }) => (
                 <ProgramsCombobox
+                  value={comboboxProgram}
+                  isLoading={isUpdateMode && isLoadingInitialProgram}
                   onValueChange={(program) => {
+                    setSelectedProgram(program ?? null)
                     field.onChange(program?.id ?? '')
                   }}
                 />
@@ -147,11 +227,11 @@ export default function CourseForm() {
           <Field>
             <Button
               type="submit"
-              disabled={pendingCreation.length > 0}
+              disabled={isPending || isPrefillBlocked}
               icon-data="inline-left"
             >
-              {pendingCreation.length > 0 && <Spinner />}
-              Buat mata kuliah
+              {isPending && <Spinner />}
+              {isUpdateMode ? 'Perbarui mata kuliah' : 'Buat mata kuliah'}
             </Button>
           </Field>
         </FieldGroup>

@@ -6,8 +6,16 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
-import type { CreateCourseRequest, CoursesQueryParams } from './courses.schema'
-import { createCourseAction, deleteCourseAction } from './courses.action'
+import type {
+  CreateCourseRequest,
+  CoursesQueryParams,
+  UpdateCourseRequest,
+} from './courses.schema'
+import {
+  createCourseAction,
+  deleteCourseAction,
+  updateCourseAction,
+} from './courses.action'
 import { getCoursesQuery, type GetCoursesQueryResult } from './courses.query'
 import httpClient from '../common/http-client/http-client.browser'
 import type { ActionState } from '../common/types'
@@ -71,6 +79,51 @@ export function useCreateCourse(
       mutation.mutate(args)
     },
     pendingCreation,
+  }
+}
+
+export type UpdateCourseVariables = {
+  id: string
+  data: UpdateCourseRequest
+}
+
+export function useUpdateCourse(
+  onSettled?: (
+    vars: UpdateCourseVariables,
+    res: ActionState<UpdateCourseRequest, Course>,
+  ) => void,
+) {
+  const queryClient = useQueryClient()
+  const mutationKey = ['update-course']
+
+  const mutation = useMutation({
+    mutationKey,
+    mutationFn: ({ id, data }: UpdateCourseVariables) =>
+      updateCourseAction(id, data),
+    onSettled: async (data, error, variables) => {
+      if (data && !data.error) {
+        await queryClient.invalidateQueries({ queryKey: COURSES_KEY })
+      }
+      if (!onSettled) return
+      if (data) onSettled(variables, data)
+      if (error) {
+        onSettled(variables, {
+          error: { status: 500, title: 'Internal error', detail: `${error}` },
+        })
+      }
+    },
+  })
+
+  const pendingUpdate = useMutationState({
+    filters: { mutationKey, status: 'pending' },
+    select: (m) => m.state.variables as UpdateCourseVariables,
+  })
+
+  return {
+    updateCourse: (id: string, data: UpdateCourseRequest) => {
+      mutation.mutate({ id, data })
+    },
+    pendingUpdate,
   }
 }
 

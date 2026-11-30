@@ -4,6 +4,7 @@ import AddCourseButton from './add-course-button'
 
 vi.mock('@/lib/courses/courses.action', () => ({
   createCourseAction: vi.fn(),
+  updateCourseAction: vi.fn(),
 }))
 
 vi.mock('@/lib/programs/programs.hook', () => ({
@@ -12,6 +13,12 @@ vi.mock('@/lib/programs/programs.hook', () => ({
       data: [],
       pagination: { page: 1, pageSize: 5, total: 0 },
     },
+  }),
+  useProgram: vi.fn().mockReturnValue({
+    program: null,
+    error: null,
+    isLoading: false,
+    refresh: vi.fn(),
   }),
 }))
 

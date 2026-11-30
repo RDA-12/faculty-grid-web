@@ -9,12 +9,44 @@ import {
 } from '../../../test/rtl-helper'
 import CoursesTable from './courses-table'
 import { CourseType, type Course } from '@/lib/courses/course.types'
-import { deleteCourseAction } from '@/lib/courses/courses.action'
+import {
+  deleteCourseAction,
+  updateCourseAction,
+} from '@/lib/courses/courses.action'
 import type { ActionState } from '@/lib/common/types'
 import { internalError } from '../../../test/mock/http-response/common.response'
 
 vi.mock('@/lib/courses/courses.action', () => ({
+  createCourseAction: vi.fn(),
+  updateCourseAction: vi.fn(),
   deleteCourseAction: vi.fn(),
+}))
+
+vi.mock('@/lib/programs/programs.hook', () => ({
+  usePrograms: vi.fn().mockReturnValue({
+    programs: {
+      data: [
+        {
+          id: 'program-0',
+          name: 'Sistem Informasi',
+          facultyId: 'faculty-0',
+          degreeLevel: 'bachelor',
+        },
+      ],
+      pagination: { page: 1, pageSize: 5, total: 1 },
+    },
+  }),
+  useProgram: vi.fn().mockReturnValue({
+    program: {
+      id: 'program-0',
+      name: 'Sistem Informasi',
+      facultyId: 'faculty-0',
+      degreeLevel: 'bachelor',
+    },
+    error: null,
+    isLoading: false,
+    refresh: vi.fn(),
+  }),
 }))
 
 const COURSE_TYPE_LABELS: Record<CourseType, string> = {
@@ -125,6 +157,74 @@ describe('CoursesTable', () => {
   })
 
   describe('Interactions', () => {
+    it('should open quick update dialog and call updateCourseAction with unchanged fields keeping dialog open', async () => {
+      vi.mocked(updateCourseAction).mockResolvedValueOnce({
+        data: {
+          ...courses[0],
+          name: 'Updated Course 0',
+        },
+      })
+      const { user } = render(<CoursesTable courses={courses} />)
+
+      await user.click(
+        screen.getByRole('button', {
+          name: `Aksi ${courses[0].name}`,
+        }),
+      )
+      await user.click(screen.getByRole('menuitem', { name: /update cepat/i }))
+
+      const dialogEl = screen.getByRole('dialog', {
+        name: /perbarui mata kuliah/i,
+      })
+      await waitFor(() => expect(dialogEl).toBeVisible())
+
+      expect(
+        within(dialogEl).getByRole('combobox', { name: 'Pilih program studi' }),
+      ).toHaveValue('Sistem Informasi')
+      expect(within(dialogEl).getByLabelText(/kode mata kuliah/i)).toHaveValue(
+        courses[0].code,
+      )
+      const nameEl = within(dialogEl).getByLabelText(/nama mata kuliah/i)
+      expect(nameEl).toHaveValue(courses[0].name)
+      expect(within(dialogEl).getByLabelText(/sks/i)).toHaveValue(
+        courses[0].credits,
+      )
+      expect(within(dialogEl).getByLabelText(/semester/i)).toHaveValue(
+        courses[0].semester,
+      )
+
+      await user.clear(nameEl)
+      await user.type(nameEl, 'Updated Course 0')
+      await user.click(
+        within(dialogEl).getByRole('button', {
+          name: /perbarui mata kuliah/i,
+        }),
+      )
+
+      await waitFor(() =>
+        expect(updateCourseAction).toHaveBeenCalledExactlyOnceWith(
+          courses[0].id,
+          {
+            programId: courses[0].programId,
+            code: courses[0].code,
+            name: 'Updated Course 0',
+            credits: courses[0].credits,
+            semester: courses[0].semester,
+            courseType: courses[0].courseType,
+          },
+        ),
+      )
+
+      await waitFor(() =>
+        expect(
+          within(
+            screen.getByRole('region', { name: /notifications/i }),
+          ).getByText('Updated Course 0 berhasil diperbarui'),
+        ).toBeVisible(),
+      )
+      expect(dialogEl).toBeVisible()
+    })
+
     it('should calls deleteCourseAction when a course is deleted', async () => {
       const { user } = render(<CoursesTable courses={courses} />)
 

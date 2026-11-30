@@ -28,6 +28,10 @@ export const CreateCourseSchema = z.object({
 
 export type CreateCourseRequest = z.infer<typeof CreateCourseSchema>
 
+export const UpdateCourseSchema = CreateCourseSchema
+
+export type UpdateCourseRequest = z.infer<typeof UpdateCourseSchema>
+
 export const CoursesQueryScheme = z
   .object({
     search: z.string().optional(),
