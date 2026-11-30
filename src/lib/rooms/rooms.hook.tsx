@@ -3,14 +3,37 @@
 import {
   useMutation,
   useMutationState,
+  useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
-import type { CreateRoomRequest } from './rooms.schema'
+import type { CreateRoomRequest, RoomsQueryParams } from './rooms.schema'
 import { createRoomAction } from './rooms.action'
+import { getRoomsQuery, type GetRoomsQueryResult } from './rooms.query'
+import httpClient from '../common/http-client/http-client.browser'
 import type { ActionState } from '../common/types'
 import type { Room } from './room.types'
 
 const ROOMS_KEY = ['rooms'] as const
+
+export function useRooms(
+  initialState?: GetRoomsQueryResult,
+  params?: RoomsQueryParams,
+) {
+  const { data, isFetching, refetch } = useQuery({
+    queryKey: params ? [...ROOMS_KEY, params] : ROOMS_KEY,
+    queryFn: () => getRoomsQuery(httpClient, params),
+    initialData: initialState,
+  })
+
+  return {
+    rooms: data?.data ?? null,
+    error: isFetching ? null : (data?.error ?? null),
+    isLoading: isFetching,
+    refresh: () => {
+      void refetch()
+    },
+  }
+}
 
 export function useCreateRoom(
   onSettled?: (

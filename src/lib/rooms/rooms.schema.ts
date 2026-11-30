@@ -1,4 +1,5 @@
 import z from 'zod'
+import { PaginationQuerySchema } from '../common/pagination'
 import { RoomType } from './room.types'
 
 export const CreateRoomSchema = z.object({
@@ -14,3 +15,13 @@ export const CreateRoomSchema = z.object({
 })
 
 export type CreateRoomRequest = z.infer<typeof CreateRoomSchema>
+
+export const RoomsQueryScheme = z
+  .object({
+    search: z.string().optional(),
+    buildingId: z.string().optional(),
+    type: z.enum(RoomType).optional(),
+  })
+  .and(PaginationQuerySchema)
+
+export type RoomsQueryParams = z.input<typeof RoomsQueryScheme>

@@ -1,13 +1,35 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { useCreateRoom } from './rooms.hook'
+import { useCreateRoom, useRooms } from './rooms.hook'
 import { RoomType, type Room } from './room.types'
 import { act, waitFor } from '@testing-library/react'
 import { internalError } from '../../../test/mock/http-response/common.response'
 import { renderHook } from '../../../test/rtl-helper'
 import { createRoomAction } from './rooms.action'
+import { getRoomsQuery, type GetRoomsQueryResult } from './rooms.query'
 import type { CreateRoomRequest } from './rooms.schema'
 import type { ActionState } from '../common/types'
+import type { PaginatedData } from '../common/pagination'
 import { queryClient } from '../common/query-client'
+
+vi.mock('./rooms.query', () => ({
+  getRoomsQuery: vi.fn().mockResolvedValue({
+    data: {
+      data: [
+        {
+          id: 'id',
+          buildingId: 'building-1',
+          name: 'Ruang 101',
+          type: 'classroom',
+        },
+      ],
+      pagination: {
+        total: 1,
+        page: 1,
+        pageSize: 10,
+      },
+    },
+  }),
+}))
 
 vi.mock('./rooms.action', () => ({
   createRoomAction: vi.fn().mockResolvedValue({
@@ -21,6 +43,21 @@ vi.mock('./rooms.action', () => ({
 }))
 
 describe('RoomsHook', () => {
+  const rooms: PaginatedData<Room> = {
+    data: [
+      {
+        id: 'id',
+        buildingId: 'building-1',
+        name: 'Ruang 101',
+        type: RoomType.classroom,
+      },
+    ],
+    pagination: {
+      total: 1,
+      page: 1,
+      pageSize: 10,
+    },
+  }
   const createRequest: CreateRoomRequest = {
     buildingId: 'building-1',
     name: 'Ruang 101',
@@ -30,6 +67,105 @@ describe('RoomsHook', () => {
   afterEach(() => {
     vi.clearAllMocks()
     vi.restoreAllMocks()
+  })
+
+  describe('useRooms', () => {
+    it('should have rooms set when initialState have it and not run getRoomsQuery', () => {
+      const { result } = renderHook(() => useRooms({ data: rooms }))
+
+      expect(result.current.rooms).toStrictEqual(rooms)
+      expect(getRoomsQuery).not.toHaveBeenCalled()
+    })
+
+    it('should have error set when initialState have it and not run getRoomsQuery', async () => {
+      const { result } = renderHook(() =>
+        useRooms({
+          error: {
+            status: 500,
+            ...internalError.error,
+          },
+        }),
+      )
+
+      expect(result.current.error).toStrictEqual({
+        status: 500,
+        ...internalError.error,
+      })
+      expect(getRoomsQuery).not.toHaveBeenCalled()
+    })
+
+    it('should run getRoomsQuery when initialState is empty', async () => {
+      const { result } = renderHook(() => useRooms())
+
+      expect(getRoomsQuery).toHaveBeenCalledOnce()
+      await waitFor(() => expect(result.current.rooms).toBeTruthy())
+    })
+
+    it('should run getRoomsQuery when initialState is empty with correct params', async () => {
+      const { result } = renderHook(() =>
+        useRooms(undefined, { search: 'ruang' }),
+      )
+
+      expect(getRoomsQuery).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
+        search: 'ruang',
+      })
+      await waitFor(() => expect(result.current.rooms).toBeTruthy())
+    })
+
+    describe('refresh', () => {
+      it('should set isLoading to true and error to null when refresh invoked', async () => {
+        let resolve: (v: GetRoomsQueryResult) => void
+        vi.mocked(getRoomsQuery).mockImplementationOnce(
+          () =>
+            new Promise((r) => {
+              resolve = r
+            }),
+        )
+        const { result } = renderHook(() =>
+          useRooms({
+            error: { status: 500, ...internalError.error },
+          }),
+        )
+        await waitFor(() => expect(result.current.isLoading).toBeFalsy())
+        await waitFor(() => expect(result.current.error).toBeTruthy())
+
+        result.current.refresh()
+
+        await waitFor(() => expect(result.current.isLoading).toBeTruthy())
+        await waitFor(() => expect(result.current.error).toBeFalsy())
+
+        await act(async () => {
+          resolve({ data: rooms })
+        })
+
+        await waitFor(() => expect(result.current.isLoading).toBeFalsy())
+        await waitFor(() => expect(result.current.error).toBeFalsy())
+      })
+
+      it('should call getRoomsQuery once', async () => {
+        const { result } = renderHook(() => useRooms())
+        await waitFor(() => expect(result.current.rooms).toBeTruthy())
+
+        result.current.refresh()
+
+        await waitFor(() => expect(getRoomsQuery).toHaveBeenCalledTimes(2))
+      })
+
+      it('should set error when getRoomsQuery failed', async () => {
+        vi.mocked(getRoomsQuery).mockResolvedValueOnce({
+          error: { ...internalError.error, status: 500 },
+        })
+        const { result } = renderHook(() => useRooms())
+
+        await waitFor(() => expect(result.current.isLoading).toBeFalsy())
+        await waitFor(() =>
+          expect(result.current.error).toStrictEqual({
+            ...internalError.error,
+            status: 500,
+          }),
+        )
+      })
+    })
   })
 
   describe('useCreateRoom', () => {
