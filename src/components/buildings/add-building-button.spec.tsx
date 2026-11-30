@@ -4,6 +4,7 @@ import AddBuildingButton from './add-building-button'
 
 vi.mock('@/lib/buildings/buildings.action', () => ({
   createBuildingAction: vi.fn(),
+  updateBuildingAction: vi.fn(),
 }))
 
 describe('AddBuildingButton', () => {

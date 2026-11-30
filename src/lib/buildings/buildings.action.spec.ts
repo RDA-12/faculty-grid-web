@@ -1,13 +1,23 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createBuildingAction, deleteBuildingAction } from './buildings.action'
+import {
+  createBuildingAction,
+  deleteBuildingAction,
+  updateBuildingAction,
+} from './buildings.action'
 import { getBuildingResponse } from '../../../test/mock/http-response/building.response'
 import httpClient from '../common/http-client/http-client.browser'
-import type { CreateBuildingRequest } from './buildings.schema'
+import type {
+  CreateBuildingRequest,
+  UpdateBuildingRequest,
+} from './buildings.schema'
 
 vi.mock('../common/http-client/http-client.browser', () => ({
   default: {
     post: vi.fn().mockImplementation(() => {
       return getBuildingResponse('/buildings', 'POST', 200)
+    }),
+    put: vi.fn().mockImplementation(() => {
+      return getBuildingResponse('/buildings/id', 'PUT', 200)
     }),
     delete: vi
       .fn()
@@ -95,6 +105,71 @@ describe('BuildingsAction', () => {
       expect(httpClient.delete).toHaveBeenCalledExactlyOnceWith(
         '/buildings/buildingId',
         {},
+      )
+    })
+  })
+
+  describe('updateBuildingAction', () => {
+    const updateRequest: UpdateBuildingRequest = {
+      name: 'Gedung A',
+    }
+
+    it('should return errors when name validation failed', async () => {
+      const result = await updateBuildingAction('id', {
+        name: '',
+      })
+
+      expect(result).toMatchObject({
+        errors: {
+          name: 'Wajib diisi',
+        },
+      })
+    })
+
+    it('should return error when /buildings/id returns 404', async () => {
+      const response = getBuildingResponse('/buildings/id', 'PUT', 404)
+      vi.mocked(httpClient.put).mockImplementationOnce(async () => {
+        return response
+      })
+
+      const result = await updateBuildingAction('id', updateRequest)
+
+      expect(result).toMatchObject({
+        error: response.error,
+      })
+    })
+
+    it('should return error when /buildings/id failed', async () => {
+      const response = getBuildingResponse('/buildings/id', 'PUT', 500)
+      vi.mocked(httpClient.put).mockImplementationOnce(async () => {
+        return response
+      })
+
+      const result = await updateBuildingAction('id', updateRequest)
+
+      expect(result).toMatchObject({
+        error: response.error,
+      })
+    })
+
+    it('should return updated building when /buildings/id success', async () => {
+      const result = await updateBuildingAction('id', updateRequest)
+
+      expect(result).toMatchObject({
+        data: getBuildingResponse('/buildings/id', 'PUT', 200).data,
+      })
+    })
+
+    it('should call correct endpoint', async () => {
+      await updateBuildingAction('buildingId', updateRequest)
+
+      expect(httpClient.put).toHaveBeenCalledExactlyOnceWith(
+        '/buildings/buildingId',
+        {
+          json: {
+            name: updateRequest.name,
+          },
+        },
       )
     })
   })

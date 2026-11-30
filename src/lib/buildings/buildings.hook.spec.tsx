@@ -3,17 +3,26 @@ import {
   useBuildings,
   useCreateBuilding,
   useDeleteBuilding,
+  useUpdateBuilding,
+  type UpdateBuildingVariables,
 } from './buildings.hook'
 import type { Building } from './building.types'
 import { act, waitFor } from '@testing-library/react'
 import { internalError } from '../../../test/mock/http-response/common.response'
 import { renderHook } from '../../../test/rtl-helper'
-import { createBuildingAction, deleteBuildingAction } from './buildings.action'
+import {
+  createBuildingAction,
+  deleteBuildingAction,
+  updateBuildingAction,
+} from './buildings.action'
 import {
   getBuildingsQuery,
   type GetBuildingsQueryResult,
 } from './buildings.query'
-import type { CreateBuildingRequest } from './buildings.schema'
+import type {
+  CreateBuildingRequest,
+  UpdateBuildingRequest,
+} from './buildings.schema'
 import type { ActionState } from '../common/types'
 import type { PaginatedData } from '../common/pagination'
 import { queryClient } from '../common/query-client'
@@ -39,6 +48,9 @@ vi.mock('./buildings.query', () => ({
 vi.mock('./buildings.action', () => ({
   createBuildingAction: vi.fn().mockResolvedValue({
     data: { id: 'id', name: 'name' },
+  }),
+  updateBuildingAction: vi.fn().mockResolvedValue({
+    data: { id: 'id', name: 'Gedung B' },
   }),
   deleteBuildingAction: vi.fn().mockResolvedValue({
     data: true,
@@ -368,6 +380,121 @@ describe('BuildingsHook', () => {
       const { result } = renderHook(() => useDeleteBuilding())
 
       result.current.deleteBuilding({ id: 'id', name: 'Gedung A' })
+
+      await waitFor(() =>
+        expect(spy).toHaveBeenCalledWith({ queryKey: ['buildings'] }),
+      )
+    })
+  })
+
+  describe('useUpdateBuilding', () => {
+    const updateRequest: UpdateBuildingRequest = {
+      name: 'Gedung B',
+    }
+
+    it('should call updateBuildingAction once', async () => {
+      const { result } = renderHook(() => useUpdateBuilding())
+
+      result.current.updateBuilding('id', updateRequest)
+
+      await waitFor(() =>
+        expect(updateBuildingAction).toHaveBeenCalledExactlyOnceWith(
+          'id',
+          updateRequest,
+        ),
+      )
+    })
+
+    it('should call onSettled when success', async () => {
+      const expectedData: ActionState<UpdateBuildingRequest, Building> = {
+        data: {
+          id: 'id',
+          ...updateRequest,
+        },
+      }
+      vi.mocked(updateBuildingAction).mockResolvedValueOnce(expectedData)
+      const expectedArgs: UpdateBuildingVariables = {
+        id: 'id',
+        data: updateRequest,
+      }
+      let receivedArgs: UpdateBuildingVariables
+      let receivedData: ActionState<UpdateBuildingRequest, Building>
+      const { result } = renderHook(() =>
+        useUpdateBuilding((args, data) => {
+          receivedArgs = args
+          receivedData = data
+        }),
+      )
+
+      result.current.updateBuilding(expectedArgs.id, expectedArgs.data)
+
+      await waitFor(() => expect(receivedArgs).toStrictEqual(expectedArgs))
+      await waitFor(() => expect(receivedData).toStrictEqual(expectedData))
+    })
+
+    it('should call onSettled when failed', async () => {
+      const expectedData: ActionState<UpdateBuildingRequest, Building> = {
+        error: {
+          status: 500,
+          ...internalError.error,
+        },
+      }
+      vi.mocked(updateBuildingAction).mockResolvedValueOnce(expectedData)
+      const expectedArgs: UpdateBuildingVariables = {
+        id: 'id',
+        data: updateRequest,
+      }
+      let receivedArgs: UpdateBuildingVariables
+      let receivedData: ActionState<UpdateBuildingRequest, Building>
+      const { result } = renderHook(() =>
+        useUpdateBuilding((args, data) => {
+          receivedArgs = args
+          receivedData = data
+        }),
+      )
+
+      result.current.updateBuilding(expectedArgs.id, expectedArgs.data)
+
+      await waitFor(() => expect(receivedArgs).toStrictEqual(expectedArgs))
+      await waitFor(() => expect(receivedData).toStrictEqual(expectedData))
+    })
+
+    it('should track pendingUpdate while mutation is pending', async () => {
+      let resolve!: (v: ActionState<UpdateBuildingRequest, Building>) => void
+      vi.mocked(updateBuildingAction).mockImplementationOnce(
+        () =>
+          new Promise((r) => {
+            resolve = r
+          }),
+      )
+      const { result } = renderHook(() => useUpdateBuilding())
+
+      expect(result.current.pendingUpdate).toStrictEqual([])
+
+      act(() => {
+        result.current.updateBuilding('id', updateRequest)
+      })
+
+      await waitFor(() =>
+        expect(result.current.pendingUpdate).toStrictEqual([
+          { id: 'id', data: updateRequest },
+        ]),
+      )
+
+      await act(async () => {
+        resolve({ data: buildings.data[0]! })
+      })
+
+      await waitFor(() =>
+        expect(result.current.pendingUpdate).toStrictEqual([]),
+      )
+    })
+
+    it('should invalidate buildings query when success', async () => {
+      const spy = vi.spyOn(queryClient, 'invalidateQueries')
+      const { result } = renderHook(() => useUpdateBuilding())
+
+      result.current.updateBuilding('id', updateRequest)
 
       await waitFor(() =>
         expect(spy).toHaveBeenCalledWith({ queryKey: ['buildings'] }),

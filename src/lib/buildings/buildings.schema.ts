@@ -9,6 +9,10 @@ export const CreateBuildingSchema = z.object({
 
 export type CreateBuildingRequest = z.infer<typeof CreateBuildingSchema>
 
+export const UpdateBuildingSchema = CreateBuildingSchema
+
+export type UpdateBuildingRequest = z.infer<typeof UpdateBuildingSchema>
+
 export const BuildingsQueryScheme = z
   .object({
     search: z.string().optional(),

@@ -7,15 +7,19 @@ import { useDeleteBuilding } from '@/lib/buildings/buildings.hook'
 import { toast } from 'sonner'
 import { useRef } from 'react'
 import { DeleteDialog, useDeleteDialog } from '../common/delete-dialog'
+import { UpdateDialog, useUpdateDialog } from '../common/update-dialog'
 import { DataTable, type DefaultTableFeatures } from '../common/data-table'
+import BuildingForm from './building-form'
 
 const columnHelper = createColumnHelper<DefaultTableFeatures, Building>()
 
 const createColumns = ({
   isDeleting,
+  onQuickUpdateClicked,
   onDeleteClicked,
 }: {
   isDeleting: (building: Building) => boolean
+  onQuickUpdateClicked?: (building: Building) => void
   onDeleteClicked?: (building: Building) => void
 }) =>
   columnHelper.columns([
@@ -38,6 +42,11 @@ const createColumns = ({
           label={row.original.name}
           detailHref={`/dashboard/buildings/${row.original.id}`}
           isDeleting={isDeleting(row.original)}
+          onQuickUpdateClicked={() => {
+            if (onQuickUpdateClicked) {
+              onQuickUpdateClicked(row.original)
+            }
+          }}
           onDeleteClicked={() => {
             if (onDeleteClicked) {
               onDeleteClicked(row.original)
@@ -76,8 +85,13 @@ export default function BuildingsTable({ buildings }: BuildingsTableProps) {
     },
   })
 
+  const buildingUpdateDialogController = useUpdateDialog<Building>()
+
   const columns = createColumns({
     isDeleting: (building) => pendingDeletion.includes(building),
+    onQuickUpdateClicked: (building) => {
+      buildingUpdateDialogController.open(building)
+    },
     onDeleteClicked: (building) => {
       buildingDeleteDialogController.open(building)
     },
@@ -91,6 +105,13 @@ export default function BuildingsTable({ buildings }: BuildingsTableProps) {
         emptyMessage="Belum ada gedung yang ditambahkan"
         testId="BuildingsTable"
       />
+
+      <UpdateDialog
+        controller={buildingUpdateDialogController}
+        title="Perbarui Gedung"
+      >
+        {(building) => <BuildingForm initialData={building} />}
+      </UpdateDialog>
 
       <DeleteDialog
         controller={buildingDeleteDialogController}

@@ -9,8 +9,13 @@ import {
 import type {
   BuildingsQueryParams,
   CreateBuildingRequest,
+  UpdateBuildingRequest,
 } from './buildings.schema'
-import { createBuildingAction, deleteBuildingAction } from './buildings.action'
+import {
+  createBuildingAction,
+  deleteBuildingAction,
+  updateBuildingAction,
+} from './buildings.action'
 import {
   getBuildingsQuery,
   type GetBuildingsQueryResult,
@@ -113,5 +118,50 @@ export function useDeleteBuilding(
       mutation.mutate(building)
     },
     pendingDeletion,
+  }
+}
+
+export type UpdateBuildingVariables = {
+  id: string
+  data: UpdateBuildingRequest
+}
+
+export function useUpdateBuilding(
+  onSettled?: (
+    vars: UpdateBuildingVariables,
+    res: ActionState<UpdateBuildingRequest, Building>,
+  ) => void,
+) {
+  const queryClient = useQueryClient()
+  const mutationKey = ['update-building']
+
+  const mutation = useMutation({
+    mutationKey,
+    mutationFn: ({ id, data }: UpdateBuildingVariables) =>
+      updateBuildingAction(id, data),
+    onSettled: async (data, error, variables) => {
+      if (data && !data.error) {
+        await queryClient.invalidateQueries({ queryKey: BUILDINGS_KEY })
+      }
+      if (!onSettled) return
+      if (data) onSettled(variables, data)
+      if (error) {
+        onSettled(variables, {
+          error: { status: 500, title: 'Internal error', detail: `${error}` },
+        })
+      }
+    },
+  })
+
+  const pendingUpdate = useMutationState({
+    filters: { mutationKey, status: 'pending' },
+    select: (m) => m.state.variables as UpdateBuildingVariables,
+  })
+
+  return {
+    updateBuilding: (id: string, data: UpdateBuildingRequest) => {
+      mutation.mutate({ id, data })
+    },
+    pendingUpdate,
   }
 }

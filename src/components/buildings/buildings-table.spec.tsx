@@ -9,11 +9,16 @@ import {
 } from '../../../test/rtl-helper'
 import BuildingsTable from './buildings-table'
 import type { Building } from '@/lib/buildings/building.types'
-import { deleteBuildingAction } from '@/lib/buildings/buildings.action'
+import {
+  deleteBuildingAction,
+  updateBuildingAction,
+} from '@/lib/buildings/buildings.action'
 import type { ActionState } from '@/lib/common/types'
 import { internalError } from '../../../test/mock/http-response/common.response'
 
 vi.mock('@/lib/buildings/buildings.action', () => ({
+  createBuildingAction: vi.fn(),
+  updateBuildingAction: vi.fn(),
   deleteBuildingAction: vi.fn(),
 }))
 
@@ -87,6 +92,57 @@ describe('BuildingsTable', () => {
   })
 
   describe('Interactions', () => {
+    it('should open quick update dialog and call updateBuildingAction keeping dialog open', async () => {
+      vi.mocked(updateBuildingAction).mockResolvedValueOnce({
+        data: {
+          id: buildings[0].id,
+          name: 'Updated Gedung 0',
+        },
+      })
+      const { user } = render(<BuildingsTable buildings={buildings} />)
+
+      await user.click(
+        screen.getByRole('button', {
+          name: new RegExp(buildings[0].name, 'i'),
+        }),
+      )
+      await user.click(screen.getByRole('menuitem', { name: /update cepat/i }))
+
+      const dialogEl = screen.getByRole('dialog', {
+        name: /perbarui gedung/i,
+      })
+      await waitFor(() => expect(dialogEl).toBeVisible())
+
+      const inputEl = within(dialogEl).getByLabelText(/nama gedung/i)
+      expect(inputEl).toHaveValue(buildings[0].name)
+
+      await user.clear(inputEl)
+      await user.type(inputEl, 'Updated Gedung 0')
+      await user.click(
+        within(dialogEl).getByRole('button', {
+          name: /perbarui gedung/i,
+        }),
+      )
+
+      await waitFor(() =>
+        expect(updateBuildingAction).toHaveBeenCalledExactlyOnceWith(
+          buildings[0].id,
+          {
+            name: 'Updated Gedung 0',
+          },
+        ),
+      )
+
+      await waitFor(() =>
+        expect(
+          within(
+            screen.getByRole('region', { name: /notifications/i }),
+          ).getByText('Updated Gedung 0 berhasil diperbarui'),
+        ).toBeVisible(),
+      )
+      expect(dialogEl).toBeVisible()
+    })
+
     it('should calls deleteBuildingAction when a building is deleted', async () => {
       const { user } = render(<BuildingsTable buildings={buildings} />)
 
