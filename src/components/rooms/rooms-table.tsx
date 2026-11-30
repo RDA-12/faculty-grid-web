@@ -3,6 +3,10 @@
 import { createColumnHelper } from '@tanstack/react-table'
 import { RoomType, type Room } from '@/lib/rooms/room.types'
 import RowActions from '../common/row-actions'
+import { useDeleteRoom } from '@/lib/rooms/rooms.hook'
+import { toast } from 'sonner'
+import { useRef } from 'react'
+import { DeleteDialog, useDeleteDialog } from '../common/delete-dialog'
 import { DataTable, type DefaultTableFeatures } from '../common/data-table'
 
 const ROOM_TYPE_LABELS: Record<RoomType, string> = {
@@ -15,46 +19,95 @@ const ROOM_TYPE_LABELS: Record<RoomType, string> = {
 
 const columnHelper = createColumnHelper<DefaultTableFeatures, Room>()
 
-const columns = columnHelper.columns([
-  columnHelper.display({
-    id: 'number',
-    header: '#',
-    cell: ({ row }) => {
-      const displayIndex = row.getDisplayIndex()
-      return displayIndex === -1 ? '' : displayIndex + 1
-    },
-  }),
-  columnHelper.accessor('name', {
-    id: 'name',
-    header: 'Nama Ruangan',
-  }),
-  columnHelper.accessor('type', {
-    id: 'type',
-    header: 'Jenis Ruangan',
-    cell: ({ getValue }) => ROOM_TYPE_LABELS[getValue()],
-  }),
-  columnHelper.display({
-    id: 'actions',
-    cell: ({ row }) => (
-      <RowActions
-        label={row.original.name}
-        detailHref={`/dashboard/rooms/${row.original.id}`}
-      />
-    ),
-  }),
-])
+const createColumns = ({
+  isDeleting,
+  onDeleteClicked,
+}: {
+  isDeleting: (room: Room) => boolean
+  onDeleteClicked?: (room: Room) => void
+}) =>
+  columnHelper.columns([
+    columnHelper.display({
+      id: 'number',
+      header: '#',
+      cell: ({ row }) => {
+        const displayIndex = row.getDisplayIndex()
+        return displayIndex === -1 ? '' : displayIndex + 1
+      },
+    }),
+    columnHelper.accessor('name', {
+      id: 'name',
+      header: 'Nama Ruangan',
+    }),
+    columnHelper.accessor('type', {
+      id: 'type',
+      header: 'Jenis Ruangan',
+      cell: ({ getValue }) => ROOM_TYPE_LABELS[getValue()],
+    }),
+    columnHelper.display({
+      id: 'actions',
+      cell: ({ row }) => (
+        <RowActions
+          label={row.original.name}
+          detailHref={`/dashboard/rooms/${row.original.id}`}
+          isDeleting={isDeleting(row.original)}
+          onDeleteClicked={() => {
+            if (onDeleteClicked) {
+              onDeleteClicked(row.original)
+            }
+          }}
+        />
+      ),
+    }),
+  ])
 
 type RoomsTableProps = {
   rooms: Room[]
 }
 
 export default function RoomsTable({ rooms }: RoomsTableProps) {
+  // Track room id to its loading toast id
+  const pendingDeletionRecord = useRef<Record<string, string | number>>({})
+  const { deleteRoom, pendingDeletion } = useDeleteRoom((room, data) => {
+    const loadingToastId = pendingDeletionRecord.current[room.id]
+    toast.dismiss(loadingToastId)
+    if (data.data) {
+      toast.success(`${room.name} berhasil dihapus`)
+    }
+    if (data.error) {
+      toast.error(data.error.title, { description: data.error.detail })
+    }
+  })
+
+  const roomDeleteDialogController = useDeleteDialog<Room>({
+    onDeleted(room) {
+      const toastId = toast.loading(`Menghapus ${room.name}...`)
+      pendingDeletionRecord.current[room.id] = toastId
+      deleteRoom(room)
+    },
+  })
+
+  const columns = createColumns({
+    isDeleting: (room) => pendingDeletion.includes(room),
+    onDeleteClicked: (room) => {
+      roomDeleteDialogController.open(room)
+    },
+  })
+
   return (
-    <DataTable
-      columns={columns}
-      data={rooms}
-      emptyMessage="Belum ada ruangan yang ditambahkan"
-      testId="RoomsTable"
-    />
+    <>
+      <DataTable
+        columns={columns}
+        data={rooms}
+        emptyMessage="Belum ada ruangan yang ditambahkan"
+        testId="RoomsTable"
+      />
+
+      <DeleteDialog
+        controller={roomDeleteDialogController}
+        accessKey="name"
+        entityName="ruangan"
+      />
+    </>
   )
 }

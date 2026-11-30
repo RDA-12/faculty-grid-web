@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createRoomAction } from './rooms.action'
+import { createRoomAction, deleteRoomAction } from './rooms.action'
 import { getRoomResponse } from '../../../test/mock/http-response/room.response'
 import httpClient from '../common/http-client/http-client.browser'
 import type { CreateRoomRequest } from './rooms.schema'
@@ -10,6 +10,9 @@ vi.mock('../common/http-client/http-client.browser', () => ({
     post: vi.fn().mockImplementation(() => {
       return getRoomResponse('/rooms', 'POST', 201)
     }),
+    delete: vi
+      .fn()
+      .mockImplementation(() => getRoomResponse('/rooms/id', 'DELETE', 204)),
   },
 }))
 
@@ -68,6 +71,38 @@ describe('RoomsAction', () => {
           type: createRequest.type,
         },
       })
+    })
+  })
+
+  describe('deleteRoomAction', () => {
+    it('should return error when /rooms/id failed', async () => {
+      const response = getRoomResponse('/rooms/id', 'DELETE', 500)
+      vi.mocked(httpClient.delete).mockImplementationOnce(async () => {
+        return response
+      })
+
+      const result = await deleteRoomAction('id')
+
+      expect(result).toMatchObject({
+        error: response.error,
+      })
+    })
+
+    it('should return success when /rooms/id success', async () => {
+      const result = await deleteRoomAction('id')
+
+      expect(result).toMatchObject({
+        data: true,
+      })
+    })
+
+    it('should call correct endpoint', async () => {
+      await deleteRoomAction('roomId')
+
+      expect(httpClient.delete).toHaveBeenCalledExactlyOnceWith(
+        '/rooms/roomId',
+        {},
+      )
     })
   })
 })

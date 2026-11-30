@@ -39,3 +39,26 @@ export async function createRoomAction(
     data: response.data,
   }
 }
+
+export async function deleteRoomAction(
+  id: string,
+): Promise<ActionState<string, boolean>> {
+  const logger = getLogger('deleteRoomAction')
+
+  logger.debug('start deleting a room', { id })
+  const response = await httpClient.delete(`/rooms/${id}`, {})
+
+  if (response?.error) {
+    logger.debug('delete room failed', { error: response.error })
+    return {
+      error: {
+        status: response.status,
+        ...response.error,
+      },
+    }
+  }
+  logger.debug('delete room success', { data: response.data })
+  return {
+    data: true,
+  }
+}

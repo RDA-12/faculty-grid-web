@@ -7,7 +7,7 @@ import {
 } from './common.response'
 import { RoomType, type Room } from '../../../src/lib/rooms/room.types'
 
-type RoomEndpoint = '/rooms'
+type RoomEndpoint = '/rooms' | '/rooms/id'
 
 const roomResponse: HTTPEndpointResponseMock<RoomEndpoint, Room> = {
   '/rooms': {
@@ -46,6 +46,22 @@ const roomResponse: HTTPEndpointResponseMock<RoomEndpoint, Room> = {
           pageSize: 5,
           total: 5,
         },
+      },
+      401: {
+        status: 401,
+        error: {
+          title: 'Provided credential is invalid',
+          detail: 'Email/password/both is invalid. Please check again',
+        },
+      },
+      500: internalError,
+    },
+  },
+  '/rooms/id': {
+    DELETE: {
+      204: {
+        status: 204,
+        data: undefined,
       },
       401: {
         status: 401,

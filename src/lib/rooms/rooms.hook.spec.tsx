@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { useCreateRoom, useRooms } from './rooms.hook'
+import { useCreateRoom, useDeleteRoom, useRooms } from './rooms.hook'
 import { RoomType, type Room } from './room.types'
 import { act, waitFor } from '@testing-library/react'
 import { internalError } from '../../../test/mock/http-response/common.response'
 import { renderHook } from '../../../test/rtl-helper'
-import { createRoomAction } from './rooms.action'
+import { createRoomAction, deleteRoomAction } from './rooms.action'
 import { getRoomsQuery, type GetRoomsQueryResult } from './rooms.query'
 import type { CreateRoomRequest } from './rooms.schema'
 import type { ActionState } from '../common/types'
@@ -39,6 +39,9 @@ vi.mock('./rooms.action', () => ({
       name: 'Ruang 101',
       type: 'classroom',
     },
+  }),
+  deleteRoomAction: vi.fn().mockResolvedValue({
+    data: true,
   }),
 }))
 
@@ -253,6 +256,106 @@ describe('RoomsHook', () => {
       const { result } = renderHook(() => useCreateRoom())
 
       result.current.createRoom(createRequest)
+
+      await waitFor(() =>
+        expect(spy).toHaveBeenCalledWith({ queryKey: ['rooms'] }),
+      )
+    })
+  })
+
+  describe('useDeleteRoom', () => {
+    const room: Room = {
+      id: 'id',
+      buildingId: 'building-1',
+      name: 'Ruang 101',
+      type: RoomType.classroom,
+    }
+
+    it('should call deleteRoomAction once', async () => {
+      const { result } = renderHook(() => useDeleteRoom())
+
+      result.current.deleteRoom(room)
+
+      await waitFor(() =>
+        expect(deleteRoomAction).toHaveBeenCalledExactlyOnceWith('id'),
+      )
+    })
+
+    it('should call onSettled when success', async () => {
+      const expectedData: ActionState<string, boolean> = {
+        data: true,
+      }
+      vi.mocked(deleteRoomAction).mockResolvedValueOnce(expectedData)
+      let receivedArgs: Room
+      let receivedData: ActionState<string, boolean>
+      const { result } = renderHook(() =>
+        useDeleteRoom((args, data) => {
+          receivedArgs = args
+          receivedData = data
+        }),
+      )
+
+      result.current.deleteRoom(room)
+
+      await waitFor(() => expect(receivedArgs).toStrictEqual(room))
+      await waitFor(() => expect(receivedData).toStrictEqual(expectedData))
+    })
+
+    it('should call onSettled when failed', async () => {
+      const expectedData: ActionState<string, boolean> = {
+        error: {
+          status: 500,
+          ...internalError.error,
+        },
+      }
+      vi.mocked(deleteRoomAction).mockResolvedValueOnce(expectedData)
+      let receivedData: ActionState<string, boolean>
+      const { result } = renderHook(() =>
+        useDeleteRoom((_args, data) => {
+          receivedData = data
+        }),
+      )
+
+      result.current.deleteRoom(room)
+
+      await waitFor(() => expect(receivedData).toStrictEqual(expectedData))
+    })
+
+    it('should track pendingDeletion while mutation is pending', async () => {
+      let resolve!: (v: ActionState<string, boolean>) => void
+      vi.mocked(deleteRoomAction).mockImplementationOnce(
+        () =>
+          new Promise((r) => {
+            resolve = r
+          }),
+      )
+
+      const { result } = renderHook(() => useDeleteRoom())
+
+      expect(result.current.pendingDeletion).toStrictEqual([])
+
+      act(() => {
+        result.current.deleteRoom(room)
+      })
+
+      await waitFor(() =>
+        expect(result.current.pendingDeletion).toStrictEqual([room]),
+      )
+
+      await act(async () => {
+        resolve({ data: true })
+      })
+
+      await waitFor(() =>
+        expect(result.current.pendingDeletion).toStrictEqual([]),
+      )
+    })
+
+    it('should invalidate rooms query when success', async () => {
+      const spy = vi.spyOn(queryClient, 'invalidateQueries')
+      const { result } = renderHook(() => useDeleteRoom())
+
+      result.current.deleteRoom(room)
 
       await waitFor(() =>
         expect(spy).toHaveBeenCalledWith({ queryKey: ['rooms'] }),
