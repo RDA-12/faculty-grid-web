@@ -1,49 +1,209 @@
+'use client'
+
 import Link from 'next/link'
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '../ui/card'
+  Sidebar,
+  SidebarContent,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
+} from '../ui/sidebar'
+import {
+  BadgeCheck,
+  BookText,
+  Building,
+  BuildingComplex,
+  ChevronDown,
+  GraduationCap,
+  Layers,
+  LayoutPanelLeft,
+  UserRoundGroup,
+  type LucideIcon,
+} from 'lucide-react'
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '../ui/collapsible'
 import type { Route } from 'next'
+import { usePathname } from 'next/navigation'
+
+type MenuItem = {
+  icon: LucideIcon
+  label: string
+  href: Route<string>
+}
+
+type MenuGroupItem = {
+  icon: LucideIcon
+  label: string
+  items: Omit<MenuItem, 'icon'>[]
+}
+
+type MenuGroup = {
+  label: string
+  menus: Array<MenuItem | MenuGroupItem>
+}
+
+const groups: MenuGroup[] = [
+  {
+    label: 'Organisasi',
+    menus: [
+      {
+        icon: Building,
+        label: 'Fakultas',
+        href: '/dashboard/faculties',
+      },
+      {
+        icon: GraduationCap,
+        label: 'Program Studi',
+        href: '/dashboard/programs',
+      },
+      {
+        icon: BadgeCheck,
+        label: 'Pangkat/Golongan',
+        href: '/dashboard/ranks',
+      },
+      {
+        icon: Layers,
+        label: 'Jabatan',
+        items: [
+          {
+            label: 'Jabatan Struktural',
+            href: '/dashboard/titles',
+          },
+          {
+            label: 'Jabatan Fungsional',
+            href: '/dashboard/functional-titles',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    label: 'Fasilitas',
+    menus: [
+      {
+        icon: BuildingComplex,
+        label: 'Gedung',
+        href: '/dashboard/lecturers',
+      },
+      {
+        icon: LayoutPanelLeft,
+        label: 'Ruangan',
+        href: '/dashboard/courses',
+      },
+    ],
+  },
+  {
+    label: 'Program Studi',
+    menus: [
+      {
+        icon: UserRoundGroup,
+        label: 'Dosen',
+        href: '/dashboard/lecturers',
+      },
+      {
+        icon: BookText,
+        label: 'Mata Kuliah',
+        href: '/dashboard/courses',
+      },
+    ],
+  },
+]
 
 export function DashboardSidebar() {
   return (
-    <Card className="h-full bg-sidebar">
-      <CardHeader>
-        <CardTitle>FacultyGrid</CardTitle>
-        <CardDescription>Sistem administrasi kampus</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <div className="flex flex-col gap-4">
-          <NavItem href="/dashboard/faculties" label="Fakultas" />
-          <NavItem href="/dashboard/programs" label="Program Studi" />
-          <NavItem href="/dashboard/ranks" label="Pangkat/Golongan" />
-          <NavItem href="/dashboard/titles" label="Jabatan Struktural" />
-          <NavItem
-            href="/dashboard/functional-titles"
-            label="Jabatan Fungsional"
-          />
-          <NavItem href="/dashboard/lecturers" label="Dosen" />
-          <NavItem href="/dashboard/courses" label="Mata Kuliah" />
-        </div>
-      </CardContent>
-    </Card>
+    <Sidebar variant="floating" className="">
+      <SidebarHeader>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <div className="flex flex-col p-2">
+              <p className="text-base font-bold">Faculty Grid</p>
+              <p className="text-sm text-muted-foreground">
+                Sistem administrasi kampus
+              </p>
+            </div>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarHeader>
+      <SidebarContent>
+        {groups.map((group) => {
+          return <SidebarMenuGroup key={group.label} group={group} />
+        })}
+      </SidebarContent>
+    </Sidebar>
   )
 }
 
-type NavItemProps = {
-  label: string
-  href: Route
+type SidebarMenuGroupProps = {
+  group: MenuGroup
 }
 
-function NavItem({ label, href }: NavItemProps) {
+function SidebarMenuGroup({ group }: SidebarMenuGroupProps) {
+  const pathname = usePathname()
+
   return (
-    <div className="bg-sidebar-primary py-2 px-4 rounded-md hover:bg-primary">
-      <Link href={href} className="size-full block">
-        {label}
-      </Link>
-    </div>
+    <SidebarGroup>
+      <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
+      <SidebarGroupContent>
+        <SidebarMenu>
+          {group.menus.map((menu) => {
+            if ('items' in menu) {
+              return (
+                <Collapsible key={menu.label}>
+                  <SidebarMenuItem>
+                    <CollapsibleTrigger asChild>
+                      <SidebarMenuButton
+                        isActive={menu.items.some((item) =>
+                          pathname.startsWith(item.href),
+                        )}
+                      >
+                        <menu.icon />
+                        <span>{menu.label}</span>
+                        <ChevronDown className="ml-auto" />
+                      </SidebarMenuButton>
+                    </CollapsibleTrigger>
+                    <CollapsibleContent>
+                      {menu.items.map((item) => {
+                        return (
+                          <SidebarMenuSub key={item.label}>
+                            <SidebarMenuSubItem>
+                              <SidebarMenuSubButton asChild>
+                                <Link href={item.href}>{item.label}</Link>
+                              </SidebarMenuSubButton>
+                            </SidebarMenuSubItem>
+                          </SidebarMenuSub>
+                        )
+                      })}
+                    </CollapsibleContent>
+                  </SidebarMenuItem>
+                </Collapsible>
+              )
+            }
+            return (
+              <SidebarMenuItem key={menu.label}>
+                <SidebarMenuButton
+                  asChild
+                  isActive={pathname.startsWith(menu.href)}
+                >
+                  <Link href={menu.href}>
+                    <menu.icon />
+                    <span>{menu.label}</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            )
+          })}
+        </SidebarMenu>
+      </SidebarGroupContent>
+    </SidebarGroup>
   )
 }
