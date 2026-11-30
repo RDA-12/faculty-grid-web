@@ -70,6 +70,7 @@ export default function RankForm({ initialData }: RankFormProps) {
     resolver: zodResolver(isUpdateMode ? UpdateRankSchema : CreateRankSchema),
     defaultValues: {
       name: initialData?.name ?? '',
+      shortName: initialData?.shortName ?? '',
       type: initialData?.type ?? undefined,
     },
   })
@@ -109,10 +110,22 @@ export default function RankForm({ initialData }: RankFormProps) {
             <Input
               id="name"
               aria-invalid={!!errors?.name}
-              placeholder="Penata Muda (III/a)"
+              placeholder="Penata Muda Tingkat 1 III/a"
               {...register('name')}
             />
             {errors?.name && <FieldError>{errors.name?.message}</FieldError>}
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="shortName">Singkatan</FieldLabel>
+            <Input
+              id="shortName"
+              aria-invalid={!!errors?.shortName}
+              placeholder="Penda Tk. 1 III/a"
+              {...register('shortName')}
+            />
+            {errors?.shortName && (
+              <FieldError>{errors.shortName?.message}</FieldError>
+            )}
           </Field>
           <Field>
             <Button type="submit" disabled={isPending} icon-data="inline-left">

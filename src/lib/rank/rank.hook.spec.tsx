@@ -32,6 +32,7 @@ vi.mock('./rank.query', () => ({
         {
           id: 'id',
           name: 'Penata Muda (III/a)',
+          shortName: 'Penda Tk. 1 III/a',
           type: 'asn',
         },
       ],
@@ -46,6 +47,7 @@ vi.mock('./rank.query', () => ({
     data: {
       id: 'id',
       name: 'Penata Muda (III/a)',
+      shortName: 'Penda Tk. 1 III/a',
       type: 'asn',
     },
   }),
@@ -55,6 +57,7 @@ vi.mock('./rank.action', () => ({
     data: {
       id: 'id',
       name: 'Penata Muda (III/a)',
+      shortName: 'Penda Tk. 1 III/a',
       type: 'asn',
     },
   }),
@@ -62,6 +65,7 @@ vi.mock('./rank.action', () => ({
     data: {
       id: 'id',
       name: 'Penata (III/c)',
+      shortName: 'Penata III/c',
       type: 'asn',
     },
   }),
@@ -76,6 +80,7 @@ describe('RankHook', () => {
       {
         id: 'id',
         name: 'Penata Muda (III/a)',
+        shortName: 'Penda Tk. 1 III/a',
         type: RankType.asn,
       },
     ],
@@ -194,12 +199,14 @@ describe('RankHook', () => {
 
       result.current.createRank({
         name: 'new rank',
+        shortName: 'nr',
         type: RankType.asn,
       })
 
       await waitFor(() =>
         expect(createRankAction).toHaveBeenCalledExactlyOnceWith({
           name: 'new rank',
+          shortName: 'nr',
           type: RankType.asn,
         }),
       )
@@ -210,12 +217,14 @@ describe('RankHook', () => {
         data: {
           id: 'id',
           name: 'new rank',
+          shortName: 'nr',
           type: RankType.asn,
         },
       }
       vi.mocked(createRankAction).mockResolvedValueOnce(expectedData)
       const expectedArgs: CreateRankRequest = {
         name: 'new rank',
+        shortName: 'nr',
         type: RankType.asn,
       }
       let receivedArgs: CreateRankRequest
@@ -243,6 +252,7 @@ describe('RankHook', () => {
       vi.mocked(createRankAction).mockResolvedValueOnce(expectedData)
       const expectedArgs: CreateRankRequest = {
         name: 'new rank',
+        shortName: 'nr',
         type: RankType.asn,
       }
       let receivedData: ActionState<CreateRankRequest, Rank>
@@ -268,6 +278,7 @@ describe('RankHook', () => {
 
       const request: CreateRankRequest = {
         name: 'Penata Muda (III/a)',
+        shortName: 'Penda Tk. 1 III/a',
         type: RankType.asn,
       }
       const { result } = renderHook(() => useCreateRank())
@@ -304,6 +315,7 @@ describe('RankHook', () => {
       result.current.deleteRank({
         id: 'id',
         name: 'Penata Muda (III/a)',
+        shortName: 'Penda Tk. 1 III/a',
         type: RankType.asn,
       })
 
@@ -320,6 +332,7 @@ describe('RankHook', () => {
       const expectedArgs: Rank = {
         id: 'id',
         name: 'Penata Muda (III/a)',
+        shortName: 'Penda Tk. 1 III/a',
         type: RankType.asn,
       }
       let receivedArgs: Rank
@@ -348,6 +361,7 @@ describe('RankHook', () => {
       const expectedArgs: Rank = {
         id: 'id',
         name: 'Penata Muda (III/a)',
+        shortName: 'Penda Tk. 1 III/a',
         type: RankType.asn,
       }
       let receivedData: ActionState<string, boolean>
@@ -374,6 +388,7 @@ describe('RankHook', () => {
       const rank: Rank = {
         id: 'id',
         name: 'Penata Muda (III/a)',
+        shortName: 'Penda Tk. 1 III/a',
         type: RankType.asn,
       }
       const { result } = renderHook(() => useDeleteRank())
@@ -401,6 +416,7 @@ describe('RankHook', () => {
   describe('useUpdateRank', () => {
     const updateRequest: UpdateRankRequest = {
       name: 'Penata (III/c)',
+      shortName: 'Penata III/c',
       type: RankType.asn,
     }
 
@@ -531,6 +547,7 @@ describe('RankHook', () => {
         expect(result.current.rank).toStrictEqual({
           id: 'id',
           name: 'Penata Muda (III/a)',
+          shortName: 'Penda Tk. 1 III/a',
           type: 'asn',
         }),
       )

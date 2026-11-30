@@ -45,8 +45,18 @@ const programs: Program[] = [
 ]
 
 const ranks: Rank[] = [
-  { id: 'rank-asn-1', name: 'Penata Muda (III/a)', type: RankType.asn },
-  { id: 'rank-mil-1', name: 'Letnan Satu', type: RankType.military },
+  {
+    id: 'rank-asn-1',
+    name: 'Penata Muda (III/a)',
+    shortName: 'Penda Tk. 1 III/a',
+    type: RankType.asn,
+  },
+  {
+    id: 'rank-mil-1',
+    name: 'Letnan Satu',
+    shortName: 'Lettu',
+    type: RankType.military,
+  },
 ]
 
 const functionalTitles: FunctionalTitle[] = [{ id: 'ft-1', name: 'Lektor' }]

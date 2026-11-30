@@ -40,6 +40,7 @@ describe('RanksList', () => {
       {
         id: 'id',
         name: 'Penata Muda (III/a)',
+        shortName: 'Penda Tk. 1 III/a',
         type: RankType.asn,
       },
     ],

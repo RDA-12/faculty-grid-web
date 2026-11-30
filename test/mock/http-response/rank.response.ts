@@ -18,6 +18,7 @@ const rankResponse: HTTPEndpointResponseMock<RankEndpoint, Rank> = {
         data: {
           id: '01a2029d-5106-7e9e-9f28-f108b95c930c',
           name: 'Penata Muda (III/a)',
+          shortName: 'Penda Tk. 1 III/a',
           type: RankType.asn,
         },
       },
@@ -37,6 +38,7 @@ const rankResponse: HTTPEndpointResponseMock<RankEndpoint, Rank> = {
           {
             id: '01a1f881-5310-76ea-b7b7-56bc21c71aeb',
             name: 'Penata Muda (III/a)',
+            shortName: 'Penda Tk. 1 III/a',
             type: RankType.asn,
           },
         ],
@@ -63,6 +65,7 @@ const rankResponse: HTTPEndpointResponseMock<RankEndpoint, Rank> = {
         data: {
           id: '01a2029d-5106-7e9e-9f28-f108b95c930c',
           name: 'Penata Muda (III/a)',
+          shortName: 'Penda Tk. 1 III/a',
           type: RankType.asn,
         },
       },
@@ -82,6 +85,7 @@ const rankResponse: HTTPEndpointResponseMock<RankEndpoint, Rank> = {
         data: {
           id: '01a2029d-5106-7e9e-9f28-f108b95c930c',
           name: 'Penata Muda (III/a)',
+          shortName: 'Penda Tk. 1 III/a',
           type: RankType.asn,
         },
       },

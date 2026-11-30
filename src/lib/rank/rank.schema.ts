@@ -6,6 +6,9 @@ export const CreateRankSchema = z.object({
   name: z
     .string({ error: 'Form tidak valid' })
     .min(1, { error: 'Wajib diisi' }),
+  shortName: z
+    .string({ error: 'Form tidak valid' })
+    .min(1, { error: 'Wajib diisi' }),
   type: z.enum(RankType, {
     error: 'Wajib diisi',
   }),

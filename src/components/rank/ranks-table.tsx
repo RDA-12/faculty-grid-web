@@ -40,6 +40,10 @@ const createColumns = ({
       id: 'name',
       header: 'Nama Pangkat/Golongan',
     }),
+    columnHelper.accessor('shortName', {
+      id: 'shortName',
+      header: 'Singkatan',
+    }),
     columnHelper.accessor('type', {
       id: 'type',
       header: 'Jenis Pangkat/Golongan',

@@ -6,5 +6,6 @@ export enum RankType {
 export type Rank = {
   id: string
   name: string
+  shortName: string
   type: RankType
 }

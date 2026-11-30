@@ -34,6 +34,12 @@ describe('RankForm', () => {
     return inputEl
   }
 
+  async function inputShortName(user: UserEvent, shortName: string) {
+    const inputEl = screen.getByLabelText(/singkatan/i)
+    await user.type(inputEl, shortName)
+    return inputEl
+  }
+
   async function selectType(user: UserEvent, typeName: string) {
     const triggerEl = screen.getByRole('combobox')
     await user.click(triggerEl)
@@ -52,8 +58,15 @@ describe('RankForm', () => {
 
       expect(screen.getByLabelText(/nama pangkat\/golongan/i)).toBeVisible()
       expect(
-        screen.getByPlaceholderText(/penata muda \(iii\/a\)/i),
+        screen.getByPlaceholderText(/penata muda tingkat 1 iii\/a/i),
       ).toBeVisible()
+    })
+
+    it('should show shortName field', () => {
+      render(<RankForm />)
+
+      expect(screen.getByLabelText(/singkatan/i)).toBeVisible()
+      expect(screen.getByPlaceholderText(/penda tk\. 1 iii\/a/i)).toBeVisible()
     })
 
     it('should show save button', () => {
@@ -76,7 +89,8 @@ describe('RankForm', () => {
       const { user } = render(<RankForm />)
 
       await selectType(user, 'ASN')
-      await inputName(user, 'Penata Muda (III/a)')
+      await inputName(user, 'Penata Muda Tingkat 1 III/a')
+      await inputShortName(user, 'Penda Tk. 1 III/a')
       await clickSubmit(user)
 
       expect(
@@ -88,7 +102,8 @@ describe('RankForm', () => {
         resolveAction({
           data: {
             id: 'id',
-            name: 'Penata Muda (III/a)',
+            name: 'Penata Muda Tingkat 1 III/a',
+            shortName: 'Penda Tk. 1 III/a',
             type: RankType.asn,
           },
         })
@@ -106,6 +121,7 @@ describe('RankForm', () => {
       vi.mocked(createRankAction).mockResolvedValue({
         errors: {
           name: 'Wajib diisi',
+          shortName: 'Wajib diisi',
           type: 'Wajib diisi',
         },
       })
@@ -130,7 +146,8 @@ describe('RankForm', () => {
       const { user } = render(<RankForm />)
 
       await selectType(user, 'ASN')
-      await inputName(user, 'Penata Muda (III/a)')
+      await inputName(user, 'Penata Muda Tingkat 1 III/a')
+      await inputShortName(user, 'Penda Tk. 1 III/a')
       await clickSubmit(user)
 
       const regionEl = screen.getByRole('region', { name: /notifications/i })
@@ -146,7 +163,8 @@ describe('RankForm', () => {
       vi.mocked(createRankAction).mockResolvedValue({
         data: {
           id: 'id',
-          name: 'Penata Muda (III/a)',
+          name: 'Penata Muda Tingkat 1 III/a',
+          shortName: 'Penda Tk. 1 III/a',
           type: RankType.asn,
         },
       })
@@ -154,14 +172,15 @@ describe('RankForm', () => {
       const { user } = render(<RankForm />)
 
       await selectType(user, 'ASN')
-      await inputName(user, 'Penata Muda (III/a)')
+      await inputName(user, 'Penata Muda Tingkat 1 III/a')
+      await inputShortName(user, 'Penda Tk. 1 III/a')
       await clickSubmit(user)
 
       await waitFor(() =>
         expect(
           within(
             screen.getByRole('region', { name: /notifications/i }),
-          ).getByText('Penata Muda (III/a) berhasil dibuat'),
+          ).getByText('Penata Muda Tingkat 1 III/a berhasil dibuat'),
         ).toBeVisible(),
       )
     })
@@ -174,6 +193,14 @@ describe('RankForm', () => {
       const nameInputEl = await inputName(user, 'Pembina (IV/a)')
 
       expect(nameInputEl).toHaveValue('Pembina (IV/a)')
+    })
+
+    it('allows inputting shortName', async () => {
+      const { user } = render(<RankForm />)
+
+      const shortNameInputEl = await inputShortName(user, 'Pembina IV/a')
+
+      expect(shortNameInputEl).toHaveValue('Pembina IV/a')
     })
 
     it('allows selecting rank type', async () => {
@@ -189,11 +216,13 @@ describe('RankForm', () => {
       const { user } = render(<RankForm />)
 
       await selectType(user, 'ASN')
-      await inputName(user, 'Penata Muda (III/a)')
+      await inputName(user, 'Penata Muda Tingkat 1 III/a')
+      await inputShortName(user, 'Penda Tk. 1 III/a')
       await clickSubmit(user)
 
       const expectedArgs: CreateRankRequest = {
-        name: 'Penata Muda (III/a)',
+        name: 'Penata Muda Tingkat 1 III/a',
+        shortName: 'Penda Tk. 1 III/a',
         type: RankType.asn,
       }
       expect(createRankAction).toHaveBeenCalledExactlyOnceWith(expectedArgs)
@@ -203,7 +232,8 @@ describe('RankForm', () => {
   describe('Update mode', () => {
     const initialData: Rank = {
       id: 'rank-1',
-      name: 'Penata Muda (III/a)',
+      name: 'Penata Muda Tingkat 1 III/a',
+      shortName: 'Penda Tk. 1 III/a',
       type: RankType.asn,
     }
 
@@ -213,12 +243,15 @@ describe('RankForm', () => {
       )
     }
 
-    it('should prefill type and name fields', () => {
+    it('should prefill type, name, and shortName fields', () => {
       render(<RankForm initialData={initialData} />)
 
       expect(screen.getAllByText('ASN').length).toBeGreaterThan(0)
       expect(screen.getByLabelText(/nama pangkat\/golongan/i)).toHaveValue(
         initialData.name,
+      )
+      expect(screen.getByLabelText(/singkatan/i)).toHaveValue(
+        initialData.shortName,
       )
       expect(
         screen.getByRole('button', { name: /perbarui pangkat\/golongan/i }),
@@ -265,7 +298,17 @@ describe('RankForm', () => {
       expect(screen.getByText('Wajib diisi')).toBeVisible()
     })
 
-    it('should send unchanged type along with updated name on PUT', async () => {
+    it('should show validation error when shortName is cleared and submitted', async () => {
+      const { user } = render(<RankForm initialData={initialData} />)
+
+      const inputEl = screen.getByLabelText(/singkatan/i)
+      await user.clear(inputEl)
+      await clickUpdateSubmit(user)
+
+      expect(screen.getByText('Wajib diisi')).toBeVisible()
+    })
+
+    it('should send unchanged type and shortName along with updated name on PUT', async () => {
       vi.mocked(updateRankAction).mockResolvedValueOnce({
         data: {
           ...initialData,
@@ -282,6 +325,29 @@ describe('RankForm', () => {
 
       expect(updateRankAction).toHaveBeenCalledExactlyOnceWith(initialData.id, {
         name: 'Penata (III/c)',
+        shortName: initialData.shortName,
+        type: initialData.type,
+      })
+    })
+
+    it('should send updated shortName on PUT', async () => {
+      vi.mocked(updateRankAction).mockResolvedValueOnce({
+        data: {
+          ...initialData,
+          shortName: 'Penata III/c',
+        },
+      })
+
+      const { user } = render(<RankForm initialData={initialData} />)
+
+      const shortNameEl = screen.getByLabelText(/singkatan/i)
+      await user.clear(shortNameEl)
+      await user.type(shortNameEl, 'Penata III/c')
+      await clickUpdateSubmit(user)
+
+      expect(updateRankAction).toHaveBeenCalledExactlyOnceWith(initialData.id, {
+        name: initialData.name,
+        shortName: 'Penata III/c',
         type: initialData.type,
       })
     })

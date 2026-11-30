@@ -12,6 +12,7 @@ describe('RanksCombobox', () => {
   const ranks: Rank[] = Array.from({ length: 5 }, (_, index) => ({
     id: `${index}`,
     name: `Rank ${index}`,
+    shortName: `R${index}`,
     type: RankType.asn,
   }))
   const useRanksMock = vi.fn().mockReturnValue({
@@ -65,6 +66,7 @@ describe('RanksCombobox', () => {
       const outsideValue: Rank = {
         id: 'outside-id',
         name: 'Pembina Utama (IV/e)',
+        shortName: 'Pembina Utama IV/e',
         type: RankType.asn,
       }
       render(<RanksCombobox value={outsideValue} />)

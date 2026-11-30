@@ -27,13 +27,14 @@ describe('RankAction', () => {
   describe('createRankAction', () => {
     const createRequest: CreateRankRequest = {
       name: 'Penata Muda (III/a)',
+      shortName: 'Penda Tk. 1 III/a',
       type: RankType.asn,
     }
 
     it('should return errors when name validation failed', async () => {
       const result = await createRankAction({
+        ...createRequest,
         name: '',
-        type: RankType.asn,
       })
 
       expect(result).toMatchObject({
@@ -43,9 +44,22 @@ describe('RankAction', () => {
       })
     })
 
+    it('should return errors when shortName validation failed', async () => {
+      const result = await createRankAction({
+        ...createRequest,
+        shortName: '',
+      })
+
+      expect(result).toMatchObject({
+        errors: {
+          shortName: 'Wajib diisi',
+        },
+      })
+    })
+
     it('should return errors when type validation failed', async () => {
       const result = await createRankAction({
-        name: 'Penata Muda (III/a)',
+        ...createRequest,
         type: '' as unknown as RankType,
       })
 
@@ -83,6 +97,7 @@ describe('RankAction', () => {
       expect(httpClient.post).toHaveBeenCalledExactlyOnceWith('/ranks', {
         json: {
           name: createRequest.name,
+          shortName: createRequest.shortName,
           type: createRequest.type,
         },
       })
@@ -124,6 +139,7 @@ describe('RankAction', () => {
   describe('updateRankAction', () => {
     const updateRequest: UpdateRankRequest = {
       name: 'Penata Muda (III/a)',
+      shortName: 'Penda Tk. 1 III/a',
       type: RankType.asn,
     }
 
@@ -136,6 +152,19 @@ describe('RankAction', () => {
       expect(result).toMatchObject({
         errors: {
           name: 'Wajib diisi',
+        },
+      })
+    })
+
+    it('should return errors when shortName validation failed', async () => {
+      const result = await updateRankAction('id', {
+        ...updateRequest,
+        shortName: '',
+      })
+
+      expect(result).toMatchObject({
+        errors: {
+          shortName: 'Wajib diisi',
         },
       })
     })
@@ -193,6 +222,7 @@ describe('RankAction', () => {
       expect(httpClient.put).toHaveBeenCalledExactlyOnceWith('/ranks/rankId', {
         json: {
           name: updateRequest.name,
+          shortName: updateRequest.shortName,
           type: updateRequest.type,
         },
       })

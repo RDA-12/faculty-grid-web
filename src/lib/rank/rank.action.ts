@@ -18,6 +18,7 @@ export async function createRankAction(
   logger.debug('start parsing data', { args })
   const parsedResult = CreateRankSchema.safeParse({
     name: args.name,
+    shortName: args.shortName,
     type: args.type,
   })
   if (!parsedResult.success) {
@@ -76,6 +77,7 @@ export async function updateRankAction(
   logger.debug('start parsing data', { id, args })
   const parsedResult = UpdateRankSchema.safeParse({
     name: args.name,
+    shortName: args.shortName,
     type: args.type,
   })
   if (!parsedResult.success) {

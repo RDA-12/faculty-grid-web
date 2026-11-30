@@ -29,6 +29,7 @@ describe('RanksTable', () => {
   const ranks: Rank[] = Array.from({ length: 10 }, (_, index) => ({
     id: `${index}`,
     name: `rank ${index}`,
+    shortName: `r-${index}`,
     type: rankTypes[index % rankTypes.length],
   }))
 
@@ -58,6 +59,9 @@ describe('RanksTable', () => {
         screen.getByRole('columnheader', { name: /nama pangkat\/golongan/i }),
       ).toBeVisible()
       expect(
+        screen.getByRole('columnheader', { name: /singkatan/i }),
+      ).toBeVisible()
+      expect(
         screen.getByRole('columnheader', { name: /jenis pangkat\/golongan/i }),
       ).toBeVisible()
       expect(screen.getByRole('columnheader', { name: /#/i })).toBeVisible()
@@ -71,6 +75,9 @@ describe('RanksTable', () => {
         expect(row).toBeInTheDocument()
         expect(
           within(row).getByRole('cell', { name: r.name }),
+        ).toBeInTheDocument()
+        expect(
+          within(row).getByRole('cell', { name: r.shortName }),
         ).toBeInTheDocument()
         expect(
           within(row).getByRole('cell', {
@@ -124,6 +131,9 @@ describe('RanksTable', () => {
       expect(within(dialogEl).getAllByText('ASN').length).toBeGreaterThan(0)
       const inputEl = within(dialogEl).getByLabelText(/nama pangkat\/golongan/i)
       expect(inputEl).toHaveValue(ranks[0].name)
+      expect(within(dialogEl).getByLabelText(/singkatan/i)).toHaveValue(
+        ranks[0].shortName,
+      )
 
       await user.clear(inputEl)
       await user.type(inputEl, 'Updated Rank 0')
@@ -136,6 +146,7 @@ describe('RanksTable', () => {
       await waitFor(() =>
         expect(updateRankAction).toHaveBeenCalledExactlyOnceWith(ranks[0].id, {
           name: 'Updated Rank 0',
+          shortName: ranks[0].shortName,
           type: ranks[0].type,
         }),
       )

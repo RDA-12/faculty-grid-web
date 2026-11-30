@@ -56,12 +56,24 @@ vi.mock('@/lib/programs/programs.hook', () => ({
 vi.mock('@/lib/rank/rank.hook', () => ({
   useRanks: vi.fn().mockReturnValue({
     ranks: {
-      data: [{ id: 'rank-0', name: 'Penata Muda (III/a)', type: 'asn' }],
+      data: [
+        {
+          id: 'rank-0',
+          name: 'Penata Muda (III/a)',
+          shortName: 'Penda Tk. 1 III/a',
+          type: 'asn',
+        },
+      ],
       pagination: { page: 1, pageSize: 5, total: 1 },
     },
   }),
   useRank: vi.fn().mockReturnValue({
-    rank: { id: 'rank-0', name: 'Penata Muda (III/a)', type: 'asn' },
+    rank: {
+      id: 'rank-0',
+      name: 'Penata Muda (III/a)',
+      shortName: 'Penda Tk. 1 III/a',
+      type: 'asn',
+    },
     error: null,
     isLoading: false,
     refresh: vi.fn(),
