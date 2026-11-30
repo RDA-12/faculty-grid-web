@@ -1,0 +1,42 @@
+import {
+  HTTPEndpointResponseMock,
+  HTTPMethod,
+  HTTPStatus,
+  internalError,
+  safeGetResponse,
+} from './common.response'
+import { RoomType, type Room } from '../../../src/lib/rooms/room.types'
+
+type RoomEndpoint = '/rooms'
+
+const roomResponse: HTTPEndpointResponseMock<RoomEndpoint, Room> = {
+  '/rooms': {
+    POST: {
+      201: {
+        status: 201,
+        data: {
+          id: '01a2029d-5106-7e9e-9f28-f108b95c930c',
+          name: 'Ruang 101',
+          buildingId: '01a1f881-5310-76ea-b7b7-56bc21c71aeb',
+          type: RoomType.classroom,
+        },
+      },
+      401: {
+        status: 401,
+        error: {
+          title: 'Provided credential is invalid',
+          detail: 'Email/password/both is invalid. Please check again',
+        },
+      },
+      500: internalError,
+    },
+  },
+}
+
+export function getRoomResponse(
+  endpoint: RoomEndpoint,
+  method: HTTPMethod,
+  status: HTTPStatus,
+) {
+  return safeGetResponse(roomResponse, endpoint, method, status)
+}

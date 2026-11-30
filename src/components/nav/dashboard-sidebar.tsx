@@ -98,7 +98,7 @@ const groups: MenuGroup[] = [
       {
         icon: LayoutPanelLeft,
         label: 'Ruangan',
-        href: '/dashboard/courses',
+        href: '/dashboard/rooms',
       },
     ],
   },
