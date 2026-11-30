@@ -9,12 +9,37 @@ import {
 } from '../../../test/rtl-helper'
 import RoomsTable from './rooms-table'
 import { RoomType, type Room } from '@/lib/rooms/room.types'
-import { deleteRoomAction } from '@/lib/rooms/rooms.action'
+import { deleteRoomAction, updateRoomAction } from '@/lib/rooms/rooms.action'
 import type { ActionState } from '@/lib/common/types'
 import { internalError } from '../../../test/mock/http-response/common.response'
 
 vi.mock('@/lib/rooms/rooms.action', () => ({
+  createRoomAction: vi.fn(),
+  updateRoomAction: vi.fn(),
   deleteRoomAction: vi.fn(),
+}))
+
+vi.mock('@/lib/buildings/buildings.hook', () => ({
+  useBuildings: vi.fn().mockReturnValue({
+    buildings: {
+      data: [
+        {
+          id: 'building-0',
+          name: 'Gedung A',
+        },
+      ],
+      pagination: { page: 1, pageSize: 5, total: 1 },
+    },
+  }),
+  useBuilding: vi.fn().mockReturnValue({
+    building: {
+      id: 'building-0',
+      name: 'Gedung A',
+    },
+    error: null,
+    isLoading: false,
+    refresh: vi.fn(),
+  }),
 }))
 
 describe('RoomsTable', () => {
@@ -102,6 +127,56 @@ describe('RoomsTable', () => {
   })
 
   describe('Interactions', () => {
+    it('should open quick update dialog and call updateRoomAction keeping dialog open', async () => {
+      vi.mocked(updateRoomAction).mockResolvedValueOnce({
+        data: {
+          ...rooms[0],
+          name: 'Updated Ruang 0',
+        },
+      })
+      const { user } = render(<RoomsTable rooms={rooms} />)
+
+      await user.click(
+        screen.getByRole('button', {
+          name: new RegExp(rooms[0].name, 'i'),
+        }),
+      )
+      await user.click(screen.getByRole('menuitem', { name: /update cepat/i }))
+
+      const dialogEl = screen.getByRole('dialog', {
+        name: /perbarui ruangan/i,
+      })
+      await waitFor(() => expect(dialogEl).toBeVisible())
+
+      const inputEl = within(dialogEl).getByLabelText(/nama ruangan/i)
+      expect(inputEl).toHaveValue(rooms[0].name)
+
+      await user.clear(inputEl)
+      await user.type(inputEl, 'Updated Ruang 0')
+      await user.click(
+        within(dialogEl).getByRole('button', {
+          name: /perbarui ruangan/i,
+        }),
+      )
+
+      await waitFor(() =>
+        expect(updateRoomAction).toHaveBeenCalledExactlyOnceWith(rooms[0].id, {
+          buildingId: rooms[0].buildingId,
+          name: 'Updated Ruang 0',
+          type: rooms[0].type,
+        }),
+      )
+
+      await waitFor(() =>
+        expect(
+          within(
+            screen.getByRole('region', { name: /notifications/i }),
+          ).getByText('Updated Ruang 0 berhasil diperbarui'),
+        ).toBeVisible(),
+      )
+      expect(dialogEl).toBeVisible()
+    })
+
     it('should calls deleteRoomAction when a room is deleted', async () => {
       const { user } = render(<RoomsTable rooms={rooms} />)
 

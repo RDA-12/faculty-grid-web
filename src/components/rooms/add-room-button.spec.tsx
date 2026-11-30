@@ -4,6 +4,7 @@ import AddRoomButton from './add-room-button'
 
 vi.mock('@/lib/rooms/rooms.action', () => ({
   createRoomAction: vi.fn(),
+  updateRoomAction: vi.fn(),
 }))
 
 vi.mock('@/lib/buildings/buildings.hook', () => ({
@@ -12,6 +13,12 @@ vi.mock('@/lib/buildings/buildings.hook', () => ({
       data: [{ id: 'building-1', name: 'Gedung A' }],
       pagination: { page: 1, pageSize: 5, total: 1 },
     },
+  }),
+  useBuilding: vi.fn().mockReturnValue({
+    building: null,
+    error: null,
+    isLoading: false,
+    refresh: vi.fn(),
   }),
 }))
 

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  useBuilding,
   useBuildings,
   useCreateBuilding,
   useDeleteBuilding,
@@ -16,7 +17,9 @@ import {
   updateBuildingAction,
 } from './buildings.action'
 import {
+  getBuildingByIdQuery,
   getBuildingsQuery,
+  type GetBuildingByIdQueryResult,
   type GetBuildingsQueryResult,
 } from './buildings.query'
 import type {
@@ -41,6 +44,12 @@ vi.mock('./buildings.query', () => ({
         page: 1,
         pageSize: 10,
       },
+    },
+  }),
+  getBuildingByIdQuery: vi.fn().mockResolvedValue({
+    data: {
+      id: 'id',
+      name: 'Gedung A',
     },
   }),
 }))
@@ -175,6 +184,67 @@ describe('BuildingsHook', () => {
             status: 500,
           }),
         )
+      })
+    })
+  })
+
+  describe('useBuilding', () => {
+    it('should not run getBuildingByIdQuery when id is not provided', () => {
+      const { result } = renderHook(() => useBuilding())
+
+      expect(getBuildingByIdQuery).not.toHaveBeenCalled()
+      expect(result.current.building).toBeNull()
+    })
+
+    it('should run getBuildingByIdQuery with id when id is provided', async () => {
+      const { result } = renderHook(() => useBuilding('id'))
+
+      expect(getBuildingByIdQuery).toHaveBeenCalledExactlyOnceWith(
+        expect.anything(),
+        'id',
+      )
+      await waitFor(() =>
+        expect(result.current.building).toStrictEqual({
+          id: 'id',
+          name: 'Gedung A',
+        }),
+      )
+    })
+
+    it('should set error when getBuildingByIdQuery fails and clear on refresh', async () => {
+      let resolve!: (v: GetBuildingByIdQueryResult) => void
+      vi.mocked(getBuildingByIdQuery).mockResolvedValueOnce({
+        error: { status: 500, ...internalError.error },
+      })
+      const { result } = renderHook(() => useBuilding('id'))
+
+      await waitFor(() =>
+        expect(result.current.error).toStrictEqual({
+          status: 500,
+          ...internalError.error,
+        }),
+      )
+
+      vi.mocked(getBuildingByIdQuery).mockImplementationOnce(
+        () =>
+          new Promise((r) => {
+            resolve = r
+          }),
+      )
+
+      result.current.refresh()
+
+      await waitFor(() => expect(result.current.isLoading).toBeTruthy())
+      await waitFor(() => expect(result.current.error).toBeNull())
+
+      await act(async () => {
+        resolve({ data: { id: 'id', name: 'Gedung A' } })
+      })
+
+      await waitFor(() => expect(result.current.isLoading).toBeFalsy())
+      expect(result.current.building).toStrictEqual({
+        id: 'id',
+        name: 'Gedung A',
       })
     })
   })

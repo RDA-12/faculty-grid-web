@@ -7,7 +7,9 @@ import { useDeleteRoom } from '@/lib/rooms/rooms.hook'
 import { toast } from 'sonner'
 import { useRef } from 'react'
 import { DeleteDialog, useDeleteDialog } from '../common/delete-dialog'
+import { UpdateDialog, useUpdateDialog } from '../common/update-dialog'
 import { DataTable, type DefaultTableFeatures } from '../common/data-table'
+import RoomForm from './room-form'
 
 const ROOM_TYPE_LABELS: Record<RoomType, string> = {
   [RoomType.classroom]: 'Ruang Kelas',
@@ -21,9 +23,11 @@ const columnHelper = createColumnHelper<DefaultTableFeatures, Room>()
 
 const createColumns = ({
   isDeleting,
+  onQuickUpdateClicked,
   onDeleteClicked,
 }: {
   isDeleting: (room: Room) => boolean
+  onQuickUpdateClicked?: (room: Room) => void
   onDeleteClicked?: (room: Room) => void
 }) =>
   columnHelper.columns([
@@ -51,6 +55,11 @@ const createColumns = ({
           label={row.original.name}
           detailHref={`/dashboard/rooms/${row.original.id}`}
           isDeleting={isDeleting(row.original)}
+          onQuickUpdateClicked={() => {
+            if (onQuickUpdateClicked) {
+              onQuickUpdateClicked(row.original)
+            }
+          }}
           onDeleteClicked={() => {
             if (onDeleteClicked) {
               onDeleteClicked(row.original)
@@ -87,8 +96,13 @@ export default function RoomsTable({ rooms }: RoomsTableProps) {
     },
   })
 
+  const roomUpdateDialogController = useUpdateDialog<Room>()
+
   const columns = createColumns({
     isDeleting: (room) => pendingDeletion.includes(room),
+    onQuickUpdateClicked: (room) => {
+      roomUpdateDialogController.open(room)
+    },
     onDeleteClicked: (room) => {
       roomDeleteDialogController.open(room)
     },
@@ -102,6 +116,13 @@ export default function RoomsTable({ rooms }: RoomsTableProps) {
         emptyMessage="Belum ada ruangan yang ditambahkan"
         testId="RoomsTable"
       />
+
+      <UpdateDialog
+        controller={roomUpdateDialogController}
+        title="Perbarui Ruangan"
+      >
+        {(room) => <RoomForm initialData={room} />}
+      </UpdateDialog>
 
       <DeleteDialog
         controller={roomDeleteDialogController}

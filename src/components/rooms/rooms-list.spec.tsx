@@ -33,6 +33,7 @@ vi.mock('@/lib/rooms/rooms.query', () => ({
 }))
 vi.mock('@/lib/rooms/rooms.action', () => ({
   createRoomAction: vi.fn(),
+  updateRoomAction: vi.fn(),
   deleteRoomAction: vi.fn(),
 }))
 

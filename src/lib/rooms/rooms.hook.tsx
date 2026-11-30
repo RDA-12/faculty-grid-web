@@ -6,8 +6,16 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
-import type { CreateRoomRequest, RoomsQueryParams } from './rooms.schema'
-import { createRoomAction, deleteRoomAction } from './rooms.action'
+import type {
+  CreateRoomRequest,
+  RoomsQueryParams,
+  UpdateRoomRequest,
+} from './rooms.schema'
+import {
+  createRoomAction,
+  deleteRoomAction,
+  updateRoomAction,
+} from './rooms.action'
 import { getRoomsQuery, type GetRoomsQueryResult } from './rooms.query'
 import httpClient from '../common/http-client/http-client.browser'
 import type { ActionState } from '../common/types'
@@ -107,5 +115,50 @@ export function useDeleteRoom(
       mutation.mutate(room)
     },
     pendingDeletion,
+  }
+}
+
+export type UpdateRoomVariables = {
+  id: string
+  data: UpdateRoomRequest
+}
+
+export function useUpdateRoom(
+  onSettled?: (
+    vars: UpdateRoomVariables,
+    res: ActionState<UpdateRoomRequest, Room>,
+  ) => void,
+) {
+  const queryClient = useQueryClient()
+  const mutationKey = ['update-room']
+
+  const mutation = useMutation({
+    mutationKey,
+    mutationFn: ({ id, data }: UpdateRoomVariables) =>
+      updateRoomAction(id, data),
+    onSettled: async (data, error, variables) => {
+      if (data && !data.error) {
+        await queryClient.invalidateQueries({ queryKey: ROOMS_KEY })
+      }
+      if (!onSettled) return
+      if (data) onSettled(variables, data)
+      if (error) {
+        onSettled(variables, {
+          error: { status: 500, title: 'Internal error', detail: `${error}` },
+        })
+      }
+    },
+  })
+
+  const pendingUpdate = useMutationState({
+    filters: { mutationKey, status: 'pending' },
+    select: (m) => m.state.variables as UpdateRoomVariables,
+  })
+
+  return {
+    updateRoom: (id: string, data: UpdateRoomRequest) => {
+      mutation.mutate({ id, data })
+    },
+    pendingUpdate,
   }
 }

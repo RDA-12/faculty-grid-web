@@ -16,6 +16,10 @@ export const CreateRoomSchema = z.object({
 
 export type CreateRoomRequest = z.infer<typeof CreateRoomSchema>
 
+export const UpdateRoomSchema = CreateRoomSchema
+
+export type UpdateRoomRequest = z.infer<typeof UpdateRoomSchema>
+
 export const RoomsQueryScheme = z
   .object({
     search: z.string().optional(),

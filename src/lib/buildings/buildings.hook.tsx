@@ -1,5 +1,6 @@
 'use client'
 
+import { useCallback } from 'react'
 import {
   useMutation,
   useMutationState,
@@ -17,6 +18,7 @@ import {
   updateBuildingAction,
 } from './buildings.action'
 import {
+  getBuildingByIdQuery,
   getBuildingsQuery,
   type GetBuildingsQueryResult,
 } from './buildings.query'
@@ -43,6 +45,25 @@ export function useBuildings(
     refresh: () => {
       void refetch()
     },
+  }
+}
+
+export function useBuilding(id?: string | null) {
+  const { data, isFetching, refetch } = useQuery({
+    queryKey: [...BUILDINGS_KEY, id],
+    queryFn: () => getBuildingByIdQuery(httpClient, id!),
+    enabled: Boolean(id),
+  })
+
+  const refresh = useCallback(() => {
+    void refetch()
+  }, [refetch])
+
+  return {
+    building: data?.data ?? null,
+    error: isFetching ? null : (data?.error ?? null),
+    isLoading: isFetching,
+    refresh,
   }
 }
 

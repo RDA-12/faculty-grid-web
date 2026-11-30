@@ -1,12 +1,22 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { useCreateRoom, useDeleteRoom, useRooms } from './rooms.hook'
+import {
+  useCreateRoom,
+  useDeleteRoom,
+  useRooms,
+  useUpdateRoom,
+  type UpdateRoomVariables,
+} from './rooms.hook'
 import { RoomType, type Room } from './room.types'
 import { act, waitFor } from '@testing-library/react'
 import { internalError } from '../../../test/mock/http-response/common.response'
 import { renderHook } from '../../../test/rtl-helper'
-import { createRoomAction, deleteRoomAction } from './rooms.action'
+import {
+  createRoomAction,
+  deleteRoomAction,
+  updateRoomAction,
+} from './rooms.action'
 import { getRoomsQuery, type GetRoomsQueryResult } from './rooms.query'
-import type { CreateRoomRequest } from './rooms.schema'
+import type { CreateRoomRequest, UpdateRoomRequest } from './rooms.schema'
 import type { ActionState } from '../common/types'
 import type { PaginatedData } from '../common/pagination'
 import { queryClient } from '../common/query-client'
@@ -42,6 +52,14 @@ vi.mock('./rooms.action', () => ({
   }),
   deleteRoomAction: vi.fn().mockResolvedValue({
     data: true,
+  }),
+  updateRoomAction: vi.fn().mockResolvedValue({
+    data: {
+      id: 'id',
+      buildingId: 'building-1',
+      name: 'Lab Komputer',
+      type: 'lab',
+    },
   }),
 }))
 
@@ -356,6 +374,123 @@ describe('RoomsHook', () => {
       const { result } = renderHook(() => useDeleteRoom())
 
       result.current.deleteRoom(room)
+
+      await waitFor(() =>
+        expect(spy).toHaveBeenCalledWith({ queryKey: ['rooms'] }),
+      )
+    })
+  })
+
+  describe('useUpdateRoom', () => {
+    const updateRequest: UpdateRoomRequest = {
+      buildingId: 'building-1',
+      name: 'Lab Komputer',
+      type: RoomType.lab,
+    }
+
+    it('should call updateRoomAction once', async () => {
+      const { result } = renderHook(() => useUpdateRoom())
+
+      result.current.updateRoom('id', updateRequest)
+
+      await waitFor(() =>
+        expect(updateRoomAction).toHaveBeenCalledExactlyOnceWith(
+          'id',
+          updateRequest,
+        ),
+      )
+    })
+
+    it('should call onSettled when success', async () => {
+      const expectedData: ActionState<UpdateRoomRequest, Room> = {
+        data: {
+          id: 'id',
+          ...updateRequest,
+        },
+      }
+      vi.mocked(updateRoomAction).mockResolvedValueOnce(expectedData)
+      const expectedArgs: UpdateRoomVariables = {
+        id: 'id',
+        data: updateRequest,
+      }
+      let receivedArgs: UpdateRoomVariables
+      let receivedData: ActionState<UpdateRoomRequest, Room>
+      const { result } = renderHook(() =>
+        useUpdateRoom((args, data) => {
+          receivedArgs = args
+          receivedData = data
+        }),
+      )
+
+      result.current.updateRoom(expectedArgs.id, expectedArgs.data)
+
+      await waitFor(() => expect(receivedArgs).toStrictEqual(expectedArgs))
+      await waitFor(() => expect(receivedData).toStrictEqual(expectedData))
+    })
+
+    it('should call onSettled when failed', async () => {
+      const expectedData: ActionState<UpdateRoomRequest, Room> = {
+        error: {
+          status: 500,
+          ...internalError.error,
+        },
+      }
+      vi.mocked(updateRoomAction).mockResolvedValueOnce(expectedData)
+      const expectedArgs: UpdateRoomVariables = {
+        id: 'id',
+        data: updateRequest,
+      }
+      let receivedArgs: UpdateRoomVariables
+      let receivedData: ActionState<UpdateRoomRequest, Room>
+      const { result } = renderHook(() =>
+        useUpdateRoom((args, data) => {
+          receivedArgs = args
+          receivedData = data
+        }),
+      )
+
+      result.current.updateRoom(expectedArgs.id, expectedArgs.data)
+
+      await waitFor(() => expect(receivedArgs).toStrictEqual(expectedArgs))
+      await waitFor(() => expect(receivedData).toStrictEqual(expectedData))
+    })
+
+    it('should track pendingUpdate while mutation is pending', async () => {
+      let resolve!: (v: ActionState<UpdateRoomRequest, Room>) => void
+      vi.mocked(updateRoomAction).mockImplementationOnce(
+        () =>
+          new Promise((r) => {
+            resolve = r
+          }),
+      )
+      const { result } = renderHook(() => useUpdateRoom())
+
+      expect(result.current.pendingUpdate).toStrictEqual([])
+
+      act(() => {
+        result.current.updateRoom('id', updateRequest)
+      })
+
+      await waitFor(() =>
+        expect(result.current.pendingUpdate).toStrictEqual([
+          { id: 'id', data: updateRequest },
+        ]),
+      )
+
+      await act(async () => {
+        resolve({ data: rooms.data[0]! })
+      })
+
+      await waitFor(() =>
+        expect(result.current.pendingUpdate).toStrictEqual([]),
+      )
+    })
+
+    it('should invalidate rooms query when success', async () => {
+      const spy = vi.spyOn(queryClient, 'invalidateQueries')
+      const { result } = renderHook(() => useUpdateRoom())
+
+      result.current.updateRoom('id', updateRequest)
 
       await waitFor(() =>
         expect(spy).toHaveBeenCalledWith({ queryKey: ['rooms'] }),

@@ -33,3 +33,28 @@ export async function getBuildingsQuery(
     data: { data: response.data ?? [], pagination: response.pagination! },
   }
 }
+
+export type GetBuildingByIdQueryResult = ActionState<null, Building>
+
+export async function getBuildingByIdQuery(
+  httpClient: HTTPClient,
+  id: string,
+): Promise<GetBuildingByIdQueryResult> {
+  const logger = getLogger('getBuildingByIdQuery')
+
+  logger.debug('start get building by id', { id })
+  const response = await httpClient.get<Building>(`/buildings/${id}`, {})
+  if (response.error) {
+    logger.debug('get building by id failed', { error: response.error })
+    return {
+      error: {
+        status: response.status,
+        ...response.error,
+      },
+    }
+  }
+  logger.debug('get building by id success', { data: response.data })
+  return {
+    data: response.data,
+  }
+}
