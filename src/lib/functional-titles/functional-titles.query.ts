@@ -36,3 +36,34 @@ export async function getFunctionalTitlesQuery(
     data: { data: response.data ?? [], pagination: response.pagination! },
   }
 }
+
+export type GetFunctionalTitleByIdQueryResult = ActionState<
+  null,
+  FunctionalTitle
+>
+
+export async function getFunctionalTitleByIdQuery(
+  httpClient: HTTPClient,
+  id: string,
+): Promise<GetFunctionalTitleByIdQueryResult> {
+  const logger = getLogger('getFunctionalTitleByIdQuery')
+
+  logger.debug('start get functional title by id', { id })
+  const response = await httpClient.get<FunctionalTitle>(
+    `/functional-titles/${id}`,
+    {},
+  )
+  if (response.error) {
+    logger.debug('get functional title by id failed', { error: response.error })
+    return {
+      error: {
+        status: response.status,
+        ...response.error,
+      },
+    }
+  }
+  logger.debug('get functional title by id success', { data: response.data })
+  return {
+    data: response.data,
+  }
+}

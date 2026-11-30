@@ -1,13 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   act,
+  fireEvent,
   render,
   screen,
   waitFor,
   within,
   type UserEvent,
 } from '../../../test/rtl-helper'
-import { createLecturerAction } from '@/lib/lecturers/lecturers.action'
+import {
+  createLecturerAction,
+  updateLecturerAction,
+} from '@/lib/lecturers/lecturers.action'
 import type { ActionState } from '@/lib/common/types'
 import {
   AcademicDegree,
@@ -15,14 +19,20 @@ import {
   type Lecturer,
 } from '@/lib/lecturers/lecturer.types'
 import LecturerForm from './lecturer-form'
-import type { CreateLecturerRequest } from '@/lib/lecturers/lecturers.schema'
+import type {
+  CreateLecturerRequest,
+  UpdateLecturerRequest,
+} from '@/lib/lecturers/lecturers.schema'
 import { ProgramDegreeLevel, type Program } from '@/lib/programs/program.types'
 import { RankType, type Rank } from '@/lib/rank/rank.types'
 import type { FunctionalTitle } from '@/lib/functional-titles/functional-titles.types'
-import { useRanks } from '@/lib/rank/rank.hook'
+import { useProgram } from '@/lib/programs/programs.hook'
+import { useRank, useRanks } from '@/lib/rank/rank.hook'
+import { useFunctionalTitle } from '@/lib/functional-titles/functional-titles.hook'
 
 vi.mock('@/lib/lecturers/lecturers.action', () => ({
   createLecturerAction: vi.fn(),
+  updateLecturerAction: vi.fn(),
 }))
 
 const programs: Program[] = [
@@ -55,10 +65,12 @@ vi.mock('@/lib/programs/programs.hook', () => ({
       pagination: { page: 1, pageSize: 5, total: 1 },
     },
   }),
+  useProgram: vi.fn(),
 }))
 
 vi.mock('@/lib/rank/rank.hook', () => ({
   useRanks: vi.fn(),
+  useRank: vi.fn(),
 }))
 
 vi.mock('@/lib/functional-titles/functional-titles.hook', () => ({
@@ -68,10 +80,29 @@ vi.mock('@/lib/functional-titles/functional-titles.hook', () => ({
       pagination: { page: 1, pageSize: 5, total: 1 },
     },
   }),
+  useFunctionalTitle: vi.fn(),
 }))
 
 describe('LecturerForm', () => {
   beforeEach(() => {
+    vi.mocked(useProgram).mockReturnValue({
+      program: null,
+      error: null,
+      isLoading: false,
+      refresh: vi.fn(),
+    })
+    vi.mocked(useRank).mockReturnValue({
+      rank: null,
+      error: null,
+      isLoading: false,
+      refresh: vi.fn(),
+    })
+    vi.mocked(useFunctionalTitle).mockReturnValue({
+      functionalTitle: null,
+      error: null,
+      isLoading: false,
+      refresh: vi.fn(),
+    })
     vi.mocked(useRanks).mockImplementation((_initial, params) => {
       const filtered = params?.type
         ? ranks.filter((r) => r.type === params.type)
@@ -384,6 +415,341 @@ describe('LecturerForm', () => {
       expect(
         screen.getByRole('combobox', { name: 'Pilih pangkat/golongan' }),
       ).toHaveValue('')
+    })
+  })
+
+  describe('Update mode', () => {
+    const initialData: Lecturer = {
+      id: 'lecturer-1',
+      name: 'Budi Santoso',
+      displayName: 'Dr. Budi Santoso, M.T.',
+      programId: programs[0].id,
+      employmentStatus: EmploymentStatus.asn,
+      rankId: ranks[0].id,
+      functionalTitleId: functionalTitles[0].id,
+      academicDegree: AcademicDegree.doctorate,
+    }
+
+    async function clickUpdateSubmit(user: UserEvent) {
+      await user.click(screen.getByRole('button', { name: /perbarui dosen/i }))
+    }
+
+    it('should prefill all fields including comboboxes and selectors', () => {
+      vi.mocked(useProgram).mockReturnValue({
+        program: programs[0],
+        error: null,
+        isLoading: false,
+        refresh: vi.fn(),
+      })
+      vi.mocked(useRank).mockReturnValue({
+        rank: ranks[0],
+        error: null,
+        isLoading: false,
+        refresh: vi.fn(),
+      })
+      vi.mocked(useFunctionalTitle).mockReturnValue({
+        functionalTitle: functionalTitles[0],
+        error: null,
+        isLoading: false,
+        refresh: vi.fn(),
+      })
+
+      render(<LecturerForm initialData={initialData} />)
+
+      expect(useProgram).toHaveBeenCalledWith(initialData.programId)
+      expect(useRank).toHaveBeenCalledWith(initialData.rankId)
+      expect(useFunctionalTitle).toHaveBeenCalledWith(
+        initialData.functionalTitleId,
+      )
+      expect(screen.getByLabelText(/nama lengkap/i)).toHaveValue(
+        initialData.name,
+      )
+      expect(screen.getByLabelText(/nama dengan gelar/i)).toHaveValue(
+        initialData.displayName,
+      )
+      expect(
+        screen.getByRole('combobox', { name: 'Pilih program studi' }),
+      ).toHaveValue(programs[0].name)
+      expect(screen.getAllByText('S3 - Doktor').length).toBeGreaterThan(0)
+      expect(screen.getAllByText('ASN').length).toBeGreaterThan(0)
+      expect(
+        screen.getByRole('combobox', { name: 'Pilih pangkat/golongan' }),
+      ).toHaveValue(ranks[0].name)
+      expect(
+        screen.getByRole('combobox', { name: 'Pilih jabatan fungsional' }),
+      ).toHaveValue(functionalTitles[0].name)
+      expect(
+        screen.getByRole('button', { name: /perbarui dosen/i }),
+      ).toBeVisible()
+    })
+
+    it('should disable loading comboboxes with spinners and disable save button', () => {
+      vi.mocked(useProgram).mockReturnValue({
+        program: null,
+        error: null,
+        isLoading: true,
+        refresh: vi.fn(),
+      })
+      vi.mocked(useRank).mockReturnValue({
+        rank: null,
+        error: null,
+        isLoading: true,
+        refresh: vi.fn(),
+      })
+      vi.mocked(useFunctionalTitle).mockReturnValue({
+        functionalTitle: null,
+        error: null,
+        isLoading: true,
+        refresh: vi.fn(),
+      })
+
+      render(<LecturerForm initialData={initialData} />)
+
+      expect(
+        screen.getByRole('combobox', { name: 'Pilih program studi' }),
+      ).toBeDisabled()
+      expect(
+        screen.getByRole('combobox', { name: 'Pilih pangkat/golongan' }),
+      ).toBeDisabled()
+      expect(
+        screen.getByRole('combobox', { name: 'Pilih jabatan fungsional' }),
+      ).toBeDisabled()
+      expect(screen.getAllByRole('status')).toHaveLength(3)
+      expect(
+        screen.getByRole('button', { name: /perbarui dosen/i }),
+      ).toBeDisabled()
+    })
+
+    it('should show error toast with retry action when loading reference fails', async () => {
+      const refreshMock = vi.fn()
+      vi.mocked(useProgram).mockReturnValue({
+        program: null,
+        error: {
+          status: 500,
+          title: 'Internal error',
+          detail: 'Failed to load program',
+        },
+        isLoading: false,
+        refresh: refreshMock,
+      })
+
+      render(<LecturerForm initialData={initialData} />)
+
+      expect(
+        screen.getByRole('button', { name: /perbarui dosen/i }),
+      ).toBeDisabled()
+
+      const regionEl = screen.getByRole('region', { name: /notifications/i })
+      await waitFor(() =>
+        expect(within(regionEl).getByText('Internal error')).toBeVisible(),
+      )
+      expect(within(regionEl).getByText('Failed to load program')).toBeVisible()
+
+      fireEvent.click(
+        within(regionEl).getByRole('button', { name: /coba lagi/i }),
+      )
+      expect(refreshMock).toHaveBeenCalledOnce()
+    })
+
+    it('should disable save button and show spinner when update is pending', async () => {
+      vi.mocked(useProgram).mockReturnValue({
+        program: programs[0],
+        error: null,
+        isLoading: false,
+        refresh: vi.fn(),
+      })
+      vi.mocked(useRank).mockReturnValue({
+        rank: ranks[0],
+        error: null,
+        isLoading: false,
+        refresh: vi.fn(),
+      })
+      vi.mocked(useFunctionalTitle).mockReturnValue({
+        functionalTitle: functionalTitles[0],
+        error: null,
+        isLoading: false,
+        refresh: vi.fn(),
+      })
+      let resolveAction!: (
+        v: ActionState<UpdateLecturerRequest, Lecturer>,
+      ) => void
+      vi.mocked(updateLecturerAction).mockImplementation(
+        () =>
+          new Promise((r) => {
+            resolveAction = r
+          }),
+      )
+
+      const { user } = render(<LecturerForm initialData={initialData} />)
+
+      await clickUpdateSubmit(user)
+
+      expect(
+        screen.getByRole('button', { name: /perbarui dosen/i }),
+      ).toBeDisabled()
+      expect(screen.getByRole('status')).toBeVisible()
+
+      await act(async () => {
+        resolveAction({ data: initialData })
+      })
+
+      await waitFor(() =>
+        expect(
+          screen.getByRole('button', { name: /perbarui dosen/i }),
+        ).not.toBeDisabled(),
+      )
+      expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    })
+
+    it('should send all unchanged fields along with updated name on PUT', async () => {
+      vi.mocked(useProgram).mockReturnValue({
+        program: programs[0],
+        error: null,
+        isLoading: false,
+        refresh: vi.fn(),
+      })
+      vi.mocked(useRank).mockReturnValue({
+        rank: ranks[0],
+        error: null,
+        isLoading: false,
+        refresh: vi.fn(),
+      })
+      vi.mocked(useFunctionalTitle).mockReturnValue({
+        functionalTitle: functionalTitles[0],
+        error: null,
+        isLoading: false,
+        refresh: vi.fn(),
+      })
+      vi.mocked(updateLecturerAction).mockResolvedValueOnce({
+        data: {
+          ...initialData,
+          name: 'Budi Santoso Updated',
+        },
+      })
+
+      const { user } = render(<LecturerForm initialData={initialData} />)
+
+      const inputEl = screen.getByLabelText(/nama lengkap/i)
+      await user.clear(inputEl)
+      await user.type(inputEl, 'Budi Santoso Updated')
+      await clickUpdateSubmit(user)
+
+      expect(updateLecturerAction).toHaveBeenCalledExactlyOnceWith(
+        initialData.id,
+        {
+          name: 'Budi Santoso Updated',
+          displayName: initialData.displayName,
+          programId: initialData.programId,
+          employmentStatus: initialData.employmentStatus,
+          rankId: initialData.rankId,
+          functionalTitleId: initialData.functionalTitleId,
+          academicDegree: initialData.academicDegree,
+        },
+      )
+    })
+
+    it('should clear rankId to null when switching from ASN to Kontrak in update mode', async () => {
+      vi.mocked(useProgram).mockReturnValue({
+        program: programs[0],
+        error: null,
+        isLoading: false,
+        refresh: vi.fn(),
+      })
+      vi.mocked(useRank).mockReturnValue({
+        rank: ranks[0],
+        error: null,
+        isLoading: false,
+        refresh: vi.fn(),
+      })
+      vi.mocked(useFunctionalTitle).mockReturnValue({
+        functionalTitle: functionalTitles[0],
+        error: null,
+        isLoading: false,
+        refresh: vi.fn(),
+      })
+      vi.mocked(updateLecturerAction).mockResolvedValueOnce({
+        data: {
+          ...initialData,
+          employmentStatus: EmploymentStatus.contract,
+          rankId: null,
+        },
+      })
+
+      const { user } = render(<LecturerForm initialData={initialData} />)
+
+      await selectStatus(user, 'Kontrak')
+      await clickUpdateSubmit(user)
+
+      expect(updateLecturerAction).toHaveBeenCalledExactlyOnceWith(
+        initialData.id,
+        {
+          name: initialData.name,
+          displayName: initialData.displayName,
+          programId: initialData.programId,
+          employmentStatus: EmploymentStatus.contract,
+          rankId: null,
+          functionalTitleId: initialData.functionalTitleId,
+          academicDegree: initialData.academicDegree,
+        },
+      )
+    })
+
+    it('should show error and success toasts on update', async () => {
+      vi.mocked(useProgram).mockReturnValue({
+        program: programs[0],
+        error: null,
+        isLoading: false,
+        refresh: vi.fn(),
+      })
+      vi.mocked(useRank).mockReturnValue({
+        rank: ranks[0],
+        error: null,
+        isLoading: false,
+        refresh: vi.fn(),
+      })
+      vi.mocked(useFunctionalTitle).mockReturnValue({
+        functionalTitle: functionalTitles[0],
+        error: null,
+        isLoading: false,
+        refresh: vi.fn(),
+      })
+      vi.mocked(updateLecturerAction)
+        .mockResolvedValueOnce({
+          error: {
+            status: 404,
+            title: 'Not found',
+            detail: 'Resource not found',
+          },
+        })
+        .mockResolvedValueOnce({
+          data: {
+            ...initialData,
+            name: 'Budi Santoso Updated',
+          },
+        })
+
+      const { user } = render(<LecturerForm initialData={initialData} />)
+
+      await clickUpdateSubmit(user)
+
+      const regionEl = screen.getByRole('region', { name: /notifications/i })
+      await waitFor(() =>
+        expect(within(regionEl).getByText('Not found')).toBeVisible(),
+      )
+      expect(within(regionEl).getByText('Resource not found')).toBeVisible()
+
+      const inputEl = screen.getByLabelText(/nama lengkap/i)
+      await user.clear(inputEl)
+      await user.type(inputEl, 'Budi Santoso Updated')
+      await clickUpdateSubmit(user)
+
+      await waitFor(() =>
+        expect(
+          within(regionEl).getByText(
+            'Budi Santoso Updated berhasil diperbarui',
+          ),
+        ).toBeVisible(),
+      )
     })
   })
 })

@@ -3,6 +3,8 @@ import {
   useCreateLecturer,
   useDeleteLecturer,
   useLecturers,
+  useUpdateLecturer,
+  type UpdateLecturerVariables,
 } from './lecturers.hook'
 import type { PaginatedData } from '../common/pagination'
 import {
@@ -16,8 +18,15 @@ import {
 } from './lecturers.query'
 import { internalError } from '../../../test/mock/http-response/common.response'
 import { act, renderHook, waitFor } from '../../../test/rtl-helper'
-import { createLecturerAction, deleteLecturerAction } from './lecturers.action'
-import type { CreateLecturerRequest } from './lecturers.schema'
+import {
+  createLecturerAction,
+  deleteLecturerAction,
+  updateLecturerAction,
+} from './lecturers.action'
+import type {
+  CreateLecturerRequest,
+  UpdateLecturerRequest,
+} from './lecturers.schema'
 import type { ActionState } from '../common/types'
 
 vi.mock('./lecturers.query', () => ({
@@ -48,6 +57,18 @@ vi.mock('./lecturers.action', () => ({
     data: {
       id: 'id',
       name: 'Budi Santoso',
+      displayName: 'Dr. Budi Santoso, M.T.',
+      programId: 'program-1',
+      employmentStatus: 'asn',
+      rankId: 'rank-1',
+      functionalTitleId: 'ft-1',
+      academicDegree: 'doctorate',
+    },
+  }),
+  updateLecturerAction: vi.fn().mockResolvedValue({
+    data: {
+      id: 'id',
+      name: 'Budi Santoso Updated',
       displayName: 'Dr. Budi Santoso, M.T.',
       programId: 'program-1',
       employmentStatus: 'asn',
@@ -408,6 +429,125 @@ describe('LecturerHook', () => {
       await waitFor(() =>
         expect(result.current.pendingDeletion).toStrictEqual([]),
       )
+    })
+  })
+
+  describe('useUpdateLecturer', () => {
+    const updateRequest: UpdateLecturerRequest = {
+      name: 'Budi Santoso Updated',
+      displayName: 'Dr. Budi Santoso, M.T.',
+      programId: 'program-1',
+      employmentStatus: EmploymentStatus.asn,
+      rankId: 'rank-1',
+      functionalTitleId: 'ft-1',
+      academicDegree: AcademicDegree.doctorate,
+    }
+
+    it('should call updateLecturerAction once', async () => {
+      const { result } = renderHook(() => useUpdateLecturer())
+
+      result.current.updateLecturer('id', updateRequest)
+
+      await waitFor(() =>
+        expect(updateLecturerAction).toHaveBeenCalledExactlyOnceWith(
+          'id',
+          updateRequest,
+        ),
+      )
+    })
+
+    it('should call onSettled when success', async () => {
+      const expectedData: ActionState<UpdateLecturerRequest, Lecturer> = {
+        data: {
+          id: 'id',
+          ...updateRequest,
+        },
+      }
+      vi.mocked(updateLecturerAction).mockResolvedValueOnce(expectedData)
+      const expectedArgs: UpdateLecturerVariables = {
+        id: 'id',
+        data: updateRequest,
+      }
+      let receivedArgs: UpdateLecturerVariables
+      let receivedData: ActionState<UpdateLecturerRequest, Lecturer>
+      const { result } = renderHook(() =>
+        useUpdateLecturer((args, data) => {
+          receivedArgs = args
+          receivedData = data
+        }),
+      )
+
+      result.current.updateLecturer(expectedArgs.id, expectedArgs.data)
+
+      await waitFor(() => expect(receivedArgs).toStrictEqual(expectedArgs))
+      await waitFor(() => expect(receivedData).toStrictEqual(expectedData))
+    })
+
+    it('should call onSettled when failed', async () => {
+      const expectedData: ActionState<UpdateLecturerRequest, Lecturer> = {
+        error: {
+          status: 500,
+          ...internalError.error,
+        },
+      }
+      vi.mocked(updateLecturerAction).mockResolvedValueOnce(expectedData)
+      const expectedArgs: UpdateLecturerVariables = {
+        id: 'id',
+        data: updateRequest,
+      }
+      let receivedArgs: UpdateLecturerVariables
+      let receivedData: ActionState<UpdateLecturerRequest, Lecturer>
+      const { result } = renderHook(() =>
+        useUpdateLecturer((args, data) => {
+          receivedArgs = args
+          receivedData = data
+        }),
+      )
+
+      result.current.updateLecturer(expectedArgs.id, expectedArgs.data)
+
+      await waitFor(() => expect(receivedArgs).toStrictEqual(expectedArgs))
+      await waitFor(() => expect(receivedData).toStrictEqual(expectedData))
+    })
+
+    it('should track pendingUpdate while mutation is pending', async () => {
+      let resolve!: (v: ActionState<UpdateLecturerRequest, Lecturer>) => void
+      vi.mocked(updateLecturerAction).mockImplementationOnce(
+        () =>
+          new Promise((r) => {
+            resolve = r
+          }),
+      )
+      const { result } = renderHook(() => useUpdateLecturer())
+
+      expect(result.current.pendingUpdate).toStrictEqual([])
+
+      act(() => {
+        result.current.updateLecturer('id', updateRequest)
+      })
+
+      await waitFor(() =>
+        expect(result.current.pendingUpdate).toStrictEqual([
+          { id: 'id', data: updateRequest },
+        ]),
+      )
+
+      await act(async () => {
+        resolve({ data: lecturers.data[0]! })
+      })
+
+      await waitFor(() =>
+        expect(result.current.pendingUpdate).toStrictEqual([]),
+      )
+    })
+
+    it('should call getLecturersQuery once when success', async () => {
+      renderHook(() => useLecturers())
+      const { result } = renderHook(() => useUpdateLecturer())
+
+      result.current.updateLecturer('id', updateRequest)
+
+      await waitFor(() => expect(getLecturersQuery).toHaveBeenCalledOnce())
     })
   })
 })

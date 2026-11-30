@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   useCreateFunctionalTitle,
   useDeleteFunctionalTitle,
+  useFunctionalTitle,
   useFunctionalTitles,
   useUpdateFunctionalTitle,
   type UpdateFunctionalTitleVariables,
@@ -9,7 +10,9 @@ import {
 import type { PaginatedData } from '../common/pagination'
 import type { FunctionalTitle } from './functional-titles.types'
 import {
+  getFunctionalTitleByIdQuery,
   getFunctionalTitlesQuery,
+  type GetFunctionalTitleByIdQueryResult,
   type GetFunctionalTitlesQueryResult,
 } from './functional-titles.query'
 import { internalError } from '../../../test/mock/http-response/common.response'
@@ -39,6 +42,12 @@ vi.mock('./functional-titles.query', () => ({
         page: 1,
         pageSize: 10,
       },
+    },
+  }),
+  getFunctionalTitleByIdQuery: vi.fn().mockResolvedValue({
+    data: {
+      id: 'id',
+      name: 'Lektor',
     },
   }),
 }))
@@ -528,6 +537,75 @@ describe('FunctionalTitleHook', () => {
 
       await waitFor(() =>
         expect(getFunctionalTitlesQuery).toHaveBeenCalledOnce(),
+      )
+    })
+  })
+
+  describe('useFunctionalTitle', () => {
+    it('should not run getFunctionalTitleByIdQuery when id is undefined or null', () => {
+      renderHook(() => useFunctionalTitle(undefined))
+      renderHook(() => useFunctionalTitle(null))
+
+      expect(getFunctionalTitleByIdQuery).not.toHaveBeenCalled()
+    })
+
+    it('should run getFunctionalTitleByIdQuery with id and return functionalTitle', async () => {
+      const { result } = renderHook(() => useFunctionalTitle('ft-1'))
+
+      expect(getFunctionalTitleByIdQuery).toHaveBeenCalledExactlyOnceWith(
+        expect.anything(),
+        'ft-1',
+      )
+      await waitFor(() =>
+        expect(result.current.functionalTitle).toStrictEqual({
+          id: 'id',
+          name: 'Lektor',
+        }),
+      )
+    })
+
+    it('should set error when getFunctionalTitleByIdQuery fails', async () => {
+      vi.mocked(getFunctionalTitleByIdQuery).mockResolvedValueOnce({
+        error: { status: 404, title: 'Not found', detail: 'Not found' },
+      })
+
+      const { result } = renderHook(() => useFunctionalTitle('ft-1'))
+
+      await waitFor(() => expect(result.current.isLoading).toBeFalsy())
+      expect(result.current.error).toStrictEqual({
+        status: 404,
+        title: 'Not found',
+        detail: 'Not found',
+      })
+    })
+
+    it('should refetch and clear error when refresh is called', async () => {
+      let resolve!: (v: GetFunctionalTitleByIdQueryResult) => void
+      vi.mocked(getFunctionalTitleByIdQuery).mockResolvedValueOnce({
+        error: { status: 500, ...internalError.error },
+      })
+      vi.mocked(getFunctionalTitleByIdQuery).mockImplementationOnce(
+        () =>
+          new Promise((r) => {
+            resolve = r
+          }),
+      )
+
+      const { result } = renderHook(() => useFunctionalTitle('ft-1'))
+      await waitFor(() => expect(result.current.error).toBeTruthy())
+
+      result.current.refresh()
+
+      await waitFor(() => expect(result.current.isLoading).toBeTruthy())
+      expect(result.current.error).toBeNull()
+
+      await act(async () => {
+        resolve({ data: functionalTitles.data[0]! })
+      })
+
+      await waitFor(() => expect(result.current.isLoading).toBeFalsy())
+      expect(result.current.functionalTitle).toStrictEqual(
+        functionalTitles.data[0],
       )
     })
   })

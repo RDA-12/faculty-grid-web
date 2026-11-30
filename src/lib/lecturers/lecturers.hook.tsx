@@ -9,8 +9,13 @@ import {
 import type {
   CreateLecturerRequest,
   LecturersQueryParams,
+  UpdateLecturerRequest,
 } from './lecturers.schema'
-import { createLecturerAction, deleteLecturerAction } from './lecturers.action'
+import {
+  createLecturerAction,
+  deleteLecturerAction,
+  updateLecturerAction,
+} from './lecturers.action'
 import {
   getLecturersQuery,
   type GetLecturersQueryResult,
@@ -113,5 +118,50 @@ export function useDeleteLecturer(
       mutation.mutate(lecturer)
     },
     pendingDeletion,
+  }
+}
+
+export type UpdateLecturerVariables = {
+  id: string
+  data: UpdateLecturerRequest
+}
+
+export function useUpdateLecturer(
+  onSettled?: (
+    vars: UpdateLecturerVariables,
+    res: ActionState<UpdateLecturerRequest, Lecturer>,
+  ) => void,
+) {
+  const queryClient = useQueryClient()
+  const mutationKey = ['update-lecturer']
+
+  const mutation = useMutation({
+    mutationKey,
+    mutationFn: ({ id, data }: UpdateLecturerVariables) =>
+      updateLecturerAction(id, data),
+    onSettled: async (data, error, variables) => {
+      if (data && !data.error) {
+        await queryClient.invalidateQueries({ queryKey: LECTURERS_KEY })
+      }
+      if (!onSettled) return
+      if (data) onSettled(variables, data)
+      if (error) {
+        onSettled(variables, {
+          error: { status: 500, title: 'Internal error', detail: `${error}` },
+        })
+      }
+    },
+  })
+
+  const pendingUpdate = useMutationState({
+    filters: { mutationKey, status: 'pending' },
+    select: (m) => m.state.variables as UpdateLecturerVariables,
+  })
+
+  return {
+    updateLecturer: (id: string, data: UpdateLecturerRequest) => {
+      mutation.mutate({ id, data })
+    },
+    pendingUpdate,
   }
 }

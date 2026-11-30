@@ -2,13 +2,19 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   useCreateProgram,
   useDeleteProgram,
+  useProgram,
   usePrograms,
   useUpdateProgram,
   type UpdateProgramVariables,
 } from './programs.hook'
 import type { PaginatedData } from '../common/pagination'
 import { ProgramDegreeLevel, type Program } from './program.types'
-import { getProgramsQuery, type GetProgramsQueryResult } from './programs.query'
+import {
+  getProgramByIdQuery,
+  getProgramsQuery,
+  type GetProgramByIdQueryResult,
+  type GetProgramsQueryResult,
+} from './programs.query'
 import { act, waitFor } from '@testing-library/react'
 import { internalError } from '../../../test/mock/http-response/common.response'
 import { renderHook } from '../../../test/rtl-helper'
@@ -39,6 +45,14 @@ vi.mock('./programs.query', () => ({
         page: 1,
         pageSize: 10,
       },
+    },
+  }),
+  getProgramByIdQuery: vi.fn().mockResolvedValue({
+    data: {
+      id: 'id',
+      name: 'name',
+      degreeLevel: 'bachelor',
+      facultyId: 'faculty-id',
     },
   }),
 }))
@@ -433,6 +447,75 @@ describe('ProgramsHook', () => {
       result.current.updateProgram('id', updateRequest)
 
       await waitFor(() => expect(getProgramsQuery).toHaveBeenCalledOnce())
+    })
+  })
+
+  describe('useProgram', () => {
+    it('should not run getProgramByIdQuery when id is undefined or null', () => {
+      renderHook(() => useProgram(undefined))
+      renderHook(() => useProgram(null))
+
+      expect(getProgramByIdQuery).not.toHaveBeenCalled()
+    })
+
+    it('should run getProgramByIdQuery with id and return program', async () => {
+      const { result } = renderHook(() => useProgram('program-1'))
+
+      expect(getProgramByIdQuery).toHaveBeenCalledExactlyOnceWith(
+        expect.anything(),
+        'program-1',
+      )
+      await waitFor(() =>
+        expect(result.current.program).toStrictEqual({
+          id: 'id',
+          name: 'name',
+          degreeLevel: 'bachelor',
+          facultyId: 'faculty-id',
+        }),
+      )
+    })
+
+    it('should set error when getProgramByIdQuery fails', async () => {
+      vi.mocked(getProgramByIdQuery).mockResolvedValueOnce({
+        error: { status: 404, title: 'Not found', detail: 'Not found' },
+      })
+
+      const { result } = renderHook(() => useProgram('program-1'))
+
+      await waitFor(() => expect(result.current.isLoading).toBeFalsy())
+      expect(result.current.error).toStrictEqual({
+        status: 404,
+        title: 'Not found',
+        detail: 'Not found',
+      })
+    })
+
+    it('should refetch and clear error when refresh is called', async () => {
+      let resolve!: (v: GetProgramByIdQueryResult) => void
+      vi.mocked(getProgramByIdQuery).mockResolvedValueOnce({
+        error: { status: 500, ...internalError.error },
+      })
+      vi.mocked(getProgramByIdQuery).mockImplementationOnce(
+        () =>
+          new Promise((r) => {
+            resolve = r
+          }),
+      )
+
+      const { result } = renderHook(() => useProgram('program-1'))
+      await waitFor(() => expect(result.current.error).toBeTruthy())
+
+      result.current.refresh()
+
+      await waitFor(() => expect(result.current.isLoading).toBeTruthy())
+      expect(result.current.error).toBeNull()
+
+      await act(async () => {
+        resolve({ data: programs.data[0]! })
+      })
+
+      await waitFor(() => expect(result.current.isLoading).toBeFalsy())
+      expect(result.current.program).toStrictEqual(programs.data[0])
     })
   })
 })

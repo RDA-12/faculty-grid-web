@@ -1,5 +1,6 @@
 'use client'
 
+import { useEffect, useState } from 'react'
 import { useForm, Controller, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import {
@@ -12,13 +13,22 @@ import {
 import { Input } from '../ui/input'
 import { Button } from '../ui/button'
 import { Spinner } from '../ui/spinner'
-import { useCreateLecturer } from '@/lib/lecturers/lecturers.hook'
+import {
+  useCreateLecturer,
+  useUpdateLecturer,
+} from '@/lib/lecturers/lecturers.hook'
 import {
   CreateLecturerSchema,
+  UpdateLecturerSchema,
   type CreateLecturerRequest,
 } from '@/lib/lecturers/lecturers.schema'
-import { EmploymentStatus } from '@/lib/lecturers/lecturer.types'
-import { RankType } from '@/lib/rank/rank.types'
+import { EmploymentStatus, type Lecturer } from '@/lib/lecturers/lecturer.types'
+import { useProgram } from '@/lib/programs/programs.hook'
+import type { Program } from '@/lib/programs/program.types'
+import { useRank } from '@/lib/rank/rank.hook'
+import { RankType, type Rank } from '@/lib/rank/rank.types'
+import { useFunctionalTitle } from '@/lib/functional-titles/functional-titles.hook'
+import type { FunctionalTitle } from '@/lib/functional-titles/functional-titles.types'
 import { toast } from 'sonner'
 import ProgramsCombobox from '../programs/programs-combobox'
 import RanksCombobox from '../rank/ranks-combobox'
@@ -26,10 +36,89 @@ import FunctionalTitlesCombobox from '../functional-titles/functional-titles-com
 import EmploymentStatusSelector from './employment-status-selector'
 import AcademicDegreeSelector from './academic-degree-selector'
 
+type LecturerFormProps = {
+  initialData?: Lecturer
+}
+
 /**
- * Creates Fieldset consists of Fields to create new lecturer
+ * Creates Fieldset consists of Fields to create or update lecturer
  */
-export default function LecturerForm() {
+export default function LecturerForm({ initialData }: LecturerFormProps) {
+  const isUpdateMode = Boolean(initialData)
+  const [selectedProgram, setSelectedProgram] = useState<
+    Program | null | undefined
+  >(undefined)
+  const [selectedRank, setSelectedRank] = useState<Rank | null | undefined>(
+    undefined,
+  )
+  const [selectedFunctionalTitle, setSelectedFunctionalTitle] = useState<
+    FunctionalTitle | null | undefined
+  >(undefined)
+
+  const {
+    program: initialProgram,
+    error: initialProgramError,
+    isLoading: isLoadingInitialProgram,
+    refresh: refreshInitialProgram,
+  } = useProgram(initialData?.programId)
+  const {
+    rank: initialRank,
+    error: initialRankError,
+    isLoading: isLoadingInitialRank,
+    refresh: refreshInitialRank,
+  } = useRank(initialData?.rankId)
+  const {
+    functionalTitle: initialFunctionalTitle,
+    error: initialFunctionalTitleError,
+    isLoading: isLoadingInitialFunctionalTitle,
+    refresh: refreshInitialFunctionalTitle,
+  } = useFunctionalTitle(initialData?.functionalTitleId)
+
+  useEffect(() => {
+    if (!initialProgramError) return
+    toast.error(initialProgramError.title, {
+      description: initialProgramError.detail,
+      duration: Infinity,
+      position: 'top-center',
+      action: {
+        label: 'Coba lagi',
+        onClick: () => {
+          refreshInitialProgram()
+        },
+      },
+    })
+  }, [initialProgramError, refreshInitialProgram])
+
+  useEffect(() => {
+    if (!initialRankError) return
+    toast.error(initialRankError.title, {
+      description: initialRankError.detail,
+      duration: Infinity,
+      position: 'top-center',
+      action: {
+        label: 'Coba lagi',
+        onClick: () => {
+          refreshInitialRank()
+        },
+      },
+    })
+  }, [initialRankError, refreshInitialRank])
+
+  useEffect(() => {
+    if (!initialFunctionalTitleError) return
+    toast.error(initialFunctionalTitleError.title, {
+      description: initialFunctionalTitleError.detail,
+      duration: Infinity,
+      position: 'top-center',
+      action: {
+        label: 'Coba lagi',
+        onClick: () => {
+          refreshInitialFunctionalTitle()
+        },
+      },
+    })
+  }, [initialFunctionalTitleError, refreshInitialFunctionalTitle])
+
   const { createLecturer, pendingCreation } = useCreateLecturer(
     (_args, data) => {
       if (data.error) {
@@ -47,6 +136,21 @@ export default function LecturerForm() {
       }
     },
   )
+  const { updateLecturer, pendingUpdate } = useUpdateLecturer((_args, data) => {
+    if (data.error) {
+      toast.error(data.error.title, {
+        description: data.error.detail,
+        duration: Infinity,
+        position: 'top-center',
+      })
+    }
+    if (data.data) {
+      toast.success(`${data.data.name} berhasil diperbarui`, {
+        duration: Infinity,
+        position: 'top-center',
+      })
+    }
+  })
   const {
     register,
     handleSubmit,
@@ -54,15 +158,17 @@ export default function LecturerForm() {
     setValue,
     formState: { errors },
   } = useForm<CreateLecturerRequest>({
-    resolver: zodResolver(CreateLecturerSchema),
+    resolver: zodResolver(
+      isUpdateMode ? UpdateLecturerSchema : CreateLecturerSchema,
+    ),
     defaultValues: {
-      name: '',
-      displayName: '',
-      programId: '',
-      employmentStatus: undefined,
-      rankId: null,
-      functionalTitleId: null,
-      academicDegree: undefined,
+      name: initialData?.name ?? '',
+      displayName: initialData?.displayName ?? '',
+      programId: initialData?.programId ?? '',
+      employmentStatus: initialData?.employmentStatus ?? undefined,
+      rankId: initialData?.rankId ?? null,
+      functionalTitleId: initialData?.functionalTitleId ?? null,
+      academicDegree: initialData?.academicDegree ?? undefined,
     },
   })
 
@@ -74,9 +180,58 @@ export default function LecturerForm() {
         ? RankType.military
         : undefined
 
+  const comboboxProgram =
+    selectedProgram !== undefined
+      ? selectedProgram
+      : isUpdateMode
+        ? initialProgram
+        : null
+  const comboboxRank =
+    selectedRank !== undefined
+      ? selectedRank
+      : isUpdateMode
+        ? initialRank
+        : null
+  const comboboxFunctionalTitle =
+    selectedFunctionalTitle !== undefined
+      ? selectedFunctionalTitle
+      : isUpdateMode
+        ? initialFunctionalTitle
+        : null
+
+  const isProgramPrefillBlocked =
+    isUpdateMode &&
+    (isLoadingInitialProgram ||
+      (Boolean(initialProgramError) && selectedProgram === undefined))
+  const isRankPrefillBlocked =
+    isUpdateMode &&
+    rankType !== undefined &&
+    (isLoadingInitialRank ||
+      (Boolean(initialRankError) && selectedRank === undefined))
+  const isFunctionalTitlePrefillBlocked =
+    isUpdateMode &&
+    (isLoadingInitialFunctionalTitle ||
+      (Boolean(initialFunctionalTitleError) &&
+        selectedFunctionalTitle === undefined))
+  const isPrefillBlocked =
+    isProgramPrefillBlocked ||
+    isRankPrefillBlocked ||
+    isFunctionalTitlePrefillBlocked
+  const isPending = isUpdateMode
+    ? pendingUpdate.length > 0
+    : pendingCreation.length > 0
+
+  const onSubmit = (data: CreateLecturerRequest) => {
+    if (initialData) {
+      updateLecturer(initialData.id, data)
+    } else {
+      createLecturer(data)
+    }
+  }
+
   return (
     <FieldSet data-testid="LecturerForm">
-      <form onSubmit={handleSubmit(createLecturer)}>
+      <form onSubmit={handleSubmit(onSubmit)}>
         <FieldGroup>
           <Field>
             <FieldLabel htmlFor="name">Nama Lengkap</FieldLabel>
@@ -107,7 +262,10 @@ export default function LecturerForm() {
               control={control}
               render={({ field }) => (
                 <ProgramsCombobox
+                  value={comboboxProgram}
+                  isLoading={isUpdateMode && isLoadingInitialProgram}
                   onValueChange={(program) => {
+                    setSelectedProgram(program ?? null)
                     field.onChange(program?.id ?? '')
                   }}
                 />
@@ -150,6 +308,7 @@ export default function LecturerForm() {
                   onValueChange={(status) => {
                     field.onChange(status)
                     setValue('rankId', null)
+                    setSelectedRank(null)
                   }}
                 />
               )}
@@ -170,7 +329,10 @@ export default function LecturerForm() {
                   <RanksCombobox
                     key={rankType}
                     type={rankType}
+                    value={comboboxRank}
+                    isLoading={isUpdateMode && isLoadingInitialRank}
                     onValueChange={(rank) => {
+                      setSelectedRank(rank ?? null)
                       field.onChange(rank?.id ?? null)
                     }}
                   />
@@ -190,7 +352,10 @@ export default function LecturerForm() {
               control={control}
               render={({ field }) => (
                 <FunctionalTitlesCombobox
+                  value={comboboxFunctionalTitle}
+                  isLoading={isUpdateMode && isLoadingInitialFunctionalTitle}
                   onValueChange={(ft) => {
+                    setSelectedFunctionalTitle(ft ?? null)
                     field.onChange(ft?.id ?? null)
                   }}
                 />
@@ -203,11 +368,11 @@ export default function LecturerForm() {
           <Field>
             <Button
               type="submit"
-              disabled={pendingCreation.length > 0}
+              disabled={isPending || isPrefillBlocked}
               icon-data="inline-left"
             >
-              {pendingCreation.length > 0 && <Spinner />}
-              Buat dosen
+              {isPending && <Spinner />}
+              {isUpdateMode ? 'Perbarui dosen' : 'Buat dosen'}
             </Button>
           </Field>
         </FieldGroup>

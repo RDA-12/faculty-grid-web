@@ -38,6 +38,10 @@ export const CreateLecturerSchema = z
 
 export type CreateLecturerRequest = z.infer<typeof CreateLecturerSchema>
 
+export const UpdateLecturerSchema = CreateLecturerSchema
+
+export type UpdateLecturerRequest = z.infer<typeof UpdateLecturerSchema>
+
 export const LecturersQueryScheme = z
   .object({
     search: z.string().optional(),

@@ -1,5 +1,6 @@
 'use client'
 
+import { useCallback } from 'react'
 import {
   useMutation,
   useMutationState,
@@ -17,6 +18,7 @@ import {
   updateFunctionalTitleAction,
 } from './functional-titles.action'
 import {
+  getFunctionalTitleByIdQuery,
   getFunctionalTitlesQuery,
   type GetFunctionalTitlesQueryResult,
 } from './functional-titles.query'
@@ -45,6 +47,25 @@ export function useFunctionalTitles(
     refresh: () => {
       void refetch()
     },
+  }
+}
+
+export function useFunctionalTitle(id?: string | null) {
+  const { data, isFetching, refetch } = useQuery({
+    queryKey: [...FUNCTIONAL_TITLES_KEY, id],
+    queryFn: () => getFunctionalTitleByIdQuery(httpClient, id!),
+    enabled: Boolean(id),
+  })
+
+  const refresh = useCallback(() => {
+    void refetch()
+  }, [refetch])
+
+  return {
+    functionalTitle: data?.data ?? null,
+    error: isFetching ? null : (data?.error ?? null),
+    isLoading: isFetching,
+    refresh,
   }
 }
 

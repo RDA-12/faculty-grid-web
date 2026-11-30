@@ -16,23 +16,34 @@ import type { Rank, RankType } from '@/lib/rank/rank.types'
 type RanksComboboxProps = {
   value?: Rank | null
   type?: RankType
+  isLoading?: boolean
+  disabled?: boolean
   onValueChange?: (rank?: Rank | null) => void
 }
 
 export default function RanksCombobox({
   value,
   type,
+  isLoading = false,
+  disabled = false,
   onValueChange,
 }: RanksComboboxProps) {
   const [search, setSearch] = useState<string | undefined>()
   const [searchQuery] = useDebounce(search, 500)
   const { ranks } = useRanks(undefined, { search: searchQuery, type })
 
+  const fetchedItems = ranks?.data ?? []
+  const items =
+    value && !fetchedItems.some((item) => item.id === value.id)
+      ? [value, ...fetchedItems]
+      : fetchedItems
+
   return (
     <Combobox<Rank>
       autoHighlight
-      items={ranks?.data ?? []}
+      items={items}
       itemToStringLabel={(it) => it.name}
+      isItemEqualToValue={(a, b) => a.id === b.id}
       {...(value !== undefined ? { value } : {})}
       onValueChange={(e) => {
         if (onValueChange) {
@@ -44,6 +55,8 @@ export default function RanksCombobox({
         id="Pilih pangkat/golongan"
         aria-label="Pilih pangkat/golongan"
         placeholder="Pilih pangkat/golongan"
+        isLoading={isLoading}
+        disabled={disabled}
         showClear
         onChangeCapture={(e) => {
           const val = e.target.value

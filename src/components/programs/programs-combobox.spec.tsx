@@ -61,6 +61,29 @@ describe('ProgramsCombobox', () => {
       })
       expect(comboboxEl).toHaveValue(programs[2].name)
     })
+
+    it('should show controlled value even when not present in fetched page', () => {
+      const outsideValue: Program = {
+        id: 'outside-id',
+        name: 'Program Luar Halaman',
+        facultyId: 'faculty-99',
+        degreeLevel: ProgramDegreeLevel.bachelor,
+      }
+      render(<ProgramsCombobox value={outsideValue} />)
+
+      expect(
+        screen.getByRole('combobox', { name: 'Pilih program studi' }),
+      ).toHaveValue(outsideValue.name)
+    })
+
+    it('should disable input and show spinner when isLoading is true', () => {
+      render(<ProgramsCombobox isLoading={true} />)
+
+      expect(
+        screen.getByRole('combobox', { name: 'Pilih program studi' }),
+      ).toBeDisabled()
+      expect(screen.getByRole('status')).toBeVisible()
+    })
   })
 
   describe('Interactions', () => {

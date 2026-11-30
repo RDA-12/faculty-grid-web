@@ -15,11 +15,15 @@ import type { FunctionalTitle } from '@/lib/functional-titles/functional-titles.
 
 type FunctionalTitlesComboboxProps = {
   value?: FunctionalTitle | null
+  isLoading?: boolean
+  disabled?: boolean
   onValueChange?: (functionalTitle?: FunctionalTitle | null) => void
 }
 
 export default function FunctionalTitlesCombobox({
   value,
+  isLoading = false,
+  disabled = false,
   onValueChange,
 }: FunctionalTitlesComboboxProps) {
   const [search, setSearch] = useState<string | undefined>()
@@ -28,11 +32,18 @@ export default function FunctionalTitlesCombobox({
     search: searchQuery,
   })
 
+  const fetchedItems = functionalTitles?.data ?? []
+  const items =
+    value && !fetchedItems.some((item) => item.id === value.id)
+      ? [value, ...fetchedItems]
+      : fetchedItems
+
   return (
     <Combobox<FunctionalTitle>
       autoHighlight
-      items={functionalTitles?.data ?? []}
+      items={items}
       itemToStringLabel={(it) => it.name}
+      isItemEqualToValue={(a, b) => a.id === b.id}
       {...(value !== undefined ? { value } : {})}
       onValueChange={(e) => {
         if (onValueChange) {
@@ -44,6 +55,8 @@ export default function FunctionalTitlesCombobox({
         id="Pilih jabatan fungsional"
         aria-label="Pilih jabatan fungsional"
         placeholder="Pilih jabatan fungsional"
+        isLoading={isLoading}
+        disabled={disabled}
         showClear
         onChangeCapture={(e) => {
           const val = e.target.value

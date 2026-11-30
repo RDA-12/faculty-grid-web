@@ -1,5 +1,6 @@
 'use client'
 
+import { useCallback } from 'react'
 import {
   useMutation,
   useMutationState,
@@ -16,7 +17,11 @@ import {
   deleteRankAction,
   updateRankAction,
 } from './rank.action'
-import { getRanksQuery, type GetRanksQueryResult } from './rank.query'
+import {
+  getRankByIdQuery,
+  getRanksQuery,
+  type GetRanksQueryResult,
+} from './rank.query'
 import httpClient from '../common/http-client/http-client.browser'
 import type { ActionState } from '../common/types'
 import type { Rank } from './rank.types'
@@ -40,6 +45,25 @@ export function useRanks(
     refresh: () => {
       void refetch()
     },
+  }
+}
+
+export function useRank(id?: string | null) {
+  const { data, isFetching, refetch } = useQuery({
+    queryKey: [...RANKS_KEY, id],
+    queryFn: () => getRankByIdQuery(httpClient, id!),
+    enabled: Boolean(id),
+  })
+
+  const refresh = useCallback(() => {
+    void refetch()
+  }, [refetch])
+
+  return {
+    rank: data?.data ?? null,
+    error: isFetching ? null : (data?.error ?? null),
+    isLoading: isFetching,
+    refresh,
   }
 }
 

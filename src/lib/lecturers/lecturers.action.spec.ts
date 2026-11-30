@@ -1,14 +1,24 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createLecturerAction, deleteLecturerAction } from './lecturers.action'
+import {
+  createLecturerAction,
+  deleteLecturerAction,
+  updateLecturerAction,
+} from './lecturers.action'
 import { getLecturerResponse } from '../../../test/mock/http-response/lecturer.response'
 import httpClient from '../common/http-client/http-client.browser'
-import type { CreateLecturerRequest } from './lecturers.schema'
+import type {
+  CreateLecturerRequest,
+  UpdateLecturerRequest,
+} from './lecturers.schema'
 import { AcademicDegree, EmploymentStatus } from './lecturer.types'
 
 vi.mock('../common/http-client/http-client.browser', () => ({
   default: {
     post: vi.fn().mockImplementation(() => {
       return getLecturerResponse('/lecturers', 'POST', 201)
+    }),
+    put: vi.fn().mockImplementation(() => {
+      return getLecturerResponse('/lecturers/id', 'PUT', 200)
     }),
     delete: vi
       .fn()
@@ -230,6 +240,109 @@ describe('LecturerAction', () => {
       expect(httpClient.delete).toHaveBeenCalledExactlyOnceWith(
         '/lecturers/lecturerId',
         {},
+      )
+    })
+  })
+
+  describe('updateLecturerAction', () => {
+    const updateRequest: UpdateLecturerRequest = {
+      name: 'Budi Santoso',
+      displayName: 'Dr. Budi Santoso, M.T.',
+      programId: '01a1f881-5310-76ea-b7b7-56bc21c71aeb',
+      employmentStatus: EmploymentStatus.asn,
+      rankId: '01a1f881-5310-76ea-b7b7-56bc21c71aec',
+      functionalTitleId: '01a1f881-5310-76ea-b7b7-56bc21c71aed',
+      academicDegree: AcademicDegree.doctorate,
+    }
+
+    it('should return errors when name validation failed', async () => {
+      const result = await updateLecturerAction('id', {
+        ...updateRequest,
+        name: '',
+      })
+
+      expect(result).toMatchObject({
+        errors: {
+          name: 'Wajib diisi',
+        },
+      })
+    })
+
+    it('should return errors when rankId is null for asn status', async () => {
+      const result = await updateLecturerAction('id', {
+        ...updateRequest,
+        employmentStatus: EmploymentStatus.asn,
+        rankId: null,
+      })
+
+      expect(result).toMatchObject({
+        errors: {
+          rankId: 'Wajib diisi',
+        },
+      })
+    })
+
+    it('should force rankId to null when employmentStatus is contract', async () => {
+      await updateLecturerAction('lecturerId', {
+        ...updateRequest,
+        employmentStatus: EmploymentStatus.contract,
+        rankId: 'stale-rank-id',
+      })
+
+      expect(httpClient.put).toHaveBeenCalledExactlyOnceWith(
+        '/lecturers/lecturerId',
+        {
+          json: {
+            ...updateRequest,
+            employmentStatus: EmploymentStatus.contract,
+            rankId: null,
+          },
+        },
+      )
+    })
+
+    it('should return error when /lecturers/id returns 404', async () => {
+      const response = getLecturerResponse('/lecturers/id', 'PUT', 404)
+      vi.mocked(httpClient.put).mockImplementationOnce(async () => {
+        return response
+      })
+
+      const result = await updateLecturerAction('id', updateRequest)
+
+      expect(result).toMatchObject({
+        error: response.error,
+      })
+    })
+
+    it('should return error when /lecturers/id failed', async () => {
+      const response = getLecturerResponse('/lecturers/id', 'PUT', 500)
+      vi.mocked(httpClient.put).mockImplementationOnce(async () => {
+        return response
+      })
+
+      const result = await updateLecturerAction('id', updateRequest)
+
+      expect(result).toMatchObject({
+        error: response.error,
+      })
+    })
+
+    it('should return updated lecturer when /lecturers/id success', async () => {
+      const result = await updateLecturerAction('id', updateRequest)
+
+      expect(result).toMatchObject({
+        data: getLecturerResponse('/lecturers/id', 'PUT', 200).data,
+      })
+    })
+
+    it('should call correct endpoint with full payload', async () => {
+      await updateLecturerAction('lecturerId', updateRequest)
+
+      expect(httpClient.put).toHaveBeenCalledExactlyOnceWith(
+        '/lecturers/lecturerId',
+        {
+          json: updateRequest,
+        },
       )
     })
   })

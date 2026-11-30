@@ -2,13 +2,19 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   useCreateRank,
   useDeleteRank,
+  useRank,
   useRanks,
   useUpdateRank,
   type UpdateRankVariables,
 } from './rank.hook'
 import type { PaginatedData } from '../common/pagination'
 import { RankType, type Rank } from './rank.types'
-import { getRanksQuery, type GetRanksQueryResult } from './rank.query'
+import {
+  getRankByIdQuery,
+  getRanksQuery,
+  type GetRankByIdQueryResult,
+  type GetRanksQueryResult,
+} from './rank.query'
 import { internalError } from '../../../test/mock/http-response/common.response'
 import { act, renderHook, waitFor } from '../../../test/rtl-helper'
 import {
@@ -34,6 +40,13 @@ vi.mock('./rank.query', () => ({
         page: 1,
         pageSize: 10,
       },
+    },
+  }),
+  getRankByIdQuery: vi.fn().mockResolvedValue({
+    data: {
+      id: 'id',
+      name: 'Penata Muda (III/a)',
+      type: 'asn',
     },
   }),
 }))
@@ -496,6 +509,74 @@ describe('RankHook', () => {
       result.current.updateRank('id', updateRequest)
 
       await waitFor(() => expect(getRanksQuery).toHaveBeenCalledOnce())
+    })
+  })
+
+  describe('useRank', () => {
+    it('should not run getRankByIdQuery when id is undefined or null', () => {
+      renderHook(() => useRank(undefined))
+      renderHook(() => useRank(null))
+
+      expect(getRankByIdQuery).not.toHaveBeenCalled()
+    })
+
+    it('should run getRankByIdQuery with id and return rank', async () => {
+      const { result } = renderHook(() => useRank('rank-1'))
+
+      expect(getRankByIdQuery).toHaveBeenCalledExactlyOnceWith(
+        expect.anything(),
+        'rank-1',
+      )
+      await waitFor(() =>
+        expect(result.current.rank).toStrictEqual({
+          id: 'id',
+          name: 'Penata Muda (III/a)',
+          type: 'asn',
+        }),
+      )
+    })
+
+    it('should set error when getRankByIdQuery fails', async () => {
+      vi.mocked(getRankByIdQuery).mockResolvedValueOnce({
+        error: { status: 404, title: 'Not found', detail: 'Not found' },
+      })
+
+      const { result } = renderHook(() => useRank('rank-1'))
+
+      await waitFor(() => expect(result.current.isLoading).toBeFalsy())
+      expect(result.current.error).toStrictEqual({
+        status: 404,
+        title: 'Not found',
+        detail: 'Not found',
+      })
+    })
+
+    it('should refetch and clear error when refresh is called', async () => {
+      let resolve!: (v: GetRankByIdQueryResult) => void
+      vi.mocked(getRankByIdQuery).mockResolvedValueOnce({
+        error: { status: 500, ...internalError.error },
+      })
+      vi.mocked(getRankByIdQuery).mockImplementationOnce(
+        () =>
+          new Promise((r) => {
+            resolve = r
+          }),
+      )
+
+      const { result } = renderHook(() => useRank('rank-1'))
+      await waitFor(() => expect(result.current.error).toBeTruthy())
+
+      result.current.refresh()
+
+      await waitFor(() => expect(result.current.isLoading).toBeTruthy())
+      expect(result.current.error).toBeNull()
+
+      await act(async () => {
+        resolve({ data: ranks.data[0]! })
+      })
+
+      await waitFor(() => expect(result.current.isLoading).toBeFalsy())
+      expect(result.current.rank).toStrictEqual(ranks.data[0])
     })
   })
 })

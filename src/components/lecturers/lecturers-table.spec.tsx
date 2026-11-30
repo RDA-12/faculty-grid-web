@@ -13,12 +13,74 @@ import {
   EmploymentStatus,
   type Lecturer,
 } from '@/lib/lecturers/lecturer.types'
-import { deleteLecturerAction } from '@/lib/lecturers/lecturers.action'
+import {
+  deleteLecturerAction,
+  updateLecturerAction,
+} from '@/lib/lecturers/lecturers.action'
 import type { ActionState } from '@/lib/common/types'
 import { internalError } from '../../../test/mock/http-response/common.response'
 
 vi.mock('@/lib/lecturers/lecturers.action', () => ({
+  createLecturerAction: vi.fn(),
+  updateLecturerAction: vi.fn(),
   deleteLecturerAction: vi.fn(),
+}))
+
+vi.mock('@/lib/programs/programs.hook', () => ({
+  usePrograms: vi.fn().mockReturnValue({
+    programs: {
+      data: [
+        {
+          id: 'program-0',
+          name: 'Sistem Informasi',
+          facultyId: 'faculty-1',
+          degreeLevel: 'bachelor',
+        },
+      ],
+      pagination: { page: 1, pageSize: 5, total: 1 },
+    },
+  }),
+  useProgram: vi.fn().mockReturnValue({
+    program: {
+      id: 'program-0',
+      name: 'Sistem Informasi',
+      facultyId: 'faculty-1',
+      degreeLevel: 'bachelor',
+    },
+    error: null,
+    isLoading: false,
+    refresh: vi.fn(),
+  }),
+}))
+
+vi.mock('@/lib/rank/rank.hook', () => ({
+  useRanks: vi.fn().mockReturnValue({
+    ranks: {
+      data: [{ id: 'rank-0', name: 'Penata Muda (III/a)', type: 'asn' }],
+      pagination: { page: 1, pageSize: 5, total: 1 },
+    },
+  }),
+  useRank: vi.fn().mockReturnValue({
+    rank: { id: 'rank-0', name: 'Penata Muda (III/a)', type: 'asn' },
+    error: null,
+    isLoading: false,
+    refresh: vi.fn(),
+  }),
+}))
+
+vi.mock('@/lib/functional-titles/functional-titles.hook', () => ({
+  useFunctionalTitles: vi.fn().mockReturnValue({
+    functionalTitles: {
+      data: [],
+      pagination: { page: 1, pageSize: 5, total: 0 },
+    },
+  }),
+  useFunctionalTitle: vi.fn().mockReturnValue({
+    functionalTitle: null,
+    error: null,
+    isLoading: false,
+    refresh: vi.fn(),
+  }),
 }))
 
 const EMPLOYMENT_STATUS_LABELS: Record<EmploymentStatus, string> = {
@@ -134,6 +196,69 @@ describe('LecturersTable', () => {
   })
 
   describe('Interactions', () => {
+    it('should open quick update dialog and call updateLecturerAction with unchanged fields keeping dialog open', async () => {
+      vi.mocked(updateLecturerAction).mockResolvedValueOnce({
+        data: {
+          ...lecturers[0],
+          name: 'Updated Lecturer 0',
+        },
+      })
+      const { user } = render(<LecturersTable lecturers={lecturers} />)
+
+      await user.click(
+        screen.getByRole('button', {
+          name: `Aksi ${lecturers[0].displayName}`,
+        }),
+      )
+      await user.click(screen.getByRole('menuitem', { name: /update cepat/i }))
+
+      const dialogEl = screen.getByRole('dialog', {
+        name: /perbarui dosen/i,
+      })
+      await waitFor(() => expect(dialogEl).toBeVisible())
+
+      expect(
+        within(dialogEl).getByRole('combobox', { name: 'Pilih program studi' }),
+      ).toHaveValue('Sistem Informasi')
+      expect(
+        within(dialogEl).getByRole('combobox', {
+          name: 'Pilih pangkat/golongan',
+        }),
+      ).toHaveValue('Penata Muda (III/a)')
+      const inputEl = within(dialogEl).getByLabelText(/nama lengkap/i)
+      expect(inputEl).toHaveValue(lecturers[0].name)
+
+      await user.clear(inputEl)
+      await user.type(inputEl, 'Updated Lecturer 0')
+      await user.click(
+        within(dialogEl).getByRole('button', { name: /perbarui dosen/i }),
+      )
+
+      await waitFor(() =>
+        expect(updateLecturerAction).toHaveBeenCalledExactlyOnceWith(
+          lecturers[0].id,
+          {
+            name: 'Updated Lecturer 0',
+            displayName: lecturers[0].displayName,
+            programId: lecturers[0].programId,
+            employmentStatus: lecturers[0].employmentStatus,
+            rankId: lecturers[0].rankId,
+            functionalTitleId: lecturers[0].functionalTitleId,
+            academicDegree: lecturers[0].academicDegree,
+          },
+        ),
+      )
+
+      await waitFor(() =>
+        expect(
+          within(
+            screen.getByRole('region', { name: /notifications/i }),
+          ).getByText('Updated Lecturer 0 berhasil diperbarui'),
+        ).toBeVisible(),
+      )
+      expect(dialogEl).toBeVisible()
+    })
+
     it('should calls deleteLecturerAction when a lecturer is deleted', async () => {
       const { user } = render(<LecturersTable lecturers={lecturers} />)
 

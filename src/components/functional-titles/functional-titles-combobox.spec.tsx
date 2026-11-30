@@ -66,6 +66,27 @@ describe('FunctionalTitlesCombobox', () => {
       })
       expect(comboboxEl).toHaveValue(functionalTitles[2].name)
     })
+
+    it('should show controlled value even when not present in fetched page', () => {
+      const outsideValue: FunctionalTitle = {
+        id: 'outside-id',
+        name: 'Guru Besar',
+      }
+      render(<FunctionalTitlesCombobox value={outsideValue} />)
+
+      expect(
+        screen.getByRole('combobox', { name: 'Pilih jabatan fungsional' }),
+      ).toHaveValue(outsideValue.name)
+    })
+
+    it('should disable input and show spinner when isLoading is true', () => {
+      render(<FunctionalTitlesCombobox isLoading={true} />)
+
+      expect(
+        screen.getByRole('combobox', { name: 'Pilih jabatan fungsional' }),
+      ).toBeDisabled()
+      expect(screen.getByRole('status')).toBeVisible()
+    })
   })
 
   describe('Interactions', () => {

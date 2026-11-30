@@ -4,6 +4,7 @@ import AddLecturerButton from './add-lecturer-button'
 
 vi.mock('@/lib/lecturers/lecturers.action', () => ({
   createLecturerAction: vi.fn(),
+  updateLecturerAction: vi.fn(),
 }))
 
 vi.mock('@/lib/programs/programs.hook', () => ({
@@ -12,6 +13,12 @@ vi.mock('@/lib/programs/programs.hook', () => ({
       data: [],
       pagination: { page: 1, pageSize: 5, total: 0 },
     },
+  }),
+  useProgram: vi.fn().mockReturnValue({
+    program: null,
+    error: null,
+    isLoading: false,
+    refresh: vi.fn(),
   }),
 }))
 
@@ -22,6 +29,12 @@ vi.mock('@/lib/rank/rank.hook', () => ({
       pagination: { page: 1, pageSize: 5, total: 0 },
     },
   }),
+  useRank: vi.fn().mockReturnValue({
+    rank: null,
+    error: null,
+    isLoading: false,
+    refresh: vi.fn(),
+  }),
 }))
 
 vi.mock('@/lib/functional-titles/functional-titles.hook', () => ({
@@ -30,6 +43,12 @@ vi.mock('@/lib/functional-titles/functional-titles.hook', () => ({
       data: [],
       pagination: { page: 1, pageSize: 5, total: 0 },
     },
+  }),
+  useFunctionalTitle: vi.fn().mockReturnValue({
+    functionalTitle: null,
+    error: null,
+    isLoading: false,
+    refresh: vi.fn(),
   }),
 }))
 

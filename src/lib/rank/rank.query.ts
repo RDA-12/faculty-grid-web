@@ -29,3 +29,28 @@ export async function getRanksQuery(
     data: { data: response.data ?? [], pagination: response.pagination! },
   }
 }
+
+export type GetRankByIdQueryResult = ActionState<null, Rank>
+
+export async function getRankByIdQuery(
+  httpClient: HTTPClient,
+  id: string,
+): Promise<GetRankByIdQueryResult> {
+  const logger = getLogger('getRankByIdQuery')
+
+  logger.debug('start get rank by id', { id })
+  const response = await httpClient.get<Rank>(`/ranks/${id}`, {})
+  if (response.error) {
+    logger.debug('get rank by id failed', { error: response.error })
+    return {
+      error: {
+        status: response.status,
+        ...response.error,
+      },
+    }
+  }
+  logger.debug('get rank by id success', { data: response.data })
+  return {
+    data: response.data,
+  }
+}

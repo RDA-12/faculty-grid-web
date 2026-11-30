@@ -60,6 +60,28 @@ describe('RanksCombobox', () => {
       })
       expect(comboboxEl).toHaveValue(ranks[2].name)
     })
+
+    it('should show controlled value even when not present in fetched page', () => {
+      const outsideValue: Rank = {
+        id: 'outside-id',
+        name: 'Pembina Utama (IV/e)',
+        type: RankType.asn,
+      }
+      render(<RanksCombobox value={outsideValue} />)
+
+      expect(
+        screen.getByRole('combobox', { name: 'Pilih pangkat/golongan' }),
+      ).toHaveValue(outsideValue.name)
+    })
+
+    it('should disable input and show spinner when isLoading is true', () => {
+      render(<RanksCombobox isLoading={true} />)
+
+      expect(
+        screen.getByRole('combobox', { name: 'Pilih pangkat/golongan' }),
+      ).toBeDisabled()
+      expect(screen.getByRole('status')).toBeVisible()
+    })
   })
 
   describe('Interactions', () => {

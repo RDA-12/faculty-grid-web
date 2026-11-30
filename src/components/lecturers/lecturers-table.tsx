@@ -11,7 +11,9 @@ import { useDeleteLecturer } from '@/lib/lecturers/lecturers.hook'
 import { toast } from 'sonner'
 import { useRef } from 'react'
 import { DeleteDialog, useDeleteDialog } from '../common/delete-dialog'
+import { UpdateDialog, useUpdateDialog } from '../common/update-dialog'
 import { DataTable, type DefaultTableFeatures } from '../common/data-table'
+import LecturerForm from './lecturer-form'
 
 const EMPLOYMENT_STATUS_LABELS: Record<EmploymentStatus, string> = {
   [EmploymentStatus.asn]: 'ASN',
@@ -29,9 +31,11 @@ const columnHelper = createColumnHelper<DefaultTableFeatures, Lecturer>()
 
 const createColumns = ({
   isDeleting,
+  onQuickUpdateClicked,
   onDeleteClicked,
 }: {
   isDeleting: (lecturer: Lecturer) => boolean
+  onQuickUpdateClicked?: (lecturer: Lecturer) => void
   onDeleteClicked?: (lecturer: Lecturer) => void
 }) =>
   columnHelper.columns([
@@ -64,6 +68,11 @@ const createColumns = ({
           label={row.original.displayName}
           detailHref={`/dashboard/lecturers/${row.original.id}`}
           isDeleting={isDeleting(row.original)}
+          onQuickUpdateClicked={() => {
+            if (onQuickUpdateClicked) {
+              onQuickUpdateClicked(row.original)
+            }
+          }}
           onDeleteClicked={() => {
             if (onDeleteClicked) {
               onDeleteClicked(row.original)
@@ -102,8 +111,13 @@ export default function LecturersTable({ lecturers }: LecturersTableProps) {
     },
   })
 
+  const lecturerUpdateDialogController = useUpdateDialog<Lecturer>()
+
   const columns = createColumns({
     isDeleting: (l) => pendingDeletion.includes(l),
+    onQuickUpdateClicked: (l) => {
+      lecturerUpdateDialogController.open(l)
+    },
     onDeleteClicked: (l) => {
       lecturerDeleteDialogController.open(l)
     },
@@ -117,6 +131,13 @@ export default function LecturersTable({ lecturers }: LecturersTableProps) {
         emptyMessage="Belum ada dosen yang ditambahkan"
         testId="LecturersTable"
       />
+
+      <UpdateDialog
+        controller={lecturerUpdateDialogController}
+        title="Perbarui Dosen"
+      >
+        {(l) => <LecturerForm initialData={l} />}
+      </UpdateDialog>
 
       <DeleteDialog
         controller={lecturerDeleteDialogController}

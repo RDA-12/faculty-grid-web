@@ -57,6 +57,25 @@ const rankResponse: HTTPEndpointResponseMock<RankEndpoint, Rank> = {
     },
   },
   '/ranks/id': {
+    GET: {
+      200: {
+        status: 200,
+        data: {
+          id: '01a2029d-5106-7e9e-9f28-f108b95c930c',
+          name: 'Penata Muda (III/a)',
+          type: RankType.asn,
+        },
+      },
+      401: {
+        status: 401,
+        error: {
+          title: 'Provided credential is invalid',
+          detail: 'Email/password/both is invalid. Please check again',
+        },
+      },
+      404: notFoundError,
+      500: internalError,
+    },
     PUT: {
       200: {
         status: 200,

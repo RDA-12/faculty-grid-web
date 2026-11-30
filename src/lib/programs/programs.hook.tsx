@@ -1,5 +1,6 @@
 'use client'
 
+import { useCallback } from 'react'
 import {
   useQuery,
   useMutation,
@@ -11,7 +12,11 @@ import type {
   ProgramsQueryParams,
   UpdateProgramRequest,
 } from './programs.schema'
-import { getProgramsQuery, type GetProgramsQueryResult } from './programs.query'
+import {
+  getProgramByIdQuery,
+  getProgramsQuery,
+  type GetProgramsQueryResult,
+} from './programs.query'
 import httpClient from '../common/http-client/http-client.browser'
 import {
   createProgramAction,
@@ -40,6 +45,25 @@ export function usePrograms(
     refresh: () => {
       void refetch()
     },
+  }
+}
+
+export function useProgram(id?: string | null) {
+  const { data, isFetching, refetch } = useQuery({
+    queryKey: [...PROGRAMS_KEY, id],
+    queryFn: () => getProgramByIdQuery(httpClient, id!),
+    enabled: Boolean(id),
+  })
+
+  const refresh = useCallback(() => {
+    void refetch()
+  }, [refetch])
+
+  return {
+    program: data?.data ?? null,
+    error: isFetching ? null : (data?.error ?? null),
+    isLoading: isFetching,
+    refresh,
   }
 }
 
