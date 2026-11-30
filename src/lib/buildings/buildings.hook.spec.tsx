@@ -1,13 +1,36 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { useCreateBuilding } from './buildings.hook'
+import { useBuildings, useCreateBuilding } from './buildings.hook'
 import type { Building } from './building.types'
 import { act, waitFor } from '@testing-library/react'
 import { internalError } from '../../../test/mock/http-response/common.response'
 import { renderHook } from '../../../test/rtl-helper'
 import { createBuildingAction } from './buildings.action'
+import {
+  getBuildingsQuery,
+  type GetBuildingsQueryResult,
+} from './buildings.query'
 import type { CreateBuildingRequest } from './buildings.schema'
 import type { ActionState } from '../common/types'
+import type { PaginatedData } from '../common/pagination'
 import { queryClient } from '../common/query-client'
+
+vi.mock('./buildings.query', () => ({
+  getBuildingsQuery: vi.fn().mockResolvedValue({
+    data: {
+      data: [
+        {
+          id: 'id',
+          name: 'Gedung A',
+        },
+      ],
+      pagination: {
+        total: 1,
+        page: 1,
+        pageSize: 10,
+      },
+    },
+  }),
+}))
 
 vi.mock('./buildings.action', () => ({
   createBuildingAction: vi.fn().mockResolvedValue({
@@ -16,9 +39,125 @@ vi.mock('./buildings.action', () => ({
 }))
 
 describe('BuildingsHook', () => {
+  const buildings: PaginatedData<Building> = {
+    data: [
+      {
+        id: 'id',
+        name: 'Gedung A',
+      },
+    ],
+    pagination: {
+      total: 1,
+      page: 1,
+      pageSize: 10,
+    },
+  }
+
   afterEach(() => {
     vi.clearAllMocks()
     vi.restoreAllMocks()
+  })
+
+  describe('useBuildings', () => {
+    it('should have buildings set when initialState have it and not run getBuildingsQuery', () => {
+      const { result } = renderHook(() => useBuildings({ data: buildings }))
+
+      expect(result.current.buildings).toStrictEqual(buildings)
+      expect(getBuildingsQuery).not.toHaveBeenCalled()
+    })
+
+    it('should have error set when initialState have it and not run getBuildingsQuery', async () => {
+      const { result } = renderHook(() =>
+        useBuildings({
+          error: {
+            status: 500,
+            ...internalError.error,
+          },
+        }),
+      )
+
+      expect(result.current.error).toStrictEqual({
+        status: 500,
+        ...internalError.error,
+      })
+      expect(getBuildingsQuery).not.toHaveBeenCalled()
+    })
+
+    it('should run getBuildingsQuery when initialState is empty', async () => {
+      const { result } = renderHook(() => useBuildings())
+
+      expect(getBuildingsQuery).toHaveBeenCalledOnce()
+      await waitFor(() => expect(result.current.buildings).toBeTruthy())
+    })
+
+    it('should run getBuildingsQuery when initialState is empty with correct params', async () => {
+      const { result } = renderHook(() =>
+        useBuildings(undefined, { search: 'gedung' }),
+      )
+
+      expect(getBuildingsQuery).toHaveBeenCalledExactlyOnceWith(
+        expect.anything(),
+        {
+          search: 'gedung',
+        },
+      )
+      await waitFor(() => expect(result.current.buildings).toBeTruthy())
+    })
+
+    describe('refresh', () => {
+      it('should set isLoading to true and error to null when refresh invoked', async () => {
+        let resolve: (v: GetBuildingsQueryResult) => void
+        vi.mocked(getBuildingsQuery).mockImplementationOnce(
+          () =>
+            new Promise((r) => {
+              resolve = r
+            }),
+        )
+        const { result } = renderHook(() =>
+          useBuildings({
+            error: { status: 500, ...internalError.error },
+          }),
+        )
+        await waitFor(() => expect(result.current.isLoading).toBeFalsy())
+        await waitFor(() => expect(result.current.error).toBeTruthy())
+
+        result.current.refresh()
+
+        await waitFor(() => expect(result.current.isLoading).toBeTruthy())
+        await waitFor(() => expect(result.current.error).toBeFalsy())
+
+        await act(async () => {
+          resolve({ data: buildings })
+        })
+
+        await waitFor(() => expect(result.current.isLoading).toBeFalsy())
+        await waitFor(() => expect(result.current.error).toBeFalsy())
+      })
+
+      it('should call getBuildingsQuery once', async () => {
+        const { result } = renderHook(() => useBuildings())
+        await waitFor(() => expect(result.current.buildings).toBeTruthy())
+
+        result.current.refresh()
+
+        await waitFor(() => expect(getBuildingsQuery).toHaveBeenCalledTimes(2))
+      })
+
+      it('should set error when getBuildingsQuery failed', async () => {
+        vi.mocked(getBuildingsQuery).mockResolvedValueOnce({
+          error: { ...internalError.error, status: 500 },
+        })
+        const { result } = renderHook(() => useBuildings())
+
+        await waitFor(() => expect(result.current.isLoading).toBeFalsy())
+        await waitFor(() =>
+          expect(result.current.error).toStrictEqual({
+            ...internalError.error,
+            status: 500,
+          }),
+        )
+      })
+    })
   })
 
   describe('useCreateBuilding', () => {

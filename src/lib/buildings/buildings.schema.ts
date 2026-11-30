@@ -1,4 +1,5 @@
 import z from 'zod'
+import { PaginationQuerySchema } from '../common/pagination'
 
 export const CreateBuildingSchema = z.object({
   name: z
@@ -7,3 +8,11 @@ export const CreateBuildingSchema = z.object({
 })
 
 export type CreateBuildingRequest = z.infer<typeof CreateBuildingSchema>
+
+export const BuildingsQueryScheme = z
+  .object({
+    search: z.string().optional(),
+  })
+  .and(PaginationQuerySchema)
+
+export type BuildingsQueryParams = z.input<typeof BuildingsQueryScheme>

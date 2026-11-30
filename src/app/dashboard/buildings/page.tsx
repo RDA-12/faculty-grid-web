@@ -1,11 +1,29 @@
 export const instant = false
 
-import AddBuildingButton from '@/components/buildings/add-building-button'
+import BuildingsList from '@/components/buildings/buildings-list'
+import BuildingsSearchBar from '@/components/buildings/buildings-search-bar'
 import PageScaffold from '@/components/common/page-scaffold'
+import { getBuildingsQuery } from '@/lib/buildings/buildings.query'
+import httpClient from '@/lib/common/http-client/http-client.server'
+import { connection } from 'next/server'
 
 export default async function BuildingsListPage(
-  _props: PageProps<'/dashboard/buildings'>,
+  props: PageProps<'/dashboard/buildings'>,
 ) {
+  await connection()
+  const searchParams = (await props.searchParams) as Record<
+    string,
+    string | undefined
+  >
+  const params = {
+    search: searchParams['search'] ?? undefined,
+    page: searchParams['page'] ? Number(searchParams['page']) : undefined,
+    pageSize: searchParams['pageSize']
+      ? Number(searchParams['pageSize'])
+      : undefined,
+  }
+  const result = await getBuildingsQuery(httpClient, params)
+
   return (
     <PageScaffold
       title="Data Gedung"
@@ -22,8 +40,11 @@ export default async function BuildingsListPage(
       ]}
     >
       <main className="flex-1 flex flex-col gap-4 min-h-0">
-        <AddBuildingButton />
-        <div>Buildings list is in development</div>
+        <BuildingsSearchBar initialParams={params} />
+        <BuildingsList
+          initial={result.error?.status === 401 ? undefined : result}
+          params={params}
+        />
       </main>
     </PageScaffold>
   )

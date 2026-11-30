@@ -3,14 +3,43 @@
 import {
   useMutation,
   useMutationState,
+  useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
-import type { CreateBuildingRequest } from './buildings.schema'
+import type {
+  BuildingsQueryParams,
+  CreateBuildingRequest,
+} from './buildings.schema'
 import { createBuildingAction } from './buildings.action'
+import {
+  getBuildingsQuery,
+  type GetBuildingsQueryResult,
+} from './buildings.query'
+import httpClient from '../common/http-client/http-client.browser'
 import type { ActionState } from '../common/types'
 import type { Building } from './building.types'
 
 const BUILDINGS_KEY = ['buildings'] as const
+
+export function useBuildings(
+  initialState?: GetBuildingsQueryResult,
+  params?: BuildingsQueryParams,
+) {
+  const { data, isFetching, refetch } = useQuery({
+    queryKey: params ? [...BUILDINGS_KEY, params] : BUILDINGS_KEY,
+    queryFn: () => getBuildingsQuery(httpClient, params),
+    initialData: initialState,
+  })
+
+  return {
+    buildings: data?.data ?? null,
+    error: isFetching ? null : (data?.error ?? null),
+    isLoading: isFetching,
+    refresh: () => {
+      void refetch()
+    },
+  }
+}
 
 export function useCreateBuilding(
   onSettled?: (

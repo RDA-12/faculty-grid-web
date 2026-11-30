@@ -93,7 +93,7 @@ const groups: MenuGroup[] = [
       {
         icon: BuildingComplex,
         label: 'Gedung',
-        href: '/dashboard/lecturers',
+        href: '/dashboard/buildings',
       },
       {
         icon: LayoutPanelLeft,
