@@ -36,6 +36,7 @@ vi.mock('@/lib/academic-years/academic-years.query', () => ({
 }))
 vi.mock('@/lib/academic-years/academic-years.action', () => ({
   createAcademicYearAction: vi.fn(),
+  deleteAcademicYearAction: vi.fn(),
 }))
 
 describe('AcademicYearsList', () => {

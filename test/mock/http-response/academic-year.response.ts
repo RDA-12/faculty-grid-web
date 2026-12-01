@@ -10,7 +10,7 @@ import {
   type AcademicYear,
 } from '../../../src/lib/academic-years/academic-year.types'
 
-type AcademicYearEndpoint = '/academic-years'
+type AcademicYearEndpoint = '/academic-years' | '/academic-years/id'
 
 const academicYearResponse: HTTPEndpointResponseMock<
   AcademicYearEndpoint,
@@ -68,6 +68,30 @@ const academicYearResponse: HTTPEndpointResponseMock<
         error: {
           title: 'Provided credential is invalid',
           detail: 'Email/password/both is invalid. Please check again',
+        },
+      },
+      500: internalError,
+    },
+  },
+  '/academic-years/id': {
+    DELETE: {
+      204: {
+        status: 204,
+        data: undefined,
+      },
+      401: {
+        status: 401,
+        error: {
+          title: 'Provided credential is invalid',
+          detail: 'Email/password/both is invalid. Please check again',
+        },
+      },
+      409: {
+        status: 409,
+        error: {
+          title: 'Tahun akademik tidak dapat dihapus',
+          detail:
+            'Hanya tahun akademik berstatus direncanakan yang dapat dihapus',
         },
       },
       500: internalError,

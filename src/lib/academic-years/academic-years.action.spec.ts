@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createAcademicYearAction } from './academic-years.action'
+import {
+  createAcademicYearAction,
+  deleteAcademicYearAction,
+} from './academic-years.action'
 import { getAcademicYearResponse } from '../../../test/mock/http-response/academic-year.response'
 import httpClient from '../common/http-client/http-client.browser'
 import type { CreateAcademicYearRequest } from './academic-years.schema'
@@ -10,6 +13,11 @@ vi.mock('../common/http-client/http-client.browser', () => ({
     post: vi.fn().mockImplementation(() => {
       return getAcademicYearResponse('/academic-years', 'POST', 201)
     }),
+    delete: vi
+      .fn()
+      .mockImplementation(() =>
+        getAcademicYearResponse('/academic-years/id', 'DELETE', 204),
+      ),
   },
 }))
 
@@ -129,6 +137,59 @@ describe('AcademicYearsAction', () => {
             status: createRequest.status,
           },
         },
+      )
+    })
+  })
+
+  describe('deleteAcademicYearAction', () => {
+    it('should return error when /academic-years/id returns 409', async () => {
+      const response = getAcademicYearResponse(
+        '/academic-years/id',
+        'DELETE',
+        409,
+      )
+      vi.mocked(httpClient.delete).mockImplementationOnce(async () => {
+        return response
+      })
+
+      const result = await deleteAcademicYearAction('id')
+
+      expect(result).toMatchObject({
+        error: { status: 409, ...response.error },
+      })
+    })
+
+    it('should return error when /academic-years/id failed', async () => {
+      const response = getAcademicYearResponse(
+        '/academic-years/id',
+        'DELETE',
+        500,
+      )
+      vi.mocked(httpClient.delete).mockImplementationOnce(async () => {
+        return response
+      })
+
+      const result = await deleteAcademicYearAction('id')
+
+      expect(result).toMatchObject({
+        error: { status: 500, ...response.error },
+      })
+    })
+
+    it('should return success when /academic-years/id success', async () => {
+      const result = await deleteAcademicYearAction('id')
+
+      expect(result).toMatchObject({
+        data: true,
+      })
+    })
+
+    it('should call correct endpoint', async () => {
+      await deleteAcademicYearAction('ayId')
+
+      expect(httpClient.delete).toHaveBeenCalledExactlyOnceWith(
+        '/academic-years/ayId',
+        {},
       )
     })
   })

@@ -5,8 +5,12 @@ import {
   AcademicYearStatus,
   type AcademicYear,
 } from '@/lib/academic-years/academic-year.types'
+import { useDeleteAcademicYear } from '@/lib/academic-years/academic-years.hook'
 import RowActions from '../common/row-actions'
 import { DataTable, type DefaultTableFeatures } from '../common/data-table'
+import { DeleteDialog, useDeleteDialog } from '../common/delete-dialog'
+import { useRef } from 'react'
+import { toast } from 'sonner'
 
 const ACADEMIC_YEAR_STATUS_LABELS: Record<AcademicYearStatus, string> = {
   [AcademicYearStatus.planned]: 'Direncanakan',
@@ -32,44 +36,61 @@ function formatDate(dateStr: string): string {
 
 const columnHelper = createColumnHelper<DefaultTableFeatures, AcademicYear>()
 
-const columns = columnHelper.columns([
-  columnHelper.display({
-    id: 'number',
-    header: '#',
-    cell: ({ row }) => {
-      const displayIndex = row.getDisplayIndex()
-      return displayIndex === -1 ? '' : displayIndex + 1
-    },
-  }),
-  columnHelper.accessor('name', {
-    id: 'name',
-    header: 'Nama Tahun Akademik',
-  }),
-  columnHelper.accessor('startDate', {
-    id: 'startDate',
-    header: 'Tanggal Mulai',
-    cell: ({ getValue }) => formatDate(getValue()),
-  }),
-  columnHelper.accessor('endDate', {
-    id: 'endDate',
-    header: 'Tanggal Selesai',
-    cell: ({ getValue }) => formatDate(getValue()),
-  }),
-  columnHelper.accessor('status', {
-    id: 'status',
-    header: 'Status',
-    cell: ({ getValue }) => ACADEMIC_YEAR_STATUS_LABELS[getValue()],
-  }),
-  columnHelper.display({
-    id: 'actions',
-    cell: ({ row }) => (
-      <RowActions
-        label={row.original.name}
-        detailHref={`/dashboard/academic-years/${row.original.id}`}
-      />
-    ),
-  }),
-])
+const createColumns = ({
+  isDeleting,
+  onDeleteClicked,
+}: {
+  isDeleting: (academicYear: AcademicYear) => boolean
+  onDeleteClicked?: (academicYear: AcademicYear) => void
+}) =>
+  columnHelper.columns([
+    columnHelper.display({
+      id: 'number',
+      header: '#',
+      cell: ({ row }) => {
+        const displayIndex = row.getDisplayIndex()
+        return displayIndex === -1 ? '' : displayIndex + 1
+      },
+    }),
+    columnHelper.accessor('name', {
+      id: 'name',
+      header: 'Nama Tahun Akademik',
+    }),
+    columnHelper.accessor('startDate', {
+      id: 'startDate',
+      header: 'Tanggal Mulai',
+      cell: ({ getValue }) => formatDate(getValue()),
+    }),
+    columnHelper.accessor('endDate', {
+      id: 'endDate',
+      header: 'Tanggal Selesai',
+      cell: ({ getValue }) => formatDate(getValue()),
+    }),
+    columnHelper.accessor('status', {
+      id: 'status',
+      header: 'Status',
+      cell: ({ getValue }) => ACADEMIC_YEAR_STATUS_LABELS[getValue()],
+    }),
+    columnHelper.display({
+      id: 'actions',
+      cell: ({ row }) => {
+        const canDelete = row.original.status === AcademicYearStatus.planned
+        return (
+          <RowActions
+            label={row.original.name}
+            detailHref={`/dashboard/academic-years/${row.original.id}`}
+            isDeleting={isDeleting(row.original)}
+            disableDelete={!canDelete}
+            onDeleteClicked={() => {
+              if (canDelete && onDeleteClicked) {
+                onDeleteClicked(row.original)
+              }
+            }}
+          />
+        )
+      },
+    }),
+  ])
 
 type AcademicYearsTableProps = {
   academicYears: AcademicYear[]
@@ -78,12 +99,50 @@ type AcademicYearsTableProps = {
 export default function AcademicYearsTable({
   academicYears,
 }: AcademicYearsTableProps) {
+  // Track academic year id to its loading toast id
+  const pendingDeletionRecord = useRef<Record<string, string | number>>({})
+  const { deleteAcademicYear, pendingDeletion } = useDeleteAcademicYear(
+    (academicYear, data) => {
+      const loadingToastId = pendingDeletionRecord.current[academicYear.id]
+      toast.dismiss(loadingToastId)
+      if (data.data) {
+        toast.success(`${academicYear.name} berhasil dihapus`)
+      }
+      if (data.error) {
+        toast.error(data.error.title, { description: data.error.detail })
+      }
+    },
+  )
+
+  const academicYearDeleteDialogController = useDeleteDialog<AcademicYear>({
+    onDeleted(academicYear) {
+      const toastId = toast.loading(`Menghapus ${academicYear.name}...`)
+      pendingDeletionRecord.current[academicYear.id] = toastId
+      deleteAcademicYear(academicYear)
+    },
+  })
+
+  const columns = createColumns({
+    isDeleting: (academicYear) => pendingDeletion.includes(academicYear),
+    onDeleteClicked: (academicYear) => {
+      academicYearDeleteDialogController.open(academicYear)
+    },
+  })
+
   return (
-    <DataTable
-      columns={columns}
-      data={academicYears}
-      emptyMessage="Belum ada tahun akademik yang ditambahkan"
-      testId="AcademicYearsTable"
-    />
+    <>
+      <DataTable
+        columns={columns}
+        data={academicYears}
+        emptyMessage="Belum ada tahun akademik yang ditambahkan"
+        testId="AcademicYearsTable"
+      />
+
+      <DeleteDialog
+        controller={academicYearDeleteDialogController}
+        accessKey="name"
+        entityName="tahun akademik"
+      />
+    </>
   )
 }

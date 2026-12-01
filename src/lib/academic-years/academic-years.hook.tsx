@@ -8,7 +8,10 @@ import {
 } from '@tanstack/react-query'
 import type { ActionState } from '../common/types'
 import type { AcademicYear } from './academic-year.types'
-import { createAcademicYearAction } from './academic-years.action'
+import {
+  createAcademicYearAction,
+  deleteAcademicYearAction,
+} from './academic-years.action'
 import {
   getAcademicYearsQuery,
   type GetAcademicYearsQueryResult,
@@ -144,5 +147,43 @@ export function useCreateAcademicYear(
       mutation.mutate(args)
     },
     pendingCreation,
+  }
+}
+
+export function useDeleteAcademicYear(
+  onSettled?: (vars: AcademicYear, res: ActionState<string, boolean>) => void,
+) {
+  const queryClient = useQueryClient()
+  const mutationKey = ['delete-academic-year']
+
+  const mutation = useMutation({
+    mutationKey,
+    mutationFn: (academicYear: AcademicYear) =>
+      deleteAcademicYearAction(academicYear.id),
+    onSettled: async (data, error, variables) => {
+      if (data && !data.error) {
+        await queryClient.invalidateQueries({ queryKey: ACADEMIC_YEARS_KEY })
+        await queryClient.invalidateQueries({ queryKey: TERMS_KEY })
+      }
+      if (!onSettled) return
+      if (data) onSettled(variables, data)
+      if (error) {
+        onSettled(variables, {
+          error: { status: 500, title: 'Internal error', detail: `${error}` },
+        })
+      }
+    },
+  })
+
+  const pendingDeletion = useMutationState({
+    filters: { mutationKey, status: 'pending' },
+    select: (m) => m.state.variables as AcademicYear,
+  })
+
+  return {
+    deleteAcademicYear: (academicYear: AcademicYear) => {
+      mutation.mutate(academicYear)
+    },
+    pendingDeletion,
   }
 }

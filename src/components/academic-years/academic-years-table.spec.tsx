@@ -1,10 +1,24 @@
-import { describe, expect, it } from 'vitest'
-import { render, screen, within } from '../../../test/rtl-helper'
+import { describe, expect, it, vi } from 'vitest'
+import {
+  act,
+  render,
+  screen,
+  waitFor,
+  within,
+  type UserEvent,
+} from '../../../test/rtl-helper'
 import AcademicYearsTable from './academic-years-table'
 import {
   AcademicYearStatus,
   type AcademicYear,
 } from '@/lib/academic-years/academic-year.types'
+import { deleteAcademicYearAction } from '@/lib/academic-years/academic-years.action'
+import type { ActionState } from '@/lib/common/types'
+import { internalError } from '../../../test/mock/http-response/common.response'
+
+vi.mock('@/lib/academic-years/academic-years.action', () => ({
+  deleteAcademicYearAction: vi.fn(),
+}))
 
 describe('AcademicYearsTable', () => {
   const ACADEMIC_YEAR_STATUS_LABELS: Record<AcademicYearStatus, string> = {
@@ -24,6 +38,24 @@ describe('AcademicYearsTable', () => {
       status: statuses[index % statuses.length]!,
     }),
   )
+
+  async function deleteAcademicYear(
+    user: UserEvent,
+    academicYear: AcademicYear,
+  ) {
+    await user.click(
+      screen.getByRole('button', {
+        name: new RegExp(academicYear.name, 'i'),
+      }),
+    )
+    await user.click(screen.getByRole('menuitem', { name: /hapus/i }))
+    const dialogEl = screen.getByRole('alertdialog', {
+      name: /hapus tahun akademik/i,
+    })
+    await waitFor(() => expect(dialogEl).toBeVisible())
+
+    await user.click(within(dialogEl).getByRole('button', { name: /hapus/i }))
+  }
 
   describe('Render', () => {
     it('should shows correct header', () => {
@@ -93,6 +125,170 @@ describe('AcademicYearsTable', () => {
           }),
         ).toBeVisible()
       }
+    })
+
+    it('should enable delete item for planned academic year and disable it for active and archived academic years', async () => {
+      const { user } = render(
+        <AcademicYearsTable academicYears={academicYears} />,
+      )
+
+      // planned
+      await user.click(
+        screen.getByRole('button', {
+          name: new RegExp(academicYears[0]!.name, 'i'),
+        }),
+      )
+      expect(
+        screen.getByRole('menuitem', { name: /hapus/i }),
+      ).not.toHaveAttribute('aria-disabled', 'true')
+      await user.keyboard('{Escape}')
+
+      // active
+      await user.click(
+        screen.getByRole('button', {
+          name: new RegExp(academicYears[1]!.name, 'i'),
+        }),
+      )
+      expect(screen.getByRole('menuitem', { name: /hapus/i })).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      )
+      await user.keyboard('{Escape}')
+
+      // archived
+      await user.click(
+        screen.getByRole('button', {
+          name: new RegExp(academicYears[2]!.name, 'i'),
+        }),
+      )
+      expect(screen.getByRole('menuitem', { name: /hapus/i })).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      )
+    })
+  })
+
+  describe('Interactions', () => {
+    it('should calls deleteAcademicYearAction when a planned academic year is deleted', async () => {
+      const { user } = render(
+        <AcademicYearsTable academicYears={academicYears} />,
+      )
+
+      await deleteAcademicYear(user, academicYears[0]!)
+
+      await waitFor(() =>
+        expect(deleteAcademicYearAction).toHaveBeenCalledExactlyOnceWith(
+          academicYears[0]!.id,
+        ),
+      )
+    })
+  })
+
+  describe('Side Effects', () => {
+    it('should shows loading toast when an academic year is deleted', async () => {
+      let resolve!: (v: ActionState<string, boolean>) => void
+      vi.mocked(deleteAcademicYearAction).mockImplementationOnce(
+        () => new Promise((r) => (resolve = r)),
+      )
+      const { user } = render(
+        <AcademicYearsTable academicYears={academicYears} />,
+      )
+
+      await deleteAcademicYear(user, academicYears[0]!)
+
+      await waitFor(() =>
+        expect(
+          within(
+            screen.getByRole('region', { name: /notifications/i }),
+          ).getByText(`Menghapus ${academicYears[0]!.name}...`),
+        ).toBeVisible(),
+      )
+
+      act(() => {
+        resolve({ data: true })
+      })
+
+      await waitFor(() =>
+        expect(
+          within(
+            screen.getByRole('region', { name: /notifications/i }),
+          ).queryByText(`Menghapus ${academicYears[0]!.name}...`),
+        ).not.toBeInTheDocument(),
+      )
+    })
+
+    it('should shows success toast when an academic year is successfully deleted', async () => {
+      let resolve!: (v: ActionState<string, boolean>) => void
+      vi.mocked(deleteAcademicYearAction).mockImplementationOnce(
+        () => new Promise((r) => (resolve = r)),
+      )
+      const { user } = render(
+        <AcademicYearsTable academicYears={academicYears} />,
+      )
+
+      await deleteAcademicYear(user, academicYears[0]!)
+
+      await waitFor(() =>
+        expect(
+          within(
+            screen.getByRole('region', { name: /notifications/i }),
+          ).getByText(`Menghapus ${academicYears[0]!.name}...`),
+        ).toBeVisible(),
+      )
+
+      act(() => {
+        resolve({ data: true })
+      })
+
+      const toastEl = screen.getByRole('region', { name: /notifications/i })
+      await waitFor(() =>
+        expect(
+          within(toastEl).getByText(
+            `${academicYears[0]!.name} berhasil dihapus`,
+          ),
+        ).toBeVisible(),
+      )
+    })
+
+    it('should shows error toast when an academic year fails to be deleted', async () => {
+      let resolve!: (v: ActionState<string, boolean>) => void
+      vi.mocked(deleteAcademicYearAction).mockImplementationOnce(
+        () => new Promise((r) => (resolve = r)),
+      )
+      const { user } = render(
+        <AcademicYearsTable academicYears={academicYears} />,
+      )
+
+      await deleteAcademicYear(user, academicYears[0]!)
+
+      await waitFor(() =>
+        expect(
+          within(
+            screen.getByRole('region', { name: /notifications/i }),
+          ).getByText(`Menghapus ${academicYears[0]!.name}...`),
+        ).toBeVisible(),
+      )
+
+      act(() => {
+        resolve({
+          error: {
+            status: 500,
+            ...internalError.error,
+          },
+        })
+      })
+
+      const toastEl = screen.getByRole('region', { name: /notifications/i })
+      await waitFor(() =>
+        expect(
+          within(toastEl).getByText(internalError.error.title),
+        ).toBeVisible(),
+      )
+      await waitFor(() =>
+        expect(
+          within(toastEl).getByText(internalError.error.detail),
+        ).toBeVisible(),
+      )
     })
   })
 })

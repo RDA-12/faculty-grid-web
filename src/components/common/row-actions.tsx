@@ -18,6 +18,7 @@ type RowActionsProps<T extends string> = {
   label: string
   detailHref: Route<T>
   isDeleting?: boolean
+  disableDelete?: boolean
   onQuickUpdateClicked?: () => void
   onDeleteClicked?: () => void
 }
@@ -29,6 +30,7 @@ export default function RowActions<T extends string>({
   label,
   detailHref,
   isDeleting = false,
+  disableDelete = false,
   onQuickUpdateClicked,
   onDeleteClicked,
 }: RowActionsProps<T>) {
@@ -64,7 +66,11 @@ export default function RowActions<T extends string>({
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
-          <DropdownMenuItem variant="destructive" onClick={onDeleteClicked}>
+          <DropdownMenuItem
+            variant="destructive"
+            disabled={disableDelete}
+            onClick={disableDelete ? undefined : onDeleteClicked}
+          >
             <TrashIcon />
             Hapus
           </DropdownMenuItem>

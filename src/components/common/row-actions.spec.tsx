@@ -78,6 +78,22 @@ describe('RowActions', () => {
       expect(triggerEl).toBeDisabled()
       expect(within(triggerEl).getByText(/menghapus/i)).toBeVisible()
     })
+
+    it('should disable delete item when disableDelete is true', async () => {
+      const { user } = render(
+        <RowActions
+          label={label}
+          detailHref={detailHref}
+          disableDelete={true}
+        />,
+      )
+
+      await openDropdown(user)
+
+      const deleteItem = screen.getByRole('menuitem', { name: /hapus/i })
+      expect(deleteItem).toHaveAttribute('aria-disabled', 'true')
+      expect(deleteItem).toHaveAttribute('data-disabled')
+    })
   })
 
   describe('Interactions', () => {
@@ -117,6 +133,26 @@ describe('RowActions', () => {
       await user.click(screen.getByRole('menuitem', { name: /hapus/i }))
 
       expect(pressed).toBeTruthy()
+    })
+
+    it('should not call onDeleteClicked when disableDelete is true', async () => {
+      let pressed = false
+      const { user } = render(
+        <RowActions
+          label={label}
+          detailHref={detailHref}
+          disableDelete={true}
+          onDeleteClicked={() => {
+            pressed = true
+          }}
+        />,
+      )
+
+      await openDropdown(user)
+
+      await user.click(screen.getByRole('menuitem', { name: /hapus/i }))
+
+      expect(pressed).toBeFalsy()
     })
   })
 })

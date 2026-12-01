@@ -43,3 +43,26 @@ export async function createAcademicYearAction(
     data: response.data,
   }
 }
+
+export async function deleteAcademicYearAction(
+  id: string,
+): Promise<ActionState<string, boolean>> {
+  const logger = getLogger('deleteAcademicYearAction')
+
+  logger.debug('start deleting an academic year', { id })
+  const response = await httpClient.delete(`/academic-years/${id}`, {})
+
+  if (response?.error) {
+    logger.debug('delete academic year failed', { error: response.error })
+    return {
+      error: {
+        status: response.status,
+        ...response.error,
+      },
+    }
+  }
+  logger.debug('delete academic year success', { data: response.data })
+  return {
+    data: true,
+  }
+}

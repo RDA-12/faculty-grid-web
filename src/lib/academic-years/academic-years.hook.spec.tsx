@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   useAcademicYears,
   useCreateAcademicYear,
+  useDeleteAcademicYear,
   type CreateAcademicYearResult,
   type CreateAcademicYearVariables,
 } from './academic-years.hook'
@@ -13,7 +14,11 @@ import {
   internalError,
 } from '../../../test/mock/http-response/common.response'
 import { renderHook } from '../../../test/rtl-helper'
-import { createAcademicYearAction } from './academic-years.action'
+import {
+  createAcademicYearAction,
+  deleteAcademicYearAction,
+} from './academic-years.action'
+import type { ActionState } from '../common/types'
 import {
   getAcademicYearsQuery,
   type GetAcademicYearsQueryResult,
@@ -79,6 +84,9 @@ vi.mock('./academic-years.action', () => ({
       endDate: '2027-07-31',
       status: 'planned',
     },
+  }),
+  deleteAcademicYearAction: vi.fn().mockResolvedValue({
+    data: true,
   }),
 }))
 
@@ -478,6 +486,128 @@ describe('AcademicYearsHook', () => {
       )
 
       result.current.createAcademicYear(baseRequest)
+
+      await waitFor(() => expect(settled).toBe(true))
+      expect(spy).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('useDeleteAcademicYear', () => {
+    it('should call deleteAcademicYearAction once', async () => {
+      const { result } = renderHook(() => useDeleteAcademicYear())
+
+      result.current.deleteAcademicYear(createdAcademicYear)
+
+      await waitFor(() =>
+        expect(deleteAcademicYearAction).toHaveBeenCalledExactlyOnceWith(
+          createdAcademicYear.id,
+        ),
+      )
+    })
+
+    it('should call onSettled with variables and data when delete is success', async () => {
+      const expectedData: ActionState<string, boolean> = {
+        data: true,
+      }
+      let receivedArgs: AcademicYear | undefined
+      let receivedData: ActionState<string, boolean> | undefined
+
+      const { result } = renderHook(() =>
+        useDeleteAcademicYear((args, data) => {
+          receivedArgs = args
+          receivedData = data
+        }),
+      )
+
+      result.current.deleteAcademicYear(createdAcademicYear)
+
+      await waitFor(() => expect(receivedData).toStrictEqual(expectedData))
+      expect(receivedArgs).toStrictEqual(createdAcademicYear)
+    })
+
+    it('should call onSettled with variables and error when delete is failed', async () => {
+      const expectedData: ActionState<string, boolean> = {
+        error: {
+          status: 500,
+          ...internalError.error,
+        },
+      }
+      vi.mocked(deleteAcademicYearAction).mockResolvedValueOnce(expectedData)
+
+      let receivedArgs: AcademicYear | undefined
+      let receivedData: ActionState<string, boolean> | undefined
+
+      const { result } = renderHook(() =>
+        useDeleteAcademicYear((args, data) => {
+          receivedArgs = args
+          receivedData = data
+        }),
+      )
+
+      result.current.deleteAcademicYear(createdAcademicYear)
+
+      await waitFor(() => expect(receivedData).toStrictEqual(expectedData))
+      expect(receivedArgs).toStrictEqual(createdAcademicYear)
+    })
+
+    it('should track pendingDeletion while mutation is pending', async () => {
+      let resolve!: (v: ActionState<string, boolean>) => void
+      vi.mocked(deleteAcademicYearAction).mockImplementationOnce(
+        () =>
+          new Promise((r) => {
+            resolve = r
+          }),
+      )
+
+      const { result } = renderHook(() => useDeleteAcademicYear())
+
+      expect(result.current.pendingDeletion).toStrictEqual([])
+
+      await act(async () => {
+        result.current.deleteAcademicYear(createdAcademicYear)
+      })
+
+      await waitFor(() =>
+        expect(result.current.pendingDeletion).toStrictEqual([
+          createdAcademicYear,
+        ]),
+      )
+
+      await act(async () => {
+        resolve({ data: true })
+      })
+
+      await waitFor(() =>
+        expect(result.current.pendingDeletion).toStrictEqual([]),
+      )
+    })
+
+    it('should invalidate academic-years and terms queries when delete is success', async () => {
+      const spy = vi.spyOn(queryClient, 'invalidateQueries')
+
+      const { result } = renderHook(() => useDeleteAcademicYear())
+
+      result.current.deleteAcademicYear(createdAcademicYear)
+
+      await waitFor(() => expect(spy).toHaveBeenCalledTimes(2))
+      expect(spy).toHaveBeenNthCalledWith(1, { queryKey: ['academic-years'] })
+      expect(spy).toHaveBeenNthCalledWith(2, { queryKey: ['terms'] })
+    })
+
+    it('should not invalidate queries when delete fails', async () => {
+      vi.mocked(deleteAcademicYearAction).mockResolvedValueOnce({
+        error: { status: 409, ...conflictError.error },
+      })
+      const spy = vi.spyOn(queryClient, 'invalidateQueries')
+
+      let settled = false
+      const { result } = renderHook(() =>
+        useDeleteAcademicYear(() => {
+          settled = true
+        }),
+      )
+
+      result.current.deleteAcademicYear(createdAcademicYear)
 
       await waitFor(() => expect(settled).toBe(true))
       expect(spy).not.toHaveBeenCalled()
