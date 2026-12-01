@@ -3,18 +3,47 @@
 import {
   useMutation,
   useMutationState,
+  useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
 import type { ActionState } from '../common/types'
 import type { AcademicYear } from './academic-year.types'
 import { createAcademicYearAction } from './academic-years.action'
-import type { CreateAcademicYearRequest } from './academic-years.schema'
+import {
+  getAcademicYearsQuery,
+  type GetAcademicYearsQueryResult,
+} from './academic-years.query'
+import type {
+  AcademicYearsQueryParams,
+  CreateAcademicYearRequest,
+} from './academic-years.schema'
+import httpClient from '../common/http-client/http-client.browser'
 import type { Term } from '../terms/term.types'
 import { createTermAction } from '../terms/terms.action'
 import type { CreateTermInput, CreateTermRequest } from '../terms/terms.schema'
 
 const ACADEMIC_YEARS_KEY = ['academic-years'] as const
 const TERMS_KEY = ['terms'] as const
+
+export function useAcademicYears(
+  initialState?: GetAcademicYearsQueryResult,
+  params?: AcademicYearsQueryParams,
+) {
+  const { data, isFetching, refetch } = useQuery({
+    queryKey: params ? [...ACADEMIC_YEARS_KEY, params] : ACADEMIC_YEARS_KEY,
+    queryFn: () => getAcademicYearsQuery(httpClient, params),
+    initialData: initialState,
+  })
+
+  return {
+    academicYears: data?.data ?? null,
+    error: isFetching ? null : (data?.error ?? null),
+    isLoading: isFetching,
+    refresh: () => {
+      void refetch()
+    },
+  }
+}
 
 export type CreateAcademicYearVariables = CreateAcademicYearRequest & {
   terms?: CreateTermInput[]

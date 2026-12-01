@@ -1,4 +1,5 @@
 import z from 'zod'
+import { PaginationQuerySchema } from '../common/pagination'
 import { AcademicYearStatus } from './academic-year.types'
 import { CreateTermInputSchema } from '../terms/terms.schema'
 
@@ -47,3 +48,12 @@ export const CreateAcademicYearFormSchema = z
 export type CreateAcademicYearFormValues = z.infer<
   typeof CreateAcademicYearFormSchema
 >
+
+export const AcademicYearsQueryScheme = z
+  .object({
+    search: z.string().optional(),
+    status: z.enum(AcademicYearStatus).optional(),
+  })
+  .and(PaginationQuerySchema)
+
+export type AcademicYearsQueryParams = z.input<typeof AcademicYearsQueryScheme>

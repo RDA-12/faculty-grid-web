@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  useAcademicYears,
   useCreateAcademicYear,
   type CreateAcademicYearResult,
   type CreateAcademicYearVariables,
@@ -13,8 +14,13 @@ import {
 } from '../../../test/mock/http-response/common.response'
 import { renderHook } from '../../../test/rtl-helper'
 import { createAcademicYearAction } from './academic-years.action'
+import {
+  getAcademicYearsQuery,
+  type GetAcademicYearsQueryResult,
+} from './academic-years.query'
 import { createTermAction } from '../terms/terms.action'
 import type { CreateTermInput } from '../terms/terms.schema'
+import type { PaginatedData } from '../common/pagination'
 import { queryClient } from '../common/query-client'
 
 const createdAcademicYear: AcademicYear = {
@@ -42,6 +48,27 @@ const createdTerm2: Term = {
   endDate: '2027-06-30',
   status: TermStatus.planned,
 }
+
+vi.mock('./academic-years.query', () => ({
+  getAcademicYearsQuery: vi.fn().mockResolvedValue({
+    data: {
+      data: [
+        {
+          id: 'ay-1',
+          name: '2026/2027',
+          startDate: '2026-08-01',
+          endDate: '2027-07-31',
+          status: 'planned',
+        },
+      ],
+      pagination: {
+        total: 1,
+        page: 1,
+        pageSize: 10,
+      },
+    },
+  }),
+}))
 
 vi.mock('./academic-years.action', () => ({
   createAcademicYearAction: vi.fn().mockResolvedValue({
@@ -91,9 +118,119 @@ describe('AcademicYearsHook', () => {
     },
   ]
 
+  const academicYears: PaginatedData<AcademicYear> = {
+    data: [createdAcademicYear],
+    pagination: {
+      total: 1,
+      page: 1,
+      pageSize: 10,
+    },
+  }
+
   afterEach(() => {
     vi.clearAllMocks()
     vi.restoreAllMocks()
+  })
+
+  describe('useAcademicYears', () => {
+    it('should have academicYears set when initialState has it and not run getAcademicYearsQuery', () => {
+      const { result } = renderHook(() =>
+        useAcademicYears({ data: academicYears }),
+      )
+
+      expect(result.current.academicYears).toStrictEqual(academicYears)
+      expect(getAcademicYearsQuery).not.toHaveBeenCalled()
+    })
+
+    it('should have error set when initialState has it and not run getAcademicYearsQuery', () => {
+      const { result } = renderHook(() =>
+        useAcademicYears({
+          error: {
+            status: 500,
+            ...internalError.error,
+          },
+        }),
+      )
+
+      expect(result.current.error).toStrictEqual({
+        status: 500,
+        ...internalError.error,
+      })
+      expect(getAcademicYearsQuery).not.toHaveBeenCalled()
+    })
+
+    it('should run getAcademicYearsQuery when initialState is empty', async () => {
+      const { result } = renderHook(() => useAcademicYears())
+
+      expect(getAcademicYearsQuery).toHaveBeenCalledOnce()
+      await waitFor(() => expect(result.current.academicYears).toBeTruthy())
+    })
+
+    it('should run getAcademicYearsQuery when initialState is empty with correct params', async () => {
+      const { result } = renderHook(() =>
+        useAcademicYears(undefined, {
+          search: '2026',
+          status: AcademicYearStatus.active,
+        }),
+      )
+
+      expect(getAcademicYearsQuery).toHaveBeenCalledExactlyOnceWith(
+        expect.anything(),
+        { search: '2026', status: AcademicYearStatus.active },
+      )
+      await waitFor(() => expect(result.current.academicYears).toBeTruthy())
+    })
+
+    describe('refresh', () => {
+      it('should set isLoading to true and error to null when refresh invoked', async () => {
+        let resolve!: (v: GetAcademicYearsQueryResult) => void
+        vi.mocked(getAcademicYearsQuery).mockImplementationOnce(
+          () =>
+            new Promise((r) => {
+              resolve = r
+            }),
+        )
+        const { result } = renderHook(() =>
+          useAcademicYears({
+            error: { status: 500, ...internalError.error },
+          }),
+        )
+        await waitFor(() => expect(result.current.isLoading).toBeFalsy())
+        await waitFor(() => expect(result.current.error).toBeTruthy())
+
+        result.current.refresh()
+
+        await waitFor(() => expect(result.current.isLoading).toBeTruthy())
+        await waitFor(() => expect(result.current.error).toBeFalsy())
+
+        await act(async () => {
+          resolve({ data: academicYears })
+        })
+
+        await waitFor(() => expect(result.current.isLoading).toBeFalsy())
+        await waitFor(() => expect(result.current.error).toBeFalsy())
+      })
+
+      it('should call getAcademicYearsQuery once on refresh', async () => {
+        const { result } = renderHook(() => useAcademicYears())
+        await waitFor(() => expect(result.current.academicYears).toBeTruthy())
+
+        result.current.refresh()
+
+        await waitFor(() =>
+          expect(getAcademicYearsQuery).toHaveBeenCalledTimes(2),
+        )
+      })
+
+      it('should set error when getAcademicYearsQuery failed on refresh', async () => {
+        vi.mocked(getAcademicYearsQuery).mockResolvedValueOnce({
+          error: { ...internalError.error, status: 500 },
+        })
+        const { result } = renderHook(() => useAcademicYears())
+
+        await waitFor(() => expect(result.current.error).toBeTruthy())
+      })
+    })
   })
 
   describe('useCreateAcademicYear', () => {
