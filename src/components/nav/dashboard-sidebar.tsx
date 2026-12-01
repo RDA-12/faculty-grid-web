@@ -20,6 +20,8 @@ import {
   BookText,
   Building,
   BuildingComplex,
+  CalendarCheck,
+  CalendarDays,
   ChevronDown,
   GraduationCap,
   Layers,
@@ -114,6 +116,21 @@ const groups: MenuGroup[] = [
         icon: BookText,
         label: 'Mata Kuliah',
         href: '/dashboard/courses',
+      },
+    ],
+  },
+  {
+    label: 'Kalender Akademik',
+    menus: [
+      {
+        icon: CalendarDays,
+        label: 'Tahun Akademik',
+        href: '/dashboard/academic-years',
+      },
+      {
+        icon: CalendarCheck,
+        label: 'Semester Akademik',
+        href: '/dashboard/terms',
       },
     ],
   },

@@ -1,0 +1,349 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  useCreateAcademicYear,
+  type CreateAcademicYearResult,
+  type CreateAcademicYearVariables,
+} from './academic-years.hook'
+import { AcademicYearStatus, type AcademicYear } from './academic-year.types'
+import { TermStatus, type Term } from '../terms/term.types'
+import { act, waitFor } from '@testing-library/react'
+import {
+  conflictError,
+  internalError,
+} from '../../../test/mock/http-response/common.response'
+import { renderHook } from '../../../test/rtl-helper'
+import { createAcademicYearAction } from './academic-years.action'
+import { createTermAction } from '../terms/terms.action'
+import type { CreateTermInput } from '../terms/terms.schema'
+import { queryClient } from '../common/query-client'
+
+const createdAcademicYear: AcademicYear = {
+  id: 'ay-1',
+  name: '2026/2027',
+  startDate: '2026-08-01',
+  endDate: '2027-07-31',
+  status: AcademicYearStatus.planned,
+}
+
+const createdTerm1: Term = {
+  id: 'term-1',
+  academicYearId: 'ay-1',
+  name: 'Semester Ganjil',
+  startDate: '2026-08-01',
+  endDate: '2026-12-31',
+  status: TermStatus.planned,
+}
+
+const createdTerm2: Term = {
+  id: 'term-2',
+  academicYearId: 'ay-1',
+  name: 'Semester Genap',
+  startDate: '2027-01-15',
+  endDate: '2027-06-30',
+  status: TermStatus.planned,
+}
+
+vi.mock('./academic-years.action', () => ({
+  createAcademicYearAction: vi.fn().mockResolvedValue({
+    data: {
+      id: 'ay-1',
+      name: '2026/2027',
+      startDate: '2026-08-01',
+      endDate: '2027-07-31',
+      status: 'planned',
+    },
+  }),
+}))
+
+vi.mock('../terms/terms.action', () => ({
+  createTermAction: vi.fn().mockResolvedValue({
+    data: {
+      id: 'term-1',
+      academicYearId: 'ay-1',
+      name: 'Semester Ganjil',
+      startDate: '2026-08-01',
+      endDate: '2026-12-31',
+      status: 'planned',
+    },
+  }),
+}))
+
+describe('AcademicYearsHook', () => {
+  const baseRequest: CreateAcademicYearVariables = {
+    name: '2026/2027',
+    startDate: '2026-08-01',
+    endDate: '2027-07-31',
+    status: AcademicYearStatus.planned,
+  }
+
+  const termInputs: CreateTermInput[] = [
+    {
+      name: 'Semester Ganjil',
+      startDate: '2026-08-01',
+      endDate: '2026-12-31',
+      status: TermStatus.planned,
+    },
+    {
+      name: 'Semester Genap',
+      startDate: '2027-01-15',
+      endDate: '2027-06-30',
+      status: TermStatus.planned,
+    },
+  ]
+
+  afterEach(() => {
+    vi.clearAllMocks()
+    vi.restoreAllMocks()
+  })
+
+  describe('useCreateAcademicYear', () => {
+    it('should call createAcademicYearAction once and not call createTermAction when no terms provided', async () => {
+      const { result } = renderHook(() => useCreateAcademicYear())
+
+      result.current.createAcademicYear(baseRequest)
+
+      await waitFor(() =>
+        expect(createAcademicYearAction).toHaveBeenCalledExactlyOnceWith(
+          baseRequest,
+        ),
+      )
+      expect(createTermAction).not.toHaveBeenCalled()
+    })
+
+    it('should call createAcademicYearAction then createTermAction for each term with returned academicYear.id', async () => {
+      vi.mocked(createTermAction)
+        .mockResolvedValueOnce({ data: createdTerm1 })
+        .mockResolvedValueOnce({ data: createdTerm2 })
+
+      let receivedData: CreateAcademicYearResult | undefined
+      const { result } = renderHook(() =>
+        useCreateAcademicYear((_args, res) => {
+          receivedData = res
+        }),
+      )
+
+      result.current.createAcademicYear({
+        ...baseRequest,
+        terms: termInputs,
+      })
+
+      await waitFor(() => expect(receivedData).toBeDefined())
+      expect(createAcademicYearAction).toHaveBeenCalledExactlyOnceWith(
+        baseRequest,
+      )
+      expect(createTermAction).toHaveBeenCalledTimes(2)
+      expect(createTermAction).toHaveBeenNthCalledWith(1, {
+        academicYearId: createdAcademicYear.id,
+        ...termInputs[0],
+      })
+      expect(createTermAction).toHaveBeenNthCalledWith(2, {
+        academicYearId: createdAcademicYear.id,
+        ...termInputs[1],
+      })
+      expect(receivedData).toStrictEqual({
+        data: {
+          academicYear: createdAcademicYear,
+          createdTerms: [createdTerm1, createdTerm2],
+          failedTerms: [],
+        },
+      })
+    })
+
+    it('should not call createTermAction when createAcademicYearAction fails with 409', async () => {
+      const conflictRes = {
+        error: {
+          status: 409,
+          title: 'Tahun akademik aktif sudah ada',
+          detail:
+            'Tidak dapat mengaktifkan lebih dari satu tahun akademik secara bersamaan',
+        },
+      }
+      vi.mocked(createAcademicYearAction).mockResolvedValueOnce(conflictRes)
+
+      let receivedArgs: CreateAcademicYearVariables | undefined
+      let receivedData: CreateAcademicYearResult | undefined
+      const { result } = renderHook(() =>
+        useCreateAcademicYear((args, res) => {
+          receivedArgs = args
+          receivedData = res
+        }),
+      )
+
+      const vars: CreateAcademicYearVariables = {
+        ...baseRequest,
+        status: AcademicYearStatus.active,
+        terms: termInputs,
+      }
+      result.current.createAcademicYear(vars)
+
+      await waitFor(() => expect(receivedData).toStrictEqual(conflictRes))
+      expect(receivedArgs).toStrictEqual(vars)
+      expect(createTermAction).not.toHaveBeenCalled()
+    })
+
+    it('should attempt all terms and return createdTerms and failedTerms on partial failure', async () => {
+      const termErrorRes = {
+        error: {
+          status: 409,
+          ...conflictError.error,
+        },
+      }
+      vi.mocked(createTermAction)
+        .mockResolvedValueOnce(termErrorRes)
+        .mockResolvedValueOnce({ data: createdTerm2 })
+
+      let receivedData: CreateAcademicYearResult | undefined
+      const { result } = renderHook(() =>
+        useCreateAcademicYear((_args, res) => {
+          receivedData = res
+        }),
+      )
+
+      result.current.createAcademicYear({
+        ...baseRequest,
+        terms: termInputs,
+      })
+
+      await waitFor(() => expect(receivedData).toBeDefined())
+      expect(createTermAction).toHaveBeenCalledTimes(2)
+      expect(receivedData).toStrictEqual({
+        data: {
+          academicYear: createdAcademicYear,
+          createdTerms: [createdTerm2],
+          failedTerms: [
+            {
+              termInput: termInputs[0],
+              result: termErrorRes,
+            },
+          ],
+        },
+      })
+    })
+
+    it('should call onSettled with variables and data when create succeeds without terms', async () => {
+      let receivedArgs: CreateAcademicYearVariables | undefined
+      let receivedData: CreateAcademicYearResult | undefined
+
+      const { result } = renderHook(() =>
+        useCreateAcademicYear((args, res) => {
+          receivedArgs = args
+          receivedData = res
+        }),
+      )
+
+      result.current.createAcademicYear(baseRequest)
+
+      await waitFor(() =>
+        expect(receivedData).toStrictEqual({
+          data: {
+            academicYear: createdAcademicYear,
+            createdTerms: [],
+            failedTerms: [],
+          },
+        }),
+      )
+      expect(receivedArgs).toStrictEqual(baseRequest)
+    })
+
+    it('should call onSettled with variables and error when create fails', async () => {
+      const errorRes = {
+        error: { status: 500, ...internalError.error },
+      }
+      vi.mocked(createAcademicYearAction).mockResolvedValueOnce(errorRes)
+
+      let receivedArgs: CreateAcademicYearVariables | undefined
+      let receivedData: CreateAcademicYearResult | undefined
+
+      const { result } = renderHook(() =>
+        useCreateAcademicYear((args, res) => {
+          receivedArgs = args
+          receivedData = res
+        }),
+      )
+
+      result.current.createAcademicYear(baseRequest)
+
+      await waitFor(() => expect(receivedData).toStrictEqual(errorRes))
+      expect(receivedArgs).toStrictEqual(baseRequest)
+    })
+
+    it('should track pendingCreation while mutation is pending', async () => {
+      let resolve!: (v: { data: AcademicYear }) => void
+      vi.mocked(createAcademicYearAction).mockImplementationOnce(
+        () =>
+          new Promise((r) => {
+            resolve = r
+          }),
+      )
+
+      const { result } = renderHook(() => useCreateAcademicYear())
+
+      expect(result.current.pendingCreation).toStrictEqual([])
+
+      await act(async () => {
+        result.current.createAcademicYear(baseRequest)
+      })
+
+      await waitFor(() =>
+        expect(result.current.pendingCreation).toStrictEqual([baseRequest]),
+      )
+
+      await act(async () => {
+        resolve({ data: createdAcademicYear })
+      })
+
+      await waitFor(() =>
+        expect(result.current.pendingCreation).toStrictEqual([]),
+      )
+    })
+
+    it('should invalidate academic-years query only when created without terms', async () => {
+      const spy = vi.spyOn(queryClient, 'invalidateQueries')
+
+      const { result } = renderHook(() => useCreateAcademicYear())
+
+      result.current.createAcademicYear(baseRequest)
+
+      await waitFor(() =>
+        expect(spy).toHaveBeenCalledExactlyOnceWith({
+          queryKey: ['academic-years'],
+        }),
+      )
+    })
+
+    it('should invalidate both academic-years and terms queries when terms are created', async () => {
+      vi.mocked(createTermAction).mockResolvedValueOnce({ data: createdTerm1 })
+      const spy = vi.spyOn(queryClient, 'invalidateQueries')
+
+      const { result } = renderHook(() => useCreateAcademicYear())
+
+      result.current.createAcademicYear({
+        ...baseRequest,
+        terms: [termInputs[0]],
+      })
+
+      await waitFor(() => expect(spy).toHaveBeenCalledTimes(2))
+      expect(spy).toHaveBeenNthCalledWith(1, { queryKey: ['academic-years'] })
+      expect(spy).toHaveBeenNthCalledWith(2, { queryKey: ['terms'] })
+    })
+
+    it('should not invalidate queries when academic year creation fails', async () => {
+      vi.mocked(createAcademicYearAction).mockResolvedValueOnce({
+        error: { status: 409, ...conflictError.error },
+      })
+      const spy = vi.spyOn(queryClient, 'invalidateQueries')
+
+      let settled = false
+      const { result } = renderHook(() =>
+        useCreateAcademicYear(() => {
+          settled = true
+        }),
+      )
+
+      result.current.createAcademicYear(baseRequest)
+
+      await waitFor(() => expect(settled).toBe(true))
+      expect(spy).not.toHaveBeenCalled()
+    })
+  })
+})

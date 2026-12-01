@@ -3,7 +3,7 @@ import type {
   PaginatedHTTPResponse,
 } from '@/lib/common/http-client/common.http-client'
 
-export type HTTPStatus = 200 | 201 | 204 | 401 | 403 | 404 | 422 | 500
+export type HTTPStatus = 200 | 201 | 204 | 401 | 403 | 404 | 409 | 422 | 500
 
 export type HTTPMethod = 'GET' | 'POST' | 'PUT' | 'DELETE'
 
@@ -51,5 +51,13 @@ export const notFoundError = {
   error: {
     title: 'Not found',
     detail: 'Resource not found',
+  },
+}
+
+export const conflictError = {
+  status: 409,
+  error: {
+    title: 'Conflict',
+    detail: 'Resource conflict occurred',
   },
 }

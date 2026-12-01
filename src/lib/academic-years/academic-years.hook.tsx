@@ -1,0 +1,119 @@
+'use client'
+
+import {
+  useMutation,
+  useMutationState,
+  useQueryClient,
+} from '@tanstack/react-query'
+import type { ActionState } from '../common/types'
+import type { AcademicYear } from './academic-year.types'
+import { createAcademicYearAction } from './academic-years.action'
+import type { CreateAcademicYearRequest } from './academic-years.schema'
+import type { Term } from '../terms/term.types'
+import { createTermAction } from '../terms/terms.action'
+import type { CreateTermInput, CreateTermRequest } from '../terms/terms.schema'
+
+const ACADEMIC_YEARS_KEY = ['academic-years'] as const
+const TERMS_KEY = ['terms'] as const
+
+export type CreateAcademicYearVariables = CreateAcademicYearRequest & {
+  terms?: CreateTermInput[]
+}
+
+export type FailedTermCreation = {
+  termInput: CreateTermInput
+  result: ActionState<CreateTermRequest, Term>
+}
+
+export type CreateAcademicYearWithTermsData = {
+  academicYear: AcademicYear
+  createdTerms: Term[]
+  failedTerms: FailedTermCreation[]
+}
+
+export type CreateAcademicYearResult = ActionState<
+  CreateAcademicYearRequest,
+  CreateAcademicYearWithTermsData
+>
+
+export function useCreateAcademicYear(
+  onSettled?: (
+    vars: CreateAcademicYearVariables,
+    res: CreateAcademicYearResult,
+  ) => void,
+) {
+  const queryClient = useQueryClient()
+  const mutationKey = ['create-academic-year']
+
+  const mutation = useMutation({
+    mutationKey,
+    mutationFn: async (
+      args: CreateAcademicYearVariables,
+    ): Promise<CreateAcademicYearResult> => {
+      const { terms, ...academicYearInput } = args
+      const academicYearRes = await createAcademicYearAction(academicYearInput)
+
+      if (!academicYearRes.data) {
+        return {
+          ...(academicYearRes.error ? { error: academicYearRes.error } : {}),
+          ...(academicYearRes.errors ? { errors: academicYearRes.errors } : {}),
+        }
+      }
+
+      const createdTerms: Term[] = []
+      const failedTerms: FailedTermCreation[] = []
+
+      if (terms && terms.length > 0) {
+        for (const termInput of terms) {
+          const termRes = await createTermAction({
+            academicYearId: academicYearRes.data.id,
+            ...termInput,
+          })
+          if (termRes.data) {
+            createdTerms.push(termRes.data)
+          } else {
+            failedTerms.push({
+              termInput,
+              result: termRes,
+            })
+          }
+        }
+      }
+
+      return {
+        data: {
+          academicYear: academicYearRes.data,
+          createdTerms,
+          failedTerms,
+        },
+      }
+    },
+    onSettled: async (data, error, variables) => {
+      if (data?.data) {
+        await queryClient.invalidateQueries({ queryKey: ACADEMIC_YEARS_KEY })
+        if (data.data.createdTerms.length > 0) {
+          await queryClient.invalidateQueries({ queryKey: TERMS_KEY })
+        }
+      }
+      if (!onSettled) return
+      if (data) onSettled(variables, data)
+      if (error) {
+        onSettled(variables, {
+          error: { status: 500, title: 'Internal error', detail: `${error}` },
+        })
+      }
+    },
+  })
+
+  const pendingCreation = useMutationState({
+    filters: { mutationKey, status: 'pending' },
+    select: (m) => m.state.variables as CreateAcademicYearVariables,
+  })
+
+  return {
+    createAcademicYear: (args: CreateAcademicYearVariables) => {
+      mutation.mutate(args)
+    },
+    pendingCreation,
+  }
+}
