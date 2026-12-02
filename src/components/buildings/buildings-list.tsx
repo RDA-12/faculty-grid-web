@@ -14,7 +14,7 @@ import { CircleX } from 'lucide-react'
 import { Button } from '../ui/button'
 import type { GetBuildingsQueryResult } from '@/lib/buildings/buildings.query'
 import { useBuildings } from '@/lib/buildings/buildings.hook'
-import { useCallback, useEffect } from 'react'
+import { useCallback } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import type { BuildingsQueryParams } from '@/lib/buildings/buildings.schema'
 import { Field, FieldLabel } from '../ui/field'
@@ -44,7 +44,13 @@ type BuildingsListProps = {
 export default function BuildingsList({ initial, params }: BuildingsListProps) {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const { buildings, error, refresh } = useBuildings(initial, params)
+  const { buildings, error, refresh } = useBuildings(initial, params, {
+    onResult: (res) => {
+      if (res.error?.status === 401) {
+        router.replace('/api/auth/logout')
+      }
+    },
+  })
 
   const nextPageLink = useCallback(() => {
     if (!buildings?.pagination) return null
@@ -73,11 +79,6 @@ export default function BuildingsList({ initial, params }: BuildingsListProps) {
     ])
     return `/dashboard/buildings?${newParams}` satisfies Route
   }, [buildings, searchParams])
-
-  useEffect(() => {
-    if (error?.status !== 401) return
-    router.replace('/api/auth/logout')
-  }, [error, router])
 
   if (error) {
     return (

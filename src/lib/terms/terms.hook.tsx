@@ -17,12 +17,18 @@ import {
 } from './terms.query'
 import type { TermsQueryParams, UpdateTermRequest } from './terms.schema'
 import httpClient from '../common/http-client/http-client.browser'
+import type { PaginatedData } from '../common/pagination'
+import {
+  useQueryResultEffect,
+  type QueryHookOptions,
+} from '../common/use-query-result'
 
 const TERMS_KEY = ['terms'] as const
 
 export function useTerms(
   initialState?: GetTermsQueryResult,
   params?: TermsQueryParams,
+  options?: QueryHookOptions<PaginatedData<Term>>,
 ) {
   const { data, isFetching, refetch } = useQuery({
     queryKey: params ? [...TERMS_KEY, params] : TERMS_KEY,
@@ -30,17 +36,21 @@ export function useTerms(
     initialData: initialState,
   })
 
+  const refresh = () => {
+    void refetch()
+  }
+
+  useQueryResultEffect(data, isFetching, refresh, options?.onResult)
+
   return {
     terms: data?.data ?? null,
     error: isFetching ? null : (data?.error ?? null),
     isLoading: isFetching,
-    refresh: () => {
-      void refetch()
-    },
+    refresh,
   }
 }
 
-export function useTerm(id?: string | null) {
+export function useTerm(id?: string | null, options?: QueryHookOptions<Term>) {
   const { data, isFetching, refetch } = useQuery({
     queryKey: [...TERMS_KEY, id],
     queryFn: () => getTermByIdQuery(httpClient, id!),
@@ -50,6 +60,8 @@ export function useTerm(id?: string | null) {
   const refresh = useCallback(() => {
     void refetch()
   }, [refetch])
+
+  useQueryResultEffect(data, isFetching, refresh, options?.onResult)
 
   return {
     term: data?.data ?? null,

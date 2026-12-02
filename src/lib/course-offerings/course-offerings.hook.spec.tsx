@@ -200,6 +200,38 @@ describe('CourseOfferingsHook', () => {
         )
       })
     })
+
+    describe('onResult', () => {
+      it('should invoke onResult with initialState error and after fetch', async () => {
+        const onResultInitial = vi.fn()
+        renderHook(() =>
+          useCourseOfferings(
+            { error: { status: 401, ...internalError.error } },
+            undefined,
+            { onResult: onResultInitial },
+          ),
+        )
+
+        expect(onResultInitial).toHaveBeenCalledExactlyOnceWith(
+          { error: { status: 401, ...internalError.error } },
+          { refresh: expect.any(Function) },
+        )
+
+        const onResultFetched = vi.fn()
+        renderHook(() =>
+          useCourseOfferings(undefined, undefined, {
+            onResult: onResultFetched,
+          }),
+        )
+
+        await waitFor(() =>
+          expect(onResultFetched).toHaveBeenCalledExactlyOnceWith(
+            { data: courseOfferings },
+            { refresh: expect.any(Function) },
+          ),
+        )
+      })
+    })
   })
 
   describe('useCreateCourseOffering', () => {

@@ -10,6 +10,7 @@ import {
 } from '../../../test/rtl-helper'
 import { createRoomAction, updateRoomAction } from '@/lib/rooms/rooms.action'
 import type { ActionState } from '@/lib/common/types'
+import { useQueryResultEffect } from '@/lib/common/use-query-result'
 import { RoomType, type Room } from '@/lib/rooms/room.types'
 import RoomForm from './room-form'
 import type {
@@ -258,7 +259,10 @@ describe('RoomForm', () => {
 
       render(<RoomForm initialData={initialData} />)
 
-      expect(useBuilding).toHaveBeenCalledWith(initialData.buildingId)
+      expect(useBuilding).toHaveBeenCalledWith(
+        initialData.buildingId,
+        expect.objectContaining({ onResult: expect.any(Function) }),
+      )
       expect(
         screen.getByRole('combobox', { name: 'Pilih gedung' }),
       ).toHaveValue(buildings[0].name)
@@ -292,15 +296,26 @@ describe('RoomForm', () => {
 
     it('should show error toast with retry action when loading building fails', async () => {
       const refreshMock = vi.fn()
-      vi.mocked(useBuilding).mockReturnValue({
-        building: null,
+      const buildingErrorResult: ActionState<null, Building> = {
         error: {
           status: 500,
           title: 'Internal error',
           detail: 'Failed to load building',
         },
-        isLoading: false,
-        refresh: refreshMock,
+      }
+      vi.mocked(useBuilding).mockImplementation((_id, options) => {
+        useQueryResultEffect(
+          buildingErrorResult,
+          false,
+          refreshMock,
+          options?.onResult,
+        )
+        return {
+          building: null,
+          error: buildingErrorResult.error!,
+          isLoading: false,
+          refresh: refreshMock,
+        }
       })
 
       render(<RoomForm initialData={initialData} />)

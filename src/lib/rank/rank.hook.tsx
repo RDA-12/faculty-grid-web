@@ -23,7 +23,12 @@ import {
   type GetRanksQueryResult,
 } from './rank.query'
 import httpClient from '../common/http-client/http-client.browser'
+import type { PaginatedData } from '../common/pagination'
 import type { ActionState } from '../common/types'
+import {
+  useQueryResultEffect,
+  type QueryHookOptions,
+} from '../common/use-query-result'
 import type { Rank } from './rank.types'
 
 const RANKS_KEY = ['ranks'] as const
@@ -31,6 +36,7 @@ const RANKS_KEY = ['ranks'] as const
 export function useRanks(
   initialState?: GetRanksQueryResult,
   params?: RanksQueryParams,
+  options?: QueryHookOptions<PaginatedData<Rank>>,
 ) {
   const { data, isFetching, refetch } = useQuery({
     queryKey: params ? [...RANKS_KEY, params] : RANKS_KEY,
@@ -38,17 +44,21 @@ export function useRanks(
     initialData: initialState,
   })
 
+  const refresh = () => {
+    void refetch()
+  }
+
+  useQueryResultEffect(data, isFetching, refresh, options?.onResult)
+
   return {
     ranks: data?.data ?? null,
     error: isFetching ? null : (data?.error ?? null),
     isLoading: isFetching,
-    refresh: () => {
-      void refetch()
-    },
+    refresh,
   }
 }
 
-export function useRank(id?: string | null) {
+export function useRank(id?: string | null, options?: QueryHookOptions<Rank>) {
   const { data, isFetching, refetch } = useQuery({
     queryKey: [...RANKS_KEY, id],
     queryFn: () => getRankByIdQuery(httpClient, id!),
@@ -58,6 +68,8 @@ export function useRank(id?: string | null) {
   const refresh = useCallback(() => {
     void refetch()
   }, [refetch])
+
+  useQueryResultEffect(data, isFetching, refresh, options?.onResult)
 
   return {
     rank: data?.data ?? null,

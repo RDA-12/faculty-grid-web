@@ -13,6 +13,7 @@ import {
   updateProgramAction,
 } from '@/lib/programs/programs.action'
 import type { ActionState } from '@/lib/common/types'
+import { useQueryResultEffect } from '@/lib/common/use-query-result'
 import { Program, ProgramDegreeLevel } from '@/lib/programs/program.types'
 import ProgramForm from './program-form'
 import type {
@@ -293,7 +294,10 @@ describe('ProgramForm', () => {
 
       render(<ProgramForm initialData={initialData} />)
 
-      expect(useFaculty).toHaveBeenCalledWith(initialData.facultyId)
+      expect(useFaculty).toHaveBeenCalledWith(
+        initialData.facultyId,
+        expect.objectContaining({ onResult: expect.any(Function) }),
+      )
       expect(
         screen.getByRole('combobox', { name: 'Pilih fakultas' }),
       ).toHaveValue(faculties[0].name)
@@ -327,15 +331,26 @@ describe('ProgramForm', () => {
 
     it('should show error toast with retry action when loading faculty fails', async () => {
       const refreshMock = vi.fn()
-      vi.mocked(useFaculty).mockReturnValue({
-        faculty: null,
+      const facultyErrorResult: ActionState<null, Faculty> = {
         error: {
           status: 500,
           title: 'Internal error',
           detail: 'Failed to load faculty',
         },
-        isLoading: false,
-        refresh: refreshMock,
+      }
+      vi.mocked(useFaculty).mockImplementation((_id, options) => {
+        useQueryResultEffect(
+          facultyErrorResult,
+          false,
+          refreshMock,
+          options?.onResult,
+        )
+        return {
+          faculty: null,
+          error: facultyErrorResult.error!,
+          isLoading: false,
+          refresh: refreshMock,
+        }
       })
 
       render(<ProgramForm initialData={initialData} />)

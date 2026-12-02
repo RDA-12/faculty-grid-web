@@ -24,6 +24,11 @@ import {
   updateFacultyAction,
 } from './faculties.action'
 import type { ActionState } from '../common/types'
+import type { PaginatedData } from '../common/pagination'
+import {
+  useQueryResultEffect,
+  type QueryHookOptions,
+} from '../common/use-query-result'
 import type { Faculty } from './faculty.types'
 
 const FACULTIES_KEY = ['faculties'] as const
@@ -31,6 +36,7 @@ const FACULTIES_KEY = ['faculties'] as const
 export function useFaculties(
   initialState?: GetFacultiesQueryResult,
   params?: FacultiesQueryParams,
+  options?: QueryHookOptions<PaginatedData<Faculty>>,
 ) {
   const { data, isFetching, refetch } = useQuery({
     queryKey: params ? [...FACULTIES_KEY, params] : FACULTIES_KEY,
@@ -38,17 +44,24 @@ export function useFaculties(
     initialData: initialState,
   })
 
+  const refresh = () => {
+    void refetch()
+  }
+
+  useQueryResultEffect(data, isFetching, refresh, options?.onResult)
+
   return {
     faculties: data?.data ?? null,
     error: isFetching ? null : (data?.error ?? null),
     isLoading: isFetching,
-    refresh: () => {
-      void refetch()
-    },
+    refresh,
   }
 }
 
-export function useFaculty(id?: string | null) {
+export function useFaculty(
+  id?: string | null,
+  options?: QueryHookOptions<Faculty>,
+) {
   const { data, isFetching, refetch } = useQuery({
     queryKey: [...FACULTIES_KEY, id],
     queryFn: () => getFacultyByIdQuery(httpClient, id!),
@@ -58,6 +71,8 @@ export function useFaculty(id?: string | null) {
   const refresh = useCallback(() => {
     void refetch()
   }, [refetch])
+
+  useQueryResultEffect(data, isFetching, refresh, options?.onResult)
 
   return {
     faculty: data?.data ?? null,

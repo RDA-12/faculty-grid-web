@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import {
@@ -43,23 +43,22 @@ export default function CourseForm({ initialData }: CourseFormProps) {
     program: initialProgram,
     error: initialProgramError,
     isLoading: isLoadingInitialProgram,
-    refresh: refreshInitialProgram,
-  } = useProgram(initialData?.programId)
-
-  useEffect(() => {
-    if (!initialProgramError) return
-    toast.error(initialProgramError.title, {
-      description: initialProgramError.detail,
-      duration: Infinity,
-      position: 'top-center',
-      action: {
-        label: 'Coba lagi',
-        onClick: () => {
-          refreshInitialProgram()
+  } = useProgram(initialData?.programId, {
+    onResult: (res, { refresh }) => {
+      if (!res.error) return
+      toast.error(res.error.title, {
+        description: res.error.detail,
+        duration: Infinity,
+        position: 'top-center',
+        action: {
+          label: 'Coba lagi',
+          onClick: () => {
+            refresh()
+          },
         },
-      },
-    })
-  }, [initialProgramError, refreshInitialProgram])
+      })
+    },
+  })
 
   const { createCourse, pendingCreation } = useCreateCourse((_args, data) => {
     if (data.error) {

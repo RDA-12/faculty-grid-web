@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { toast } from 'sonner'
@@ -53,45 +53,43 @@ export default function CourseOfferingForm({
     term: initialTerm,
     error: initialTermError,
     isLoading: isLoadingInitialTerm,
-    refresh: refreshInitialTerm,
-  } = useTerm(initialData?.termId)
+  } = useTerm(initialData?.termId, {
+    onResult: (res, { refresh }) => {
+      if (!res.error) return
+      toast.error(res.error.title, {
+        description: res.error.detail,
+        duration: Infinity,
+        position: 'top-center',
+        action: {
+          label: 'Coba lagi',
+          onClick: () => {
+            refresh()
+          },
+        },
+      })
+    },
+  })
 
   const {
     course: initialCourse,
     error: initialCourseError,
     isLoading: isLoadingInitialCourse,
-    refresh: refreshInitialCourse,
-  } = useCourse(initialData?.courseId)
-
-  useEffect(() => {
-    if (!initialTermError) return
-    toast.error(initialTermError.title, {
-      description: initialTermError.detail,
-      duration: Infinity,
-      position: 'top-center',
-      action: {
-        label: 'Coba lagi',
-        onClick: () => {
-          refreshInitialTerm()
+  } = useCourse(initialData?.courseId, {
+    onResult: (res, { refresh }) => {
+      if (!res.error) return
+      toast.error(res.error.title, {
+        description: res.error.detail,
+        duration: Infinity,
+        position: 'top-center',
+        action: {
+          label: 'Coba lagi',
+          onClick: () => {
+            refresh()
+          },
         },
-      },
-    })
-  }, [initialTermError, refreshInitialTerm])
-
-  useEffect(() => {
-    if (!initialCourseError) return
-    toast.error(initialCourseError.title, {
-      description: initialCourseError.detail,
-      duration: Infinity,
-      position: 'top-center',
-      action: {
-        label: 'Coba lagi',
-        onClick: () => {
-          refreshInitialCourse()
-        },
-      },
-    })
-  }, [initialCourseError, refreshInitialCourse])
+      })
+    },
+  })
 
   const { createCourseOffering, pendingCreation } = useCreateCourseOffering(
     (_args, data) => {

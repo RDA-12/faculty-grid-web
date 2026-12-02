@@ -21,7 +21,12 @@ import {
   type GetCourseOfferingsQueryResult,
 } from './course-offerings.query'
 import httpClient from '../common/http-client/http-client.browser'
+import type { PaginatedData } from '../common/pagination'
 import type { ActionState } from '../common/types'
+import {
+  useQueryResultEffect,
+  type QueryHookOptions,
+} from '../common/use-query-result'
 import type { CourseOffering } from './course-offering.types'
 
 const COURSE_OFFERINGS_KEY = ['course-offerings'] as const
@@ -29,6 +34,7 @@ const COURSE_OFFERINGS_KEY = ['course-offerings'] as const
 export function useCourseOfferings(
   initialState?: GetCourseOfferingsQueryResult,
   params?: CourseOfferingsQueryParams,
+  options?: QueryHookOptions<PaginatedData<CourseOffering>>,
 ) {
   const { data, isFetching, refetch } = useQuery({
     queryKey: params ? [...COURSE_OFFERINGS_KEY, params] : COURSE_OFFERINGS_KEY,
@@ -36,13 +42,17 @@ export function useCourseOfferings(
     initialData: initialState,
   })
 
+  const refresh = () => {
+    void refetch()
+  }
+
+  useQueryResultEffect(data, isFetching, refresh, options?.onResult)
+
   return {
     courseOfferings: data?.data ?? null,
     error: isFetching ? null : (data?.error ?? null),
     isLoading: isFetching,
-    refresh: () => {
-      void refetch()
-    },
+    refresh,
   }
 }
 

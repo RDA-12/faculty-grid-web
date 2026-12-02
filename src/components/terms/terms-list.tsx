@@ -14,7 +14,7 @@ import { CircleX } from 'lucide-react'
 import { Button } from '../ui/button'
 import type { GetTermsQueryResult } from '@/lib/terms/terms.query'
 import { useTerms } from '@/lib/terms/terms.hook'
-import { useCallback, useEffect } from 'react'
+import { useCallback } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import type { TermsQueryParams } from '@/lib/terms/terms.schema'
 import { Field, FieldLabel } from '../ui/field'
@@ -44,7 +44,13 @@ type TermsListProps = {
 export default function TermsList({ initial, params }: TermsListProps) {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const { terms, error, refresh } = useTerms(initial, params)
+  const { terms, error, refresh } = useTerms(initial, params, {
+    onResult: (res) => {
+      if (res.error?.status === 401) {
+        router.replace('/api/auth/logout')
+      }
+    },
+  })
 
   const nextPageLink = useCallback(() => {
     if (!terms?.pagination) return null
@@ -73,11 +79,6 @@ export default function TermsList({ initial, params }: TermsListProps) {
     ])
     return `/dashboard/terms?${newParams}` satisfies Route
   }, [terms, searchParams])
-
-  useEffect(() => {
-    if (error?.status !== 401) return
-    router.replace('/api/auth/logout')
-  }, [error, router])
 
   if (error) {
     return (

@@ -13,6 +13,7 @@ import {
   updateCourseOfferingAction,
 } from '@/lib/course-offerings/course-offerings.action'
 import type { ActionState } from '@/lib/common/types'
+import { useQueryResultEffect } from '@/lib/common/use-query-result'
 import type { CourseOffering } from '@/lib/course-offerings/course-offering.types'
 import type {
   CreateCourseOfferingRequest,
@@ -362,8 +363,14 @@ describe('CourseOfferingForm', () => {
 
       render(<CourseOfferingForm initialData={initialData} />)
 
-      expect(useTerm).toHaveBeenCalledWith(initialData.termId)
-      expect(useCourse).toHaveBeenCalledWith(initialData.courseId)
+      expect(useTerm).toHaveBeenCalledWith(
+        initialData.termId,
+        expect.objectContaining({ onResult: expect.any(Function) }),
+      )
+      expect(useCourse).toHaveBeenCalledWith(
+        initialData.courseId,
+        expect.objectContaining({ onResult: expect.any(Function) }),
+      )
       expect(
         screen.getByRole('combobox', { name: 'Pilih semester' }),
       ).toHaveValue(terms[0].name)
@@ -434,15 +441,26 @@ describe('CourseOfferingForm', () => {
 
     it('should show error toast with retry action when loading term fails', async () => {
       const refreshMock = vi.fn()
-      vi.mocked(useTerm).mockReturnValue({
-        term: null,
+      const termErrorResult: ActionState<null, Term> = {
         error: {
           status: 500,
           title: 'Internal error',
           detail: 'Failed to load term',
         },
-        isLoading: false,
-        refresh: refreshMock,
+      }
+      vi.mocked(useTerm).mockImplementation((_id, options) => {
+        useQueryResultEffect(
+          termErrorResult,
+          false,
+          refreshMock,
+          options?.onResult,
+        )
+        return {
+          term: null,
+          error: termErrorResult.error!,
+          isLoading: false,
+          refresh: refreshMock,
+        }
       })
       vi.mocked(useCourse).mockReturnValue({
         course: courses[0],
@@ -471,21 +489,32 @@ describe('CourseOfferingForm', () => {
 
     it('should show error toast with retry action when loading course fails', async () => {
       const refreshMock = vi.fn()
+      const courseErrorResult: ActionState<null, Course> = {
+        error: {
+          status: 500,
+          title: 'Internal error',
+          detail: 'Failed to load course',
+        },
+      }
       vi.mocked(useTerm).mockReturnValue({
         term: terms[0],
         error: null,
         isLoading: false,
         refresh: vi.fn(),
       })
-      vi.mocked(useCourse).mockReturnValue({
-        course: null,
-        error: {
-          status: 500,
-          title: 'Internal error',
-          detail: 'Failed to load course',
-        },
-        isLoading: false,
-        refresh: refreshMock,
+      vi.mocked(useCourse).mockImplementation((_id, options) => {
+        useQueryResultEffect(
+          courseErrorResult,
+          false,
+          refreshMock,
+          options?.onResult,
+        )
+        return {
+          course: null,
+          error: courseErrorResult.error!,
+          isLoading: false,
+          refresh: refreshMock,
+        }
       })
 
       render(<CourseOfferingForm initialData={initialData} />)

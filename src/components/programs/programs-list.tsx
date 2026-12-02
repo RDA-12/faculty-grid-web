@@ -14,7 +14,7 @@ import { CircleX } from 'lucide-react'
 import { Button } from '../ui/button'
 import type { GetProgramsQueryResult } from '@/lib/programs/programs.query'
 import { usePrograms } from '@/lib/programs/programs.hook'
-import { useCallback, useEffect } from 'react'
+import { useCallback } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import type { ProgramsQueryParams } from '@/lib/programs/programs.schema'
 import { Field, FieldLabel } from '../ui/field'
@@ -44,7 +44,13 @@ type ProgramsListProps = {
 export default function ProgramsList({ initial, params }: ProgramsListProps) {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const { programs, error, refresh } = usePrograms(initial, params)
+  const { programs, error, refresh } = usePrograms(initial, params, {
+    onResult: (res) => {
+      if (res.error?.status === 401) {
+        router.replace('/api/auth/logout')
+      }
+    },
+  })
 
   const nextPageLink = useCallback(() => {
     if (!programs?.pagination) return null
@@ -67,11 +73,6 @@ export default function ProgramsList({ initial, params }: ProgramsListProps) {
     ])
     return `/dashboard/programs?${newParams}` satisfies Route
   }, [programs, searchParams])
-
-  useEffect(() => {
-    if (error?.status !== 401) return
-    router.replace('/api/auth/logout')
-  }, [error, router])
 
   if (error) {
     return (

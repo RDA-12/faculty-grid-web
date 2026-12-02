@@ -14,7 +14,7 @@ import { CircleX } from 'lucide-react'
 import { Button } from '../ui/button'
 import type { GetAcademicYearsQueryResult } from '@/lib/academic-years/academic-years.query'
 import { useAcademicYears } from '@/lib/academic-years/academic-years.hook'
-import { useCallback, useEffect } from 'react'
+import { useCallback } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import type { AcademicYearsQueryParams } from '@/lib/academic-years/academic-years.schema'
 import { Field, FieldLabel } from '../ui/field'
@@ -47,7 +47,13 @@ export default function AcademicYearsList({
 }: AcademicYearsListProps) {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const { academicYears, error, refresh } = useAcademicYears(initial, params)
+  const { academicYears, error, refresh } = useAcademicYears(initial, params, {
+    onResult: (res) => {
+      if (res.error?.status === 401) {
+        router.replace('/api/auth/logout')
+      }
+    },
+  })
 
   const nextPageLink = useCallback(() => {
     if (!academicYears?.pagination) return null
@@ -76,11 +82,6 @@ export default function AcademicYearsList({
     ])
     return `/dashboard/academic-years?${newParams}` satisfies Route
   }, [academicYears, searchParams])
-
-  useEffect(() => {
-    if (error?.status !== 401) return
-    router.replace('/api/auth/logout')
-  }, [error, router])
 
   if (error) {
     return (

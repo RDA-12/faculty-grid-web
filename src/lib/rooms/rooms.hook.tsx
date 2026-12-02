@@ -18,7 +18,12 @@ import {
 } from './rooms.action'
 import { getRoomsQuery, type GetRoomsQueryResult } from './rooms.query'
 import httpClient from '../common/http-client/http-client.browser'
+import type { PaginatedData } from '../common/pagination'
 import type { ActionState } from '../common/types'
+import {
+  useQueryResultEffect,
+  type QueryHookOptions,
+} from '../common/use-query-result'
 import type { Room } from './room.types'
 
 const ROOMS_KEY = ['rooms'] as const
@@ -26,6 +31,7 @@ const ROOMS_KEY = ['rooms'] as const
 export function useRooms(
   initialState?: GetRoomsQueryResult,
   params?: RoomsQueryParams,
+  options?: QueryHookOptions<PaginatedData<Room>>,
 ) {
   const { data, isFetching, refetch } = useQuery({
     queryKey: params ? [...ROOMS_KEY, params] : ROOMS_KEY,
@@ -33,13 +39,17 @@ export function useRooms(
     initialData: initialState,
   })
 
+  const refresh = () => {
+    void refetch()
+  }
+
+  useQueryResultEffect(data, isFetching, refresh, options?.onResult)
+
   return {
     rooms: data?.data ?? null,
     error: isFetching ? null : (data?.error ?? null),
     isLoading: isFetching,
-    refresh: () => {
-      void refetch()
-    },
+    refresh,
   }
 }
 

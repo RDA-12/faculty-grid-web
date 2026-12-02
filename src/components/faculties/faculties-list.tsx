@@ -14,7 +14,7 @@ import { CircleX } from 'lucide-react'
 import { Button } from '../ui/button'
 import type { GetFacultiesQueryResult } from '@/lib/faculties/faculties.query'
 import { useFaculties } from '@/lib/faculties/faculties.hook'
-import { useCallback, useEffect } from 'react'
+import { useCallback } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import type { FacultiesQueryParams } from '@/lib/faculties/faculties.schema'
 import { Field, FieldLabel } from '../ui/field'
@@ -44,7 +44,13 @@ type FacultiesListProps = {
 export default function FacultiesList({ initial, params }: FacultiesListProps) {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const { faculties, error, refresh } = useFaculties(initial, params)
+  const { faculties, error, refresh } = useFaculties(initial, params, {
+    onResult: (res) => {
+      if (res.error?.status === 401) {
+        router.replace('/api/auth/logout')
+      }
+    },
+  })
 
   const nextPageLink = useCallback(() => {
     if (!faculties?.pagination) return null
@@ -67,11 +73,6 @@ export default function FacultiesList({ initial, params }: FacultiesListProps) {
     ])
     return `/dashboard/faculties?${newParams}` satisfies Route
   }, [faculties, searchParams])
-
-  useEffect(() => {
-    if (error?.status !== 401) return
-    router.replace('/api/auth/logout')
-  }, [error, router])
 
   if (error) {
     return (

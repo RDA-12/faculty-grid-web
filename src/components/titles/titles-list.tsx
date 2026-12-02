@@ -14,7 +14,7 @@ import { CircleX } from 'lucide-react'
 import { Button } from '../ui/button'
 import type { GetTitlesQueryResult } from '@/lib/titles/titles.query'
 import { useTitles } from '@/lib/titles/titles.hook'
-import { useCallback, useEffect } from 'react'
+import { useCallback } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import type { TitlesQueryParams } from '@/lib/titles/titles.schema'
 import { Field, FieldLabel } from '../ui/field'
@@ -44,7 +44,13 @@ type TitlesListProps = {
 export default function TitlesList({ initial, params }: TitlesListProps) {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const { titles, error, refresh } = useTitles(initial, params)
+  const { titles, error, refresh } = useTitles(initial, params, {
+    onResult: (res) => {
+      if (res.error?.status === 401) {
+        router.replace('/api/auth/logout')
+      }
+    },
+  })
 
   const nextPageLink = useCallback(() => {
     if (!titles?.pagination) return null
@@ -67,11 +73,6 @@ export default function TitlesList({ initial, params }: TitlesListProps) {
     ])
     return `/dashboard/titles?${newParams}` satisfies Route
   }, [titles, searchParams])
-
-  useEffect(() => {
-    if (error?.status !== 401) return
-    router.replace('/api/auth/logout')
-  }, [error, router])
 
   if (error) {
     return (

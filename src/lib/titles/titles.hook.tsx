@@ -18,7 +18,12 @@ import {
 } from './titles.action'
 import { getTitlesQuery, type GetTitlesQueryResult } from './titles.query'
 import httpClient from '../common/http-client/http-client.browser'
+import type { PaginatedData } from '../common/pagination'
 import type { ActionState } from '../common/types'
+import {
+  useQueryResultEffect,
+  type QueryHookOptions,
+} from '../common/use-query-result'
 import type { Title } from './titles.types'
 
 const TITLES_KEY = ['titles'] as const
@@ -26,6 +31,7 @@ const TITLES_KEY = ['titles'] as const
 export function useTitles(
   initialState?: GetTitlesQueryResult,
   params?: TitlesQueryParams,
+  options?: QueryHookOptions<PaginatedData<Title>>,
 ) {
   const { data, isFetching, refetch } = useQuery({
     queryKey: params ? [...TITLES_KEY, params] : TITLES_KEY,
@@ -33,13 +39,17 @@ export function useTitles(
     initialData: initialState,
   })
 
+  const refresh = () => {
+    void refetch()
+  }
+
+  useQueryResultEffect(data, isFetching, refresh, options?.onResult)
+
   return {
     titles: data?.data ?? null,
     error: isFetching ? null : (data?.error ?? null),
     isLoading: isFetching,
-    refresh: () => {
-      void refetch()
-    },
+    refresh,
   }
 }
 

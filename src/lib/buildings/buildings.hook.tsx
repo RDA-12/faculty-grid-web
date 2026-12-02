@@ -23,7 +23,12 @@ import {
   type GetBuildingsQueryResult,
 } from './buildings.query'
 import httpClient from '../common/http-client/http-client.browser'
+import type { PaginatedData } from '../common/pagination'
 import type { ActionState } from '../common/types'
+import {
+  useQueryResultEffect,
+  type QueryHookOptions,
+} from '../common/use-query-result'
 import type { Building } from './building.types'
 
 const BUILDINGS_KEY = ['buildings'] as const
@@ -31,6 +36,7 @@ const BUILDINGS_KEY = ['buildings'] as const
 export function useBuildings(
   initialState?: GetBuildingsQueryResult,
   params?: BuildingsQueryParams,
+  options?: QueryHookOptions<PaginatedData<Building>>,
 ) {
   const { data, isFetching, refetch } = useQuery({
     queryKey: params ? [...BUILDINGS_KEY, params] : BUILDINGS_KEY,
@@ -38,17 +44,24 @@ export function useBuildings(
     initialData: initialState,
   })
 
+  const refresh = () => {
+    void refetch()
+  }
+
+  useQueryResultEffect(data, isFetching, refresh, options?.onResult)
+
   return {
     buildings: data?.data ?? null,
     error: isFetching ? null : (data?.error ?? null),
     isLoading: isFetching,
-    refresh: () => {
-      void refetch()
-    },
+    refresh,
   }
 }
 
-export function useBuilding(id?: string | null) {
+export function useBuilding(
+  id?: string | null,
+  options?: QueryHookOptions<Building>,
+) {
   const { data, isFetching, refetch } = useQuery({
     queryKey: [...BUILDINGS_KEY, id],
     queryFn: () => getBuildingByIdQuery(httpClient, id!),
@@ -58,6 +71,8 @@ export function useBuilding(id?: string | null) {
   const refresh = useCallback(() => {
     void refetch()
   }, [refetch])
+
+  useQueryResultEffect(data, isFetching, refresh, options?.onResult)
 
   return {
     building: data?.data ?? null,

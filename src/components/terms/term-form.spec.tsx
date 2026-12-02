@@ -19,6 +19,7 @@ import {
   type AcademicYear,
 } from '@/lib/academic-years/academic-year.types'
 import type { ActionState } from '@/lib/common/types'
+import { useQueryResultEffect } from '@/lib/common/use-query-result'
 import { TermStatus, type Term } from '@/lib/terms/term.types'
 import type { UpdateTermRequest } from '@/lib/terms/terms.schema'
 
@@ -208,15 +209,26 @@ describe('TermForm', () => {
 
     it('should call refresh when clicking retry on prefill error toast', async () => {
       const refreshMock = vi.fn()
-      vi.mocked(useAcademicYear).mockReturnValue({
-        academicYear: null,
+      const academicYearErrorResult: ActionState<null, AcademicYear> = {
         error: {
           status: 500,
           title: 'Gagal memuat tahun akademik',
           detail: 'Terjadi kesalahan saat mengambil data tahun akademik',
         },
-        isLoading: false,
-        refresh: refreshMock,
+      }
+      vi.mocked(useAcademicYear).mockImplementation((_id, options) => {
+        useQueryResultEffect(
+          academicYearErrorResult,
+          false,
+          refreshMock,
+          options?.onResult,
+        )
+        return {
+          academicYear: null,
+          error: academicYearErrorResult.error!,
+          isLoading: false,
+          refresh: refreshMock,
+        }
       })
 
       render(<TermForm initialData={initialTerm} />)
@@ -285,15 +297,27 @@ describe('TermForm', () => {
     })
 
     it('should show prefill error toast and block submit when academic year fails to load', async () => {
-      vi.mocked(useAcademicYear).mockReturnValue({
-        academicYear: null,
+      const refreshMock = vi.fn()
+      const academicYearErrorResult: ActionState<null, AcademicYear> = {
         error: {
           status: 500,
           title: 'Gagal memuat tahun akademik',
           detail: 'Terjadi kesalahan saat mengambil data tahun akademik',
         },
-        isLoading: false,
-        refresh: vi.fn(),
+      }
+      vi.mocked(useAcademicYear).mockImplementation((_id, options) => {
+        useQueryResultEffect(
+          academicYearErrorResult,
+          false,
+          refreshMock,
+          options?.onResult,
+        )
+        return {
+          academicYear: null,
+          error: academicYearErrorResult.error!,
+          isLoading: false,
+          refresh: refreshMock,
+        }
       })
 
       render(<TermForm initialData={initialTerm} />)

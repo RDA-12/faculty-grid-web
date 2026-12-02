@@ -14,7 +14,7 @@ import { CircleX } from 'lucide-react'
 import { Button } from '../ui/button'
 import type { GetLecturersQueryResult } from '@/lib/lecturers/lecturers.query'
 import { useLecturers } from '@/lib/lecturers/lecturers.hook'
-import { useCallback, useEffect } from 'react'
+import { useCallback } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import type { LecturersQueryParams } from '@/lib/lecturers/lecturers.schema'
 import { Field, FieldLabel } from '../ui/field'
@@ -44,7 +44,13 @@ type LecturersListProps = {
 export default function LecturersList({ initial, params }: LecturersListProps) {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const { lecturers, error, refresh } = useLecturers(initial, params)
+  const { lecturers, error, refresh } = useLecturers(initial, params, {
+    onResult: (res) => {
+      if (res.error?.status === 401) {
+        router.replace('/api/auth/logout')
+      }
+    },
+  })
 
   const nextPageLink = useCallback(() => {
     if (!lecturers?.pagination) return null
@@ -67,11 +73,6 @@ export default function LecturersList({ initial, params }: LecturersListProps) {
     ])
     return `/dashboard/lecturers?${newParams}` satisfies Route
   }, [lecturers, searchParams])
-
-  useEffect(() => {
-    if (error?.status !== 401) return
-    router.replace('/api/auth/logout')
-  }, [error, router])
 
   if (error) {
     return (

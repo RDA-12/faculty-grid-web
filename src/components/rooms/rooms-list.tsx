@@ -14,7 +14,7 @@ import { CircleX } from 'lucide-react'
 import { Button } from '../ui/button'
 import type { GetRoomsQueryResult } from '@/lib/rooms/rooms.query'
 import { useRooms } from '@/lib/rooms/rooms.hook'
-import { useCallback, useEffect } from 'react'
+import { useCallback } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import type { RoomsQueryParams } from '@/lib/rooms/rooms.schema'
 import { Field, FieldLabel } from '../ui/field'
@@ -44,7 +44,13 @@ type RoomsListProps = {
 export default function RoomsList({ initial, params }: RoomsListProps) {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const { rooms, error, refresh } = useRooms(initial, params)
+  const { rooms, error, refresh } = useRooms(initial, params, {
+    onResult: (res) => {
+      if (res.error?.status === 401) {
+        router.replace('/api/auth/logout')
+      }
+    },
+  })
 
   const nextPageLink = useCallback(() => {
     if (!rooms?.pagination) return null
@@ -73,11 +79,6 @@ export default function RoomsList({ initial, params }: RoomsListProps) {
     ])
     return `/dashboard/rooms?${newParams}` satisfies Route
   }, [rooms, searchParams])
-
-  useEffect(() => {
-    if (error?.status !== 401) return
-    router.replace('/api/auth/logout')
-  }, [error, router])
 
   if (error) {
     return (

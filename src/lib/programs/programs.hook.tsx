@@ -24,6 +24,11 @@ import {
   updateProgramAction,
 } from './programs.action'
 import type { ActionState } from '../common/types'
+import type { PaginatedData } from '../common/pagination'
+import {
+  useQueryResultEffect,
+  type QueryHookOptions,
+} from '../common/use-query-result'
 import type { Program } from './program.types'
 
 const PROGRAMS_KEY = ['programs'] as const
@@ -31,6 +36,7 @@ const PROGRAMS_KEY = ['programs'] as const
 export function usePrograms(
   initialState?: GetProgramsQueryResult,
   params?: ProgramsQueryParams,
+  options?: QueryHookOptions<PaginatedData<Program>>,
 ) {
   const { data, isFetching, refetch } = useQuery({
     queryKey: params ? [...PROGRAMS_KEY, params] : PROGRAMS_KEY,
@@ -38,17 +44,24 @@ export function usePrograms(
     initialData: initialState,
   })
 
+  const refresh = () => {
+    void refetch()
+  }
+
+  useQueryResultEffect(data, isFetching, refresh, options?.onResult)
+
   return {
     programs: data?.data ?? null,
     error: isFetching ? null : (data?.error ?? null),
     isLoading: isFetching,
-    refresh: () => {
-      void refetch()
-    },
+    refresh,
   }
 }
 
-export function useProgram(id?: string | null) {
+export function useProgram(
+  id?: string | null,
+  options?: QueryHookOptions<Program>,
+) {
   const { data, isFetching, refetch } = useQuery({
     queryKey: [...PROGRAMS_KEY, id],
     queryFn: () => getProgramByIdQuery(httpClient, id!),
@@ -58,6 +71,8 @@ export function useProgram(id?: string | null) {
   const refresh = useCallback(() => {
     void refetch()
   }, [refetch])
+
+  useQueryResultEffect(data, isFetching, refresh, options?.onResult)
 
   return {
     program: data?.data ?? null,

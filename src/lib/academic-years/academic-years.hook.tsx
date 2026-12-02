@@ -8,6 +8,11 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import type { ActionState } from '../common/types'
+import type { PaginatedData } from '../common/pagination'
+import {
+  useQueryResultEffect,
+  type QueryHookOptions,
+} from '../common/use-query-result'
 import type { AcademicYear } from './academic-year.types'
 import {
   createAcademicYearAction,
@@ -35,6 +40,7 @@ const TERMS_KEY = ['terms'] as const
 export function useAcademicYears(
   initialState?: GetAcademicYearsQueryResult,
   params?: AcademicYearsQueryParams,
+  options?: QueryHookOptions<PaginatedData<AcademicYear>>,
 ) {
   const { data, isFetching, refetch } = useQuery({
     queryKey: params ? [...ACADEMIC_YEARS_KEY, params] : ACADEMIC_YEARS_KEY,
@@ -42,17 +48,24 @@ export function useAcademicYears(
     initialData: initialState,
   })
 
+  const refresh = () => {
+    void refetch()
+  }
+
+  useQueryResultEffect(data, isFetching, refresh, options?.onResult)
+
   return {
     academicYears: data?.data ?? null,
     error: isFetching ? null : (data?.error ?? null),
     isLoading: isFetching,
-    refresh: () => {
-      void refetch()
-    },
+    refresh,
   }
 }
 
-export function useAcademicYear(id?: string | null) {
+export function useAcademicYear(
+  id?: string | null,
+  options?: QueryHookOptions<AcademicYear>,
+) {
   const { data, isFetching, refetch } = useQuery({
     queryKey: [...ACADEMIC_YEARS_KEY, id],
     queryFn: () => getAcademicYearByIdQuery(httpClient, id!),
@@ -62,6 +75,8 @@ export function useAcademicYear(id?: string | null) {
   const refresh = useCallback(() => {
     void refetch()
   }, [refetch])
+
+  useQueryResultEffect(data, isFetching, refresh, options?.onResult)
 
   return {
     academicYear: data?.data ?? null,

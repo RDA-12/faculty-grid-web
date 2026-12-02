@@ -193,6 +193,40 @@ describe('TermsHook', () => {
         await waitFor(() => expect(result.current.error).toBeTruthy())
       })
     })
+
+    describe('onResult', () => {
+      it('should invoke onResult with data and refresh helper', async () => {
+        const onResult = vi.fn()
+        renderHook(() => useTerms(undefined, undefined, { onResult }))
+
+        await waitFor(() =>
+          expect(onResult).toHaveBeenCalledExactlyOnceWith(
+            { data: terms },
+            { refresh: expect.any(Function) },
+          ),
+        )
+      })
+
+      it('should invoke onResult with error and trigger refetch via helpers.refresh', async () => {
+        vi.mocked(getTermsQuery).mockResolvedValueOnce({
+          error: { status: 500, ...internalError.error },
+        })
+        const onResult = vi.fn()
+        renderHook(() => useTerms(undefined, undefined, { onResult }))
+
+        await waitFor(() =>
+          expect(onResult).toHaveBeenCalledWith(
+            { error: { status: 500, ...internalError.error } },
+            { refresh: expect.any(Function) },
+          ),
+        )
+
+        const helpers = onResult.mock.calls[0]?.[1]
+        helpers.refresh()
+
+        await waitFor(() => expect(getTermsQuery).toHaveBeenCalledTimes(2))
+      })
+    })
   })
 
   describe('useDeleteTerm', () => {
@@ -503,6 +537,33 @@ describe('TermsHook', () => {
       result.current.refresh()
 
       await waitFor(() => expect(getTermByIdQuery).toHaveBeenCalledTimes(2))
+    })
+
+    it('should invoke onResult on success and error, and not when id is undefined', async () => {
+      const onResultDisabled = vi.fn()
+      renderHook(() => useTerm(undefined, { onResult: onResultDisabled }))
+      expect(onResultDisabled).not.toHaveBeenCalled()
+
+      const onResultSuccess = vi.fn()
+      renderHook(() => useTerm('term-1', { onResult: onResultSuccess }))
+      await waitFor(() =>
+        expect(onResultSuccess).toHaveBeenCalledExactlyOnceWith(
+          { data: createdTerm },
+          { refresh: expect.any(Function) },
+        ),
+      )
+
+      vi.mocked(getTermByIdQuery).mockResolvedValueOnce({
+        error: { status: 500, ...internalError.error },
+      })
+      const onResultError = vi.fn()
+      renderHook(() => useTerm('term-2', { onResult: onResultError }))
+      await waitFor(() =>
+        expect(onResultError).toHaveBeenCalledExactlyOnceWith(
+          { error: { status: 500, ...internalError.error } },
+          { refresh: expect.any(Function) },
+        ),
+      )
     })
   })
 })

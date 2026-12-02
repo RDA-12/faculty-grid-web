@@ -23,7 +23,12 @@ import {
   type GetFunctionalTitlesQueryResult,
 } from './functional-titles.query'
 import httpClient from '../common/http-client/http-client.browser'
+import type { PaginatedData } from '../common/pagination'
 import type { ActionState } from '../common/types'
+import {
+  useQueryResultEffect,
+  type QueryHookOptions,
+} from '../common/use-query-result'
 import type { FunctionalTitle } from './functional-titles.types'
 
 const FUNCTIONAL_TITLES_KEY = ['functional-titles'] as const
@@ -31,6 +36,7 @@ const FUNCTIONAL_TITLES_KEY = ['functional-titles'] as const
 export function useFunctionalTitles(
   initialState?: GetFunctionalTitlesQueryResult,
   params?: FunctionalTitlesQueryParams,
+  options?: QueryHookOptions<PaginatedData<FunctionalTitle>>,
 ) {
   const { data, isFetching, refetch } = useQuery({
     queryKey: params
@@ -40,17 +46,24 @@ export function useFunctionalTitles(
     initialData: initialState,
   })
 
+  const refresh = () => {
+    void refetch()
+  }
+
+  useQueryResultEffect(data, isFetching, refresh, options?.onResult)
+
   return {
     functionalTitles: data?.data ?? null,
     error: isFetching ? null : (data?.error ?? null),
     isLoading: isFetching,
-    refresh: () => {
-      void refetch()
-    },
+    refresh,
   }
 }
 
-export function useFunctionalTitle(id?: string | null) {
+export function useFunctionalTitle(
+  id?: string | null,
+  options?: QueryHookOptions<FunctionalTitle>,
+) {
   const { data, isFetching, refetch } = useQuery({
     queryKey: [...FUNCTIONAL_TITLES_KEY, id],
     queryFn: () => getFunctionalTitleByIdQuery(httpClient, id!),
@@ -60,6 +73,8 @@ export function useFunctionalTitle(id?: string | null) {
   const refresh = useCallback(() => {
     void refetch()
   }, [refetch])
+
+  useQueryResultEffect(data, isFetching, refresh, options?.onResult)
 
   return {
     functionalTitle: data?.data ?? null,

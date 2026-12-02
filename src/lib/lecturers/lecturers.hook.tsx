@@ -21,7 +21,12 @@ import {
   type GetLecturersQueryResult,
 } from './lecturers.query'
 import httpClient from '../common/http-client/http-client.browser'
+import type { PaginatedData } from '../common/pagination'
 import type { ActionState } from '../common/types'
+import {
+  useQueryResultEffect,
+  type QueryHookOptions,
+} from '../common/use-query-result'
 import type { Lecturer } from './lecturer.types'
 
 const LECTURERS_KEY = ['lecturers'] as const
@@ -29,6 +34,7 @@ const LECTURERS_KEY = ['lecturers'] as const
 export function useLecturers(
   initialState?: GetLecturersQueryResult,
   params?: LecturersQueryParams,
+  options?: QueryHookOptions<PaginatedData<Lecturer>>,
 ) {
   const { data, isFetching, refetch } = useQuery({
     queryKey: params ? [...LECTURERS_KEY, params] : LECTURERS_KEY,
@@ -36,13 +42,17 @@ export function useLecturers(
     initialData: initialState,
   })
 
+  const refresh = () => {
+    void refetch()
+  }
+
+  useQueryResultEffect(data, isFetching, refresh, options?.onResult)
+
   return {
     lecturers: data?.data ?? null,
     error: isFetching ? null : (data?.error ?? null),
     isLoading: isFetching,
-    refresh: () => {
-      void refetch()
-    },
+    refresh,
   }
 }
 

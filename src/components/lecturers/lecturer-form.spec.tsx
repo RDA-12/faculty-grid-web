@@ -13,6 +13,7 @@ import {
   updateLecturerAction,
 } from '@/lib/lecturers/lecturers.action'
 import type { ActionState } from '@/lib/common/types'
+import { useQueryResultEffect } from '@/lib/common/use-query-result'
 import {
   AcademicDegree,
   EmploymentStatus,
@@ -466,10 +467,17 @@ describe('LecturerForm', () => {
 
       render(<LecturerForm initialData={initialData} />)
 
-      expect(useProgram).toHaveBeenCalledWith(initialData.programId)
-      expect(useRank).toHaveBeenCalledWith(initialData.rankId)
+      expect(useProgram).toHaveBeenCalledWith(
+        initialData.programId,
+        expect.objectContaining({ onResult: expect.any(Function) }),
+      )
+      expect(useRank).toHaveBeenCalledWith(
+        initialData.rankId,
+        expect.objectContaining({ onResult: expect.any(Function) }),
+      )
       expect(useFunctionalTitle).toHaveBeenCalledWith(
         initialData.functionalTitleId,
+        expect.objectContaining({ onResult: expect.any(Function) }),
       )
       expect(screen.getByLabelText(/nama lengkap/i)).toHaveValue(
         initialData.name,
@@ -532,15 +540,26 @@ describe('LecturerForm', () => {
 
     it('should show error toast with retry action when loading reference fails', async () => {
       const refreshMock = vi.fn()
-      vi.mocked(useProgram).mockReturnValue({
-        program: null,
+      const programErrorResult: ActionState<null, Program> = {
         error: {
           status: 500,
           title: 'Internal error',
           detail: 'Failed to load program',
         },
-        isLoading: false,
-        refresh: refreshMock,
+      }
+      vi.mocked(useProgram).mockImplementation((_id, options) => {
+        useQueryResultEffect(
+          programErrorResult,
+          false,
+          refreshMock,
+          options?.onResult,
+        )
+        return {
+          program: null,
+          error: programErrorResult.error!,
+          isLoading: false,
+          refresh: refreshMock,
+        }
       })
 
       render(<LecturerForm initialData={initialData} />)

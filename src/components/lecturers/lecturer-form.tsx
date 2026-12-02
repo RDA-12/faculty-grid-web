@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useForm, Controller, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import {
@@ -59,65 +59,62 @@ export default function LecturerForm({ initialData }: LecturerFormProps) {
     program: initialProgram,
     error: initialProgramError,
     isLoading: isLoadingInitialProgram,
-    refresh: refreshInitialProgram,
-  } = useProgram(initialData?.programId)
+  } = useProgram(initialData?.programId, {
+    onResult: (res, { refresh }) => {
+      if (!res.error) return
+      toast.error(res.error.title, {
+        description: res.error.detail,
+        duration: Infinity,
+        position: 'top-center',
+        action: {
+          label: 'Coba lagi',
+          onClick: () => {
+            refresh()
+          },
+        },
+      })
+    },
+  })
   const {
     rank: initialRank,
     error: initialRankError,
     isLoading: isLoadingInitialRank,
-    refresh: refreshInitialRank,
-  } = useRank(initialData?.rankId)
+  } = useRank(initialData?.rankId, {
+    onResult: (res, { refresh }) => {
+      if (!res.error) return
+      toast.error(res.error.title, {
+        description: res.error.detail,
+        duration: Infinity,
+        position: 'top-center',
+        action: {
+          label: 'Coba lagi',
+          onClick: () => {
+            refresh()
+          },
+        },
+      })
+    },
+  })
   const {
     functionalTitle: initialFunctionalTitle,
     error: initialFunctionalTitleError,
     isLoading: isLoadingInitialFunctionalTitle,
-    refresh: refreshInitialFunctionalTitle,
-  } = useFunctionalTitle(initialData?.functionalTitleId)
-
-  useEffect(() => {
-    if (!initialProgramError) return
-    toast.error(initialProgramError.title, {
-      description: initialProgramError.detail,
-      duration: Infinity,
-      position: 'top-center',
-      action: {
-        label: 'Coba lagi',
-        onClick: () => {
-          refreshInitialProgram()
+  } = useFunctionalTitle(initialData?.functionalTitleId, {
+    onResult: (res, { refresh }) => {
+      if (!res.error) return
+      toast.error(res.error.title, {
+        description: res.error.detail,
+        duration: Infinity,
+        position: 'top-center',
+        action: {
+          label: 'Coba lagi',
+          onClick: () => {
+            refresh()
+          },
         },
-      },
-    })
-  }, [initialProgramError, refreshInitialProgram])
-
-  useEffect(() => {
-    if (!initialRankError) return
-    toast.error(initialRankError.title, {
-      description: initialRankError.detail,
-      duration: Infinity,
-      position: 'top-center',
-      action: {
-        label: 'Coba lagi',
-        onClick: () => {
-          refreshInitialRank()
-        },
-      },
-    })
-  }, [initialRankError, refreshInitialRank])
-
-  useEffect(() => {
-    if (!initialFunctionalTitleError) return
-    toast.error(initialFunctionalTitleError.title, {
-      description: initialFunctionalTitleError.detail,
-      duration: Infinity,
-      position: 'top-center',
-      action: {
-        label: 'Coba lagi',
-        onClick: () => {
-          refreshInitialFunctionalTitle()
-        },
-      },
-    })
-  }, [initialFunctionalTitleError, refreshInitialFunctionalTitle])
+      })
+    },
+  })
 
   const { createLecturer, pendingCreation } = useCreateLecturer(
     (_args, data) => {

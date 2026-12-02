@@ -1,6 +1,5 @@
 'use client'
 
-import { useEffect } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { toast } from 'sonner'
@@ -36,23 +35,22 @@ export default function TermForm({ initialData }: TermFormProps) {
     academicYear: initialAcademicYear,
     error: initialAcademicYearError,
     isLoading: isLoadingInitialAcademicYear,
-    refresh: refreshInitialAcademicYear,
-  } = useAcademicYear(initialData.academicYearId)
-
-  useEffect(() => {
-    if (!initialAcademicYearError) return
-    toast.error(initialAcademicYearError.title, {
-      description: initialAcademicYearError.detail,
-      duration: Infinity,
-      position: 'top-center',
-      action: {
-        label: 'Coba lagi',
-        onClick: () => {
-          refreshInitialAcademicYear()
+  } = useAcademicYear(initialData.academicYearId, {
+    onResult: (res, { refresh }) => {
+      if (!res.error) return
+      toast.error(res.error.title, {
+        description: res.error.detail,
+        duration: Infinity,
+        position: 'top-center',
+        action: {
+          label: 'Coba lagi',
+          onClick: () => {
+            refresh()
+          },
         },
-      },
-    })
-  }, [initialAcademicYearError, refreshInitialAcademicYear])
+      })
+    },
+  })
 
   const { updateTerm, pendingUpdate } = useUpdateTerm((_args, res) => {
     if (res.error) {
