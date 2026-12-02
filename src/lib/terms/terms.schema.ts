@@ -1,4 +1,5 @@
 import z from 'zod'
+import { PaginationQuerySchema } from '../common/pagination'
 import { TermStatus } from './term.types'
 
 const dateStringSchema = z
@@ -46,3 +47,13 @@ export const CreateTermSchema = z
   )
 
 export type CreateTermRequest = z.infer<typeof CreateTermSchema>
+
+export const TermsQueryScheme = z
+  .object({
+    search: z.string().optional(),
+    academicYearId: z.string().optional(),
+    status: z.enum(TermStatus).optional(),
+  })
+  .and(PaginationQuerySchema)
+
+export type TermsQueryParams = z.input<typeof TermsQueryScheme>
