@@ -10,7 +10,10 @@ import type {
   CourseOfferingsQueryParams,
   CreateCourseOfferingRequest,
 } from './course-offerings.schema'
-import { createCourseOfferingAction } from './course-offerings.action'
+import {
+  createCourseOfferingAction,
+  deleteCourseOfferingAction,
+} from './course-offerings.action'
 import {
   getCourseOfferingsQuery,
   type GetCourseOfferingsQueryResult,
@@ -78,5 +81,42 @@ export function useCreateCourseOffering(
       mutation.mutate(args)
     },
     pendingCreation,
+  }
+}
+
+export function useDeleteCourseOffering(
+  onSettled?: (vars: CourseOffering, res: ActionState<string, boolean>) => void,
+) {
+  const queryClient = useQueryClient()
+  const mutationKey = ['delete-course-offering']
+
+  const mutation = useMutation({
+    mutationKey,
+    mutationFn: (courseOffering: CourseOffering) =>
+      deleteCourseOfferingAction(courseOffering.id),
+    onSettled: async (data, error, variables) => {
+      if (data && !data.error) {
+        await queryClient.invalidateQueries({ queryKey: COURSE_OFFERINGS_KEY })
+      }
+      if (!onSettled) return
+      if (data) onSettled(variables, data)
+      if (error) {
+        onSettled(variables, {
+          error: { status: 500, title: 'Internal error', detail: `${error}` },
+        })
+      }
+    },
+  })
+
+  const pendingDeletion = useMutationState({
+    filters: { mutationKey, status: 'pending' },
+    select: (m) => m.state.variables as CourseOffering,
+  })
+
+  return {
+    deleteCourseOffering: (courseOffering: CourseOffering) => {
+      mutation.mutate(courseOffering)
+    },
+    pendingDeletion,
   }
 }

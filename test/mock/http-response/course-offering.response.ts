@@ -7,7 +7,7 @@ import {
 } from './common.response'
 import type { CourseOffering } from '../../../src/lib/course-offerings/course-offering.types'
 
-type CourseOfferingEndpoint = '/course-offerings'
+type CourseOfferingEndpoint = '/course-offerings' | '/course-offerings/id'
 
 const courseOfferingResponse: HTTPEndpointResponseMock<
   CourseOfferingEndpoint,
@@ -49,6 +49,22 @@ const courseOfferingResponse: HTTPEndpointResponseMock<
           pageSize: 5,
           total: 5,
         },
+      },
+      401: {
+        status: 401,
+        error: {
+          title: 'Provided credential is invalid',
+          detail: 'Email/password/both is invalid. Please check again',
+        },
+      },
+      500: internalError,
+    },
+  },
+  '/course-offerings/id': {
+    DELETE: {
+      204: {
+        status: 204,
+        data: undefined,
       },
       401: {
         status: 401,

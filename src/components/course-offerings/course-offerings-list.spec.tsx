@@ -33,6 +33,7 @@ vi.mock('@/lib/course-offerings/course-offerings.query', () => ({
 }))
 vi.mock('@/lib/course-offerings/course-offerings.action', () => ({
   createCourseOfferingAction: vi.fn(),
+  deleteCourseOfferingAction: vi.fn(),
 }))
 
 describe('CourseOfferingsList', () => {

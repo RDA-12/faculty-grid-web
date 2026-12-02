@@ -2,12 +2,16 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   useCourseOfferings,
   useCreateCourseOffering,
+  useDeleteCourseOffering,
 } from './course-offerings.hook'
 import type { CourseOffering } from './course-offering.types'
 import { act, waitFor } from '@testing-library/react'
 import { internalError } from '../../../test/mock/http-response/common.response'
 import { renderHook } from '../../../test/rtl-helper'
-import { createCourseOfferingAction } from './course-offerings.action'
+import {
+  createCourseOfferingAction,
+  deleteCourseOfferingAction,
+} from './course-offerings.action'
 import {
   getCourseOfferingsQuery,
   type GetCourseOfferingsQueryResult,
@@ -45,6 +49,9 @@ vi.mock('./course-offerings.action', () => ({
       courseId: 'course-1',
       name: 'Kelas A',
     },
+  }),
+  deleteCourseOfferingAction: vi.fn().mockResolvedValue({
+    data: true,
   }),
 }))
 
@@ -276,6 +283,108 @@ describe('CourseOfferingsHook', () => {
       const { result } = renderHook(() => useCreateCourseOffering())
 
       result.current.createCourseOffering(createRequest)
+
+      await waitFor(() =>
+        expect(spy).toHaveBeenCalledWith({ queryKey: ['course-offerings'] }),
+      )
+    })
+  })
+
+  describe('useDeleteCourseOffering', () => {
+    const courseOffering: CourseOffering = {
+      id: 'id',
+      termId: 'term-1',
+      courseId: 'course-1',
+      name: 'Kelas A',
+    }
+
+    it('should call deleteCourseOfferingAction once', async () => {
+      const { result } = renderHook(() => useDeleteCourseOffering())
+
+      result.current.deleteCourseOffering(courseOffering)
+
+      await waitFor(() =>
+        expect(deleteCourseOfferingAction).toHaveBeenCalledExactlyOnceWith(
+          'id',
+        ),
+      )
+    })
+
+    it('should call onSettled when success', async () => {
+      const expectedData: ActionState<string, boolean> = {
+        data: true,
+      }
+      vi.mocked(deleteCourseOfferingAction).mockResolvedValueOnce(expectedData)
+      let receivedArgs: CourseOffering
+      let receivedData: ActionState<string, boolean>
+      const { result } = renderHook(() =>
+        useDeleteCourseOffering((args, data) => {
+          receivedArgs = args
+          receivedData = data
+        }),
+      )
+
+      result.current.deleteCourseOffering(courseOffering)
+
+      await waitFor(() => expect(receivedArgs).toStrictEqual(courseOffering))
+      await waitFor(() => expect(receivedData).toStrictEqual(expectedData))
+    })
+
+    it('should call onSettled when failed', async () => {
+      const expectedData: ActionState<string, boolean> = {
+        error: {
+          status: 500,
+          ...internalError.error,
+        },
+      }
+      vi.mocked(deleteCourseOfferingAction).mockResolvedValueOnce(expectedData)
+      let receivedData: ActionState<string, boolean>
+      const { result } = renderHook(() =>
+        useDeleteCourseOffering((_args, data) => {
+          receivedData = data
+        }),
+      )
+
+      result.current.deleteCourseOffering(courseOffering)
+
+      await waitFor(() => expect(receivedData).toStrictEqual(expectedData))
+    })
+
+    it('should track pendingDeletion while mutation is pending', async () => {
+      let resolve!: (v: ActionState<string, boolean>) => void
+      vi.mocked(deleteCourseOfferingAction).mockImplementationOnce(
+        () =>
+          new Promise((r) => {
+            resolve = r
+          }),
+      )
+
+      const { result } = renderHook(() => useDeleteCourseOffering())
+
+      expect(result.current.pendingDeletion).toStrictEqual([])
+
+      act(() => {
+        result.current.deleteCourseOffering(courseOffering)
+      })
+
+      await waitFor(() =>
+        expect(result.current.pendingDeletion).toStrictEqual([courseOffering]),
+      )
+
+      await act(async () => {
+        resolve({ data: true })
+      })
+
+      await waitFor(() =>
+        expect(result.current.pendingDeletion).toStrictEqual([]),
+      )
+    })
+
+    it('should invalidate course-offerings query when success', async () => {
+      const spy = vi.spyOn(queryClient, 'invalidateQueries')
+      const { result } = renderHook(() => useDeleteCourseOffering())
+
+      result.current.deleteCourseOffering(courseOffering)
 
       await waitFor(() =>
         expect(spy).toHaveBeenCalledWith({ queryKey: ['course-offerings'] }),
