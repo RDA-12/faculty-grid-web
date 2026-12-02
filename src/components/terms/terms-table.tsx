@@ -6,8 +6,10 @@ import { useDeleteTerm } from '@/lib/terms/terms.hook'
 import RowActions from '../common/row-actions'
 import { DataTable, type DefaultTableFeatures } from '../common/data-table'
 import { DeleteDialog, useDeleteDialog } from '../common/delete-dialog'
+import { UpdateDialog, useUpdateDialog } from '../common/update-dialog'
 import { useRef } from 'react'
 import { toast } from 'sonner'
+import TermForm from './term-form'
 
 const TERM_STATUS_LABELS: Record<TermStatus, string> = {
   [TermStatus.planned]: 'Direncanakan',
@@ -35,9 +37,11 @@ const columnHelper = createColumnHelper<DefaultTableFeatures, Term>()
 
 const createColumns = ({
   isDeleting,
+  onQuickUpdateClicked,
   onDeleteClicked,
 }: {
   isDeleting: (term: Term) => boolean
+  onQuickUpdateClicked?: (term: Term) => void
   onDeleteClicked?: (term: Term) => void
 }) =>
   columnHelper.columns([
@@ -78,6 +82,11 @@ const createColumns = ({
             detailHref={`/dashboard/terms/${row.original.id}`}
             isDeleting={isDeleting(row.original)}
             disableDelete={!canDelete}
+            onQuickUpdateClicked={() => {
+              if (onQuickUpdateClicked) {
+                onQuickUpdateClicked(row.original)
+              }
+            }}
             onDeleteClicked={() => {
               if (canDelete && onDeleteClicked) {
                 onDeleteClicked(row.original)
@@ -115,8 +124,13 @@ export default function TermsTable({ terms }: TermsTableProps) {
     },
   })
 
+  const termUpdateDialogController = useUpdateDialog<Term>()
+
   const columns = createColumns({
     isDeleting: (term) => pendingDeletion.includes(term),
+    onQuickUpdateClicked: (term) => {
+      termUpdateDialogController.open(term)
+    },
     onDeleteClicked: (term) => {
       termDeleteDialogController.open(term)
     },
@@ -130,6 +144,13 @@ export default function TermsTable({ terms }: TermsTableProps) {
         emptyMessage="Belum ada semester yang ditambahkan"
         testId="TermsTable"
       />
+
+      <UpdateDialog
+        controller={termUpdateDialogController}
+        title="Perbarui Semester"
+      >
+        {(term) => <TermForm initialData={term} />}
+      </UpdateDialog>
 
       <DeleteDialog
         controller={termDeleteDialogController}

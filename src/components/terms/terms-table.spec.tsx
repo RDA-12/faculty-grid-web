@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   act,
   render,
@@ -9,12 +9,26 @@ import {
 } from '../../../test/rtl-helper'
 import TermsTable from './terms-table'
 import { TermStatus, type Term } from '@/lib/terms/term.types'
-import { deleteTermAction } from '@/lib/terms/terms.action'
+import { deleteTermAction, updateTermAction } from '@/lib/terms/terms.action'
+import {
+  useAcademicYear,
+  useAcademicYears,
+} from '@/lib/academic-years/academic-years.hook'
+import {
+  AcademicYearStatus,
+  type AcademicYear,
+} from '@/lib/academic-years/academic-year.types'
 import type { ActionState } from '@/lib/common/types'
 import { internalError } from '../../../test/mock/http-response/common.response'
 
 vi.mock('@/lib/terms/terms.action', () => ({
+  updateTermAction: vi.fn(),
   deleteTermAction: vi.fn(),
+}))
+
+vi.mock('@/lib/academic-years/academic-years.hook', () => ({
+  useAcademicYears: vi.fn(),
+  useAcademicYear: vi.fn(),
 }))
 
 describe('TermsTable', () => {
@@ -50,6 +64,32 @@ describe('TermsTable', () => {
       status: TermStatus.archived,
     },
   ]
+
+  const initialAcademicYear: AcademicYear = {
+    id: 'ay-0',
+    name: '2025/2026',
+    startDate: '2025-08-01',
+    endDate: '2026-07-31',
+    status: AcademicYearStatus.planned,
+  }
+
+  beforeEach(() => {
+    vi.mocked(useAcademicYears).mockReturnValue({
+      academicYears: {
+        data: [initialAcademicYear],
+        pagination: { page: 1, pageSize: 10, total: 1 },
+      },
+      error: null,
+      isLoading: false,
+      refresh: vi.fn(),
+    })
+    vi.mocked(useAcademicYear).mockReturnValue({
+      academicYear: initialAcademicYear,
+      error: null,
+      isLoading: false,
+      refresh: vi.fn(),
+    })
+  })
 
   async function deleteTerm(user: UserEvent, term: Term) {
     await user.click(
@@ -136,7 +176,7 @@ describe('TermsTable', () => {
       }
     })
 
-    it('should enable delete item for planned term and disable it for active and archived terms', async () => {
+    it('should enable quick update for all statuses and enable delete item only for planned term', async () => {
       const { user } = render(<TermsTable terms={terms} />)
 
       // planned
@@ -145,6 +185,9 @@ describe('TermsTable', () => {
           name: new RegExp(terms[0]!.name, 'i'),
         }),
       )
+      expect(
+        screen.getByRole('menuitem', { name: /update cepat/i }),
+      ).not.toHaveAttribute('aria-disabled', 'true')
       expect(
         screen.getByRole('menuitem', { name: /hapus/i }),
       ).not.toHaveAttribute('aria-disabled', 'true')
@@ -156,6 +199,9 @@ describe('TermsTable', () => {
           name: new RegExp(terms[1]!.name, 'i'),
         }),
       )
+      expect(
+        screen.getByRole('menuitem', { name: /update cepat/i }),
+      ).not.toHaveAttribute('aria-disabled', 'true')
       expect(screen.getByRole('menuitem', { name: /hapus/i })).toHaveAttribute(
         'aria-disabled',
         'true',
@@ -168,6 +214,9 @@ describe('TermsTable', () => {
           name: new RegExp(terms[2]!.name, 'i'),
         }),
       )
+      expect(
+        screen.getByRole('menuitem', { name: /update cepat/i }),
+      ).not.toHaveAttribute('aria-disabled', 'true')
       expect(screen.getByRole('menuitem', { name: /hapus/i })).toHaveAttribute(
         'aria-disabled',
         'true',
@@ -176,6 +225,70 @@ describe('TermsTable', () => {
   })
 
   describe('Interactions', () => {
+    it('should open quick update dialog and call updateTermAction keeping dialog open', async () => {
+      const targetTerm = terms[2]! // archived status
+      const updatedTerm: Term = {
+        ...targetTerm,
+        name: 'Semester Pendek Revisi',
+      }
+      vi.mocked(updateTermAction).mockResolvedValueOnce({
+        data: updatedTerm,
+      })
+
+      const { user } = render(<TermsTable terms={terms} />)
+
+      await user.click(
+        screen.getByRole('button', {
+          name: new RegExp(targetTerm.name, 'i'),
+        }),
+      )
+      await user.click(screen.getByRole('menuitem', { name: /update cepat/i }))
+
+      const dialogEl = screen.getByRole('dialog', {
+        name: /perbarui semester/i,
+      })
+      await waitFor(() => expect(dialogEl).toBeVisible())
+
+      const comboboxEl = within(dialogEl).getByRole('combobox', {
+        name: 'Pilih tahun akademik',
+      })
+      expect(comboboxEl).toHaveValue('2025/2026')
+      expect(comboboxEl).toBeDisabled()
+
+      const nameInput = within(dialogEl).getByLabelText(/nama semester/i)
+      expect(nameInput).toHaveValue(targetTerm.name)
+
+      await user.clear(nameInput)
+      await user.type(nameInput, 'Semester Pendek Revisi')
+      await user.click(
+        within(dialogEl).getByRole('button', {
+          name: /perbarui semester/i,
+        }),
+      )
+
+      await waitFor(() =>
+        expect(updateTermAction).toHaveBeenCalledExactlyOnceWith(
+          targetTerm.id,
+          {
+            academicYearId: targetTerm.academicYearId,
+            name: 'Semester Pendek Revisi',
+            startDate: targetTerm.startDate,
+            endDate: targetTerm.endDate,
+            status: targetTerm.status,
+          },
+        ),
+      )
+
+      await waitFor(() =>
+        expect(
+          within(
+            screen.getByRole('region', { name: /notifications/i }),
+          ).getByText('Semester Pendek Revisi berhasil diperbarui'),
+        ).toBeVisible(),
+      )
+      expect(dialogEl).toBeVisible()
+    })
+
     it('should calls deleteTermAction when a planned term is deleted', async () => {
       const { user } = render(<TermsTable terms={terms} />)
 

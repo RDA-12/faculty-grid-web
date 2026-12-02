@@ -1,7 +1,12 @@
 import 'client-only'
 import { getLogger } from '../common/logger'
 import { ActionState, parseZodError } from '../common/types'
-import { CreateTermRequest, CreateTermSchema } from './terms.schema'
+import {
+  CreateTermRequest,
+  CreateTermSchema,
+  UpdateTermRequest,
+  UpdateTermSchema,
+} from './terms.schema'
 import { Term } from './term.types'
 import httpClient from '../common/http-client/http-client.browser'
 
@@ -62,5 +67,43 @@ export async function deleteTermAction(
   logger.debug('delete term success', { data: response.data })
   return {
     data: true,
+  }
+}
+
+export async function updateTermAction(
+  id: string,
+  args: UpdateTermRequest,
+): Promise<ActionState<UpdateTermRequest, Term>> {
+  const logger = getLogger('updateTermAction')
+
+  logger.debug('start parsing data', { id, args })
+  const parsedResult = UpdateTermSchema.safeParse({
+    academicYearId: args.academicYearId,
+    name: args.name,
+    startDate: args.startDate,
+    endDate: args.endDate,
+    status: args.status,
+  })
+  if (!parsedResult.success) {
+    logger.debug('parse failed', { issues: parsedResult.error.issues })
+    return parseZodError(parsedResult.error)
+  }
+  logger.debug('request parsed', { data: parsedResult.data })
+  const data = parsedResult.data
+
+  logger.debug('start updating term', { id })
+  const response = await httpClient.put<Term>(`/terms/${id}`, {
+    json: data,
+  })
+
+  if (response.error) {
+    logger.debug('update term failed', { error: response.error })
+    return {
+      error: { status: response.status, ...response.error },
+    }
+  }
+  logger.debug('term updated', { data: response.data })
+  return {
+    data: response.data,
   }
 }

@@ -8,9 +8,9 @@ import {
 } from '@tanstack/react-query'
 import type { ActionState } from '../common/types'
 import type { Term } from './term.types'
-import { deleteTermAction } from './terms.action'
+import { deleteTermAction, updateTermAction } from './terms.action'
 import { getTermsQuery, type GetTermsQueryResult } from './terms.query'
-import type { TermsQueryParams } from './terms.schema'
+import type { TermsQueryParams, UpdateTermRequest } from './terms.schema'
 import httpClient from '../common/http-client/http-client.browser'
 
 const TERMS_KEY = ['terms'] as const
@@ -68,5 +68,50 @@ export function useDeleteTerm(
       mutation.mutate(term)
     },
     pendingDeletion,
+  }
+}
+
+export type UpdateTermVariables = {
+  id: string
+  data: UpdateTermRequest
+}
+
+export function useUpdateTerm(
+  onSettled?: (
+    vars: UpdateTermVariables,
+    res: ActionState<UpdateTermRequest, Term>,
+  ) => void,
+) {
+  const queryClient = useQueryClient()
+  const mutationKey = ['update-term']
+
+  const mutation = useMutation({
+    mutationKey,
+    mutationFn: ({ id, data }: UpdateTermVariables) =>
+      updateTermAction(id, data),
+    onSettled: async (data, error, variables) => {
+      if (data && !data.error) {
+        await queryClient.invalidateQueries({ queryKey: TERMS_KEY })
+      }
+      if (!onSettled) return
+      if (data) onSettled(variables, data)
+      if (error) {
+        onSettled(variables, {
+          error: { status: 500, title: 'Internal error', detail: `${error}` },
+        })
+      }
+    },
+  })
+
+  const pendingUpdate = useMutationState({
+    filters: { mutationKey, status: 'pending' },
+    select: (m) => m.state.variables as UpdateTermVariables,
+  })
+
+  return {
+    updateTerm: (id: string, data: UpdateTermRequest) => {
+      mutation.mutate({ id, data })
+    },
+    pendingUpdate,
   }
 }

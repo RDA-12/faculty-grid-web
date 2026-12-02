@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { useDeleteTerm, useTerms } from './terms.hook'
+import {
+  useDeleteTerm,
+  useTerms,
+  useUpdateTerm,
+  type UpdateTermVariables,
+} from './terms.hook'
 import { TermStatus, type Term } from './term.types'
 import { act, waitFor } from '@testing-library/react'
 import {
@@ -7,10 +12,11 @@ import {
   internalError,
 } from '../../../test/mock/http-response/common.response'
 import { renderHook } from '../../../test/rtl-helper'
-import { deleteTermAction } from './terms.action'
+import { deleteTermAction, updateTermAction } from './terms.action'
 import type { ActionState } from '../common/types'
 import { getTermsQuery, type GetTermsQueryResult } from './terms.query'
 import type { PaginatedData } from '../common/pagination'
+import type { UpdateTermRequest } from './terms.schema'
 import { queryClient } from '../common/query-client'
 
 const createdTerm: Term = {
@@ -47,6 +53,16 @@ vi.mock('./terms.query', () => ({
 vi.mock('./terms.action', () => ({
   deleteTermAction: vi.fn().mockResolvedValue({
     data: true,
+  }),
+  updateTermAction: vi.fn().mockResolvedValue({
+    data: {
+      id: 'term-1',
+      academicYearId: 'ay-1',
+      name: 'Semester Ganjil',
+      startDate: '2026-08-01',
+      endDate: '2026-12-31',
+      status: 'active',
+    },
   }),
 }))
 
@@ -278,6 +294,149 @@ describe('TermsHook', () => {
       )
 
       result.current.deleteTerm(createdTerm)
+
+      await waitFor(() => expect(settled).toBe(true))
+      expect(spy).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('useUpdateTerm', () => {
+    const updateRequest: UpdateTermRequest = {
+      academicYearId: 'ay-1',
+      name: 'Semester Ganjil',
+      startDate: '2026-08-01',
+      endDate: '2026-12-31',
+      status: TermStatus.active,
+    }
+    const updatedTerm: Term = {
+      id: 'term-1',
+      ...updateRequest,
+    }
+
+    it('should call updateTermAction once', async () => {
+      const { result } = renderHook(() => useUpdateTerm())
+
+      result.current.updateTerm('term-1', updateRequest)
+
+      await waitFor(() =>
+        expect(updateTermAction).toHaveBeenCalledExactlyOnceWith(
+          'term-1',
+          updateRequest,
+        ),
+      )
+    })
+
+    it('should call onSettled with variables and data when update succeeds', async () => {
+      const expectedArgs: UpdateTermVariables = {
+        id: 'term-1',
+        data: updateRequest,
+      }
+      const expectedData: ActionState<UpdateTermRequest, Term> = {
+        data: updatedTerm,
+      }
+      let receivedArgs: UpdateTermVariables | undefined
+      let receivedData: ActionState<UpdateTermRequest, Term> | undefined
+
+      const { result } = renderHook(() =>
+        useUpdateTerm((args, data) => {
+          receivedArgs = args
+          receivedData = data
+        }),
+      )
+
+      result.current.updateTerm('term-1', updateRequest)
+
+      await waitFor(() => expect(receivedArgs).toStrictEqual(expectedArgs))
+      await waitFor(() => expect(receivedData).toStrictEqual(expectedData))
+    })
+
+    it('should call onSettled with variables and error when update fails', async () => {
+      const expectedArgs: UpdateTermVariables = {
+        id: 'term-1',
+        data: updateRequest,
+      }
+      const expectedData: ActionState<UpdateTermRequest, Term> = {
+        error: {
+          status: 500,
+          ...internalError.error,
+        },
+      }
+      vi.mocked(updateTermAction).mockResolvedValueOnce(expectedData)
+
+      let receivedArgs: UpdateTermVariables | undefined
+      let receivedData: ActionState<UpdateTermRequest, Term> | undefined
+
+      const { result } = renderHook(() =>
+        useUpdateTerm((args, data) => {
+          receivedArgs = args
+          receivedData = data
+        }),
+      )
+
+      result.current.updateTerm('term-1', updateRequest)
+
+      await waitFor(() => expect(receivedArgs).toStrictEqual(expectedArgs))
+      await waitFor(() => expect(receivedData).toStrictEqual(expectedData))
+    })
+
+    it('should track pendingUpdate while mutation is pending', async () => {
+      let resolve!: (v: ActionState<UpdateTermRequest, Term>) => void
+      vi.mocked(updateTermAction).mockImplementationOnce(
+        () =>
+          new Promise((r) => {
+            resolve = r
+          }),
+      )
+
+      const { result } = renderHook(() => useUpdateTerm())
+
+      expect(result.current.pendingUpdate).toStrictEqual([])
+
+      await act(async () => {
+        result.current.updateTerm('term-1', updateRequest)
+      })
+
+      await waitFor(() =>
+        expect(result.current.pendingUpdate).toStrictEqual([
+          { id: 'term-1', data: updateRequest },
+        ]),
+      )
+
+      await act(async () => {
+        resolve({ data: updatedTerm })
+      })
+
+      await waitFor(() =>
+        expect(result.current.pendingUpdate).toStrictEqual([]),
+      )
+    })
+
+    it('should invalidate terms query when update succeeds', async () => {
+      const spy = vi.spyOn(queryClient, 'invalidateQueries')
+
+      const { result } = renderHook(() => useUpdateTerm())
+
+      result.current.updateTerm('term-1', updateRequest)
+
+      await waitFor(() =>
+        expect(spy).toHaveBeenCalledWith({ queryKey: ['terms'] }),
+      )
+    })
+
+    it('should not invalidate queries when update fails', async () => {
+      vi.mocked(updateTermAction).mockResolvedValueOnce({
+        error: { status: 409, ...conflictError.error },
+      })
+      const spy = vi.spyOn(queryClient, 'invalidateQueries')
+
+      let settled = false
+      const { result } = renderHook(() =>
+        useUpdateTerm(() => {
+          settled = true
+        }),
+      )
+
+      result.current.updateTerm('term-1', updateRequest)
 
       await waitFor(() => expect(settled).toBe(true))
       expect(spy).not.toHaveBeenCalled()

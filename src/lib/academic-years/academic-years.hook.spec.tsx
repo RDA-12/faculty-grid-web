@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  useAcademicYear,
   useAcademicYears,
   useCreateAcademicYear,
   useDeleteAcademicYear,
@@ -23,6 +24,7 @@ import {
 } from './academic-years.action'
 import type { ActionState } from '../common/types'
 import {
+  getAcademicYearByIdQuery,
   getAcademicYearsQuery,
   type GetAcademicYearsQueryResult,
 } from './academic-years.query'
@@ -75,6 +77,15 @@ vi.mock('./academic-years.query', () => ({
         page: 1,
         pageSize: 10,
       },
+    },
+  }),
+  getAcademicYearByIdQuery: vi.fn().mockResolvedValue({
+    data: {
+      id: 'ay-1',
+      name: '2026/2027',
+      startDate: '2026-08-01',
+      endDate: '2027-07-31',
+      status: 'planned',
     },
   }),
 }))
@@ -772,6 +783,56 @@ describe('AcademicYearsHook', () => {
 
       await waitFor(() => expect(settled).toBe(true))
       expect(spy).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('useAcademicYear', () => {
+    it('should not run query when id is undefined or null', () => {
+      const { result: r1 } = renderHook(() => useAcademicYear(undefined))
+      expect(r1.current.academicYear).toBeNull()
+      expect(getAcademicYearByIdQuery).not.toHaveBeenCalled()
+
+      const { result: r2 } = renderHook(() => useAcademicYear(null))
+      expect(r2.current.academicYear).toBeNull()
+      expect(getAcademicYearByIdQuery).not.toHaveBeenCalled()
+    })
+
+    it('should fetch academic year when id is provided', async () => {
+      const { result } = renderHook(() => useAcademicYear('ay-1'))
+
+      expect(getAcademicYearByIdQuery).toHaveBeenCalledExactlyOnceWith(
+        expect.anything(),
+        'ay-1',
+      )
+      await waitFor(() =>
+        expect(result.current.academicYear).toStrictEqual(createdAcademicYear),
+      )
+    })
+
+    it('should set error when getAcademicYearByIdQuery fails', async () => {
+      vi.mocked(getAcademicYearByIdQuery).mockResolvedValueOnce({
+        error: { status: 500, ...internalError.error },
+      })
+
+      const { result } = renderHook(() => useAcademicYear('ay-1'))
+
+      await waitFor(() =>
+        expect(result.current.error).toStrictEqual({
+          status: 500,
+          ...internalError.error,
+        }),
+      )
+    })
+
+    it('should refetch when refresh is invoked', async () => {
+      const { result } = renderHook(() => useAcademicYear('ay-1'))
+      await waitFor(() => expect(result.current.academicYear).toBeTruthy())
+
+      result.current.refresh()
+
+      await waitFor(() =>
+        expect(getAcademicYearByIdQuery).toHaveBeenCalledTimes(2),
+      )
     })
   })
 })

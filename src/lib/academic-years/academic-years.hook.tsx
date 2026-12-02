@@ -1,5 +1,6 @@
 'use client'
 
+import { useCallback } from 'react'
 import {
   useMutation,
   useMutationState,
@@ -14,6 +15,7 @@ import {
   updateAcademicYearAction,
 } from './academic-years.action'
 import {
+  getAcademicYearByIdQuery,
   getAcademicYearsQuery,
   type GetAcademicYearsQueryResult,
 } from './academic-years.query'
@@ -47,6 +49,25 @@ export function useAcademicYears(
     refresh: () => {
       void refetch()
     },
+  }
+}
+
+export function useAcademicYear(id?: string | null) {
+  const { data, isFetching, refetch } = useQuery({
+    queryKey: [...ACADEMIC_YEARS_KEY, id],
+    queryFn: () => getAcademicYearByIdQuery(httpClient, id!),
+    enabled: Boolean(id),
+  })
+
+  const refresh = useCallback(() => {
+    void refetch()
+  }, [refetch])
+
+  return {
+    academicYear: data?.data ?? null,
+    error: isFetching ? null : (data?.error ?? null),
+    isLoading: isFetching,
+    refresh,
   }
 }
 

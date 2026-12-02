@@ -48,6 +48,10 @@ export const CreateTermSchema = z
 
 export type CreateTermRequest = z.infer<typeof CreateTermSchema>
 
+export const UpdateTermSchema = CreateTermSchema
+
+export type UpdateTermRequest = z.infer<typeof UpdateTermSchema>
+
 export const TermsQueryScheme = z
   .object({
     search: z.string().optional(),

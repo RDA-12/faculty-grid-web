@@ -36,3 +36,31 @@ export async function getAcademicYearsQuery(
     data: { data: response.data ?? [], pagination: response.pagination! },
   }
 }
+
+export type GetAcademicYearByIdQueryResult = ActionState<null, AcademicYear>
+
+export async function getAcademicYearByIdQuery(
+  httpClient: HTTPClient,
+  id: string,
+): Promise<GetAcademicYearByIdQueryResult> {
+  const logger = getLogger('getAcademicYearByIdQuery')
+
+  logger.debug('start get academic year by id', { id })
+  const response = await httpClient.get<AcademicYear>(
+    `/academic-years/${id}`,
+    {},
+  )
+  if (response.error) {
+    logger.debug('get academic year by id failed', { error: response.error })
+    return {
+      error: {
+        status: response.status,
+        ...response.error,
+      },
+    }
+  }
+  logger.debug('get academic year by id success', { data: response.data })
+  return {
+    data: response.data,
+  }
+}
