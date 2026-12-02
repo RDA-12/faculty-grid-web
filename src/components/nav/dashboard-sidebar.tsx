@@ -17,6 +17,7 @@ import {
 } from '../ui/sidebar'
 import {
   BadgeCheck,
+  BookOpen,
   BookText,
   Building,
   BuildingComplex,
@@ -131,6 +132,11 @@ const groups: MenuGroup[] = [
         icon: CalendarCheck,
         label: 'Semester Akademik',
         href: '/dashboard/terms',
+      },
+      {
+        icon: BookOpen,
+        label: 'Kelas Perkuliahan',
+        href: '/dashboard/course-offerings',
       },
     ],
   },
