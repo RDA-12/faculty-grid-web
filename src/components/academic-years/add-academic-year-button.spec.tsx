@@ -4,6 +4,7 @@ import AddAcademicYearButton from './add-academic-year-button'
 
 vi.mock('@/lib/academic-years/academic-years.action', () => ({
   createAcademicYearAction: vi.fn(),
+  updateAcademicYearAction: vi.fn(),
 }))
 
 vi.mock('@/lib/terms/terms.action', () => ({

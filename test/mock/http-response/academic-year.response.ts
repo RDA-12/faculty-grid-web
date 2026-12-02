@@ -3,6 +3,7 @@ import {
   HTTPMethod,
   HTTPStatus,
   internalError,
+  notFoundError,
   safeGetResponse,
 } from './common.response'
 import {
@@ -74,6 +75,35 @@ const academicYearResponse: HTTPEndpointResponseMock<
     },
   },
   '/academic-years/id': {
+    PUT: {
+      200: {
+        status: 200,
+        data: {
+          id: '01a2029d-5106-7e9e-9f28-f108b95c930c',
+          name: '2026/2027',
+          startDate: '2026-08-01',
+          endDate: '2027-07-31',
+          status: AcademicYearStatus.active,
+        },
+      },
+      401: {
+        status: 401,
+        error: {
+          title: 'Provided credential is invalid',
+          detail: 'Email/password/both is invalid. Please check again',
+        },
+      },
+      404: notFoundError,
+      409: {
+        status: 409,
+        error: {
+          title: 'Tahun akademik aktif sudah ada',
+          detail:
+            'Tidak dapat mengaktifkan lebih dari satu tahun akademik secara bersamaan',
+        },
+      },
+      500: internalError,
+    },
     DELETE: {
       204: {
         status: 204,

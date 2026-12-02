@@ -27,6 +27,10 @@ export const CreateAcademicYearSchema = z
 
 export type CreateAcademicYearRequest = z.infer<typeof CreateAcademicYearSchema>
 
+export const UpdateAcademicYearSchema = CreateAcademicYearSchema
+
+export type UpdateAcademicYearRequest = z.infer<typeof UpdateAcademicYearSchema>
+
 export const CreateAcademicYearFormSchema = z
   .object({
     name: z

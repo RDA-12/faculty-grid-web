@@ -9,8 +9,10 @@ import { useDeleteAcademicYear } from '@/lib/academic-years/academic-years.hook'
 import RowActions from '../common/row-actions'
 import { DataTable, type DefaultTableFeatures } from '../common/data-table'
 import { DeleteDialog, useDeleteDialog } from '../common/delete-dialog'
+import { UpdateDialog, useUpdateDialog } from '../common/update-dialog'
 import { useRef } from 'react'
 import { toast } from 'sonner'
+import AcademicYearForm from './academic-year-form'
 
 const ACADEMIC_YEAR_STATUS_LABELS: Record<AcademicYearStatus, string> = {
   [AcademicYearStatus.planned]: 'Direncanakan',
@@ -38,9 +40,11 @@ const columnHelper = createColumnHelper<DefaultTableFeatures, AcademicYear>()
 
 const createColumns = ({
   isDeleting,
+  onQuickUpdateClicked,
   onDeleteClicked,
 }: {
   isDeleting: (academicYear: AcademicYear) => boolean
+  onQuickUpdateClicked?: (academicYear: AcademicYear) => void
   onDeleteClicked?: (academicYear: AcademicYear) => void
 }) =>
   columnHelper.columns([
@@ -81,6 +85,11 @@ const createColumns = ({
             detailHref={`/dashboard/academic-years/${row.original.id}`}
             isDeleting={isDeleting(row.original)}
             disableDelete={!canDelete}
+            onQuickUpdateClicked={() => {
+              if (onQuickUpdateClicked) {
+                onQuickUpdateClicked(row.original)
+              }
+            }}
             onDeleteClicked={() => {
               if (canDelete && onDeleteClicked) {
                 onDeleteClicked(row.original)
@@ -122,8 +131,13 @@ export default function AcademicYearsTable({
     },
   })
 
+  const academicYearUpdateDialogController = useUpdateDialog<AcademicYear>()
+
   const columns = createColumns({
     isDeleting: (academicYear) => pendingDeletion.includes(academicYear),
+    onQuickUpdateClicked: (academicYear) => {
+      academicYearUpdateDialogController.open(academicYear)
+    },
     onDeleteClicked: (academicYear) => {
       academicYearDeleteDialogController.open(academicYear)
     },
@@ -137,6 +151,13 @@ export default function AcademicYearsTable({
         emptyMessage="Belum ada tahun akademik yang ditambahkan"
         testId="AcademicYearsTable"
       />
+
+      <UpdateDialog
+        controller={academicYearUpdateDialogController}
+        title="Perbarui Tahun Akademik"
+      >
+        {(academicYear) => <AcademicYearForm initialData={academicYear} />}
+      </UpdateDialog>
 
       <DeleteDialog
         controller={academicYearDeleteDialogController}

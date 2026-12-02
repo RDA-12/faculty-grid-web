@@ -11,6 +11,7 @@ import type { AcademicYear } from './academic-year.types'
 import {
   createAcademicYearAction,
   deleteAcademicYearAction,
+  updateAcademicYearAction,
 } from './academic-years.action'
 import {
   getAcademicYearsQuery,
@@ -19,6 +20,7 @@ import {
 import type {
   AcademicYearsQueryParams,
   CreateAcademicYearRequest,
+  UpdateAcademicYearRequest,
 } from './academic-years.schema'
 import httpClient from '../common/http-client/http-client.browser'
 import type { Term } from '../terms/term.types'
@@ -185,5 +187,50 @@ export function useDeleteAcademicYear(
       mutation.mutate(academicYear)
     },
     pendingDeletion,
+  }
+}
+
+export type UpdateAcademicYearVariables = {
+  id: string
+  data: UpdateAcademicYearRequest
+}
+
+export function useUpdateAcademicYear(
+  onSettled?: (
+    vars: UpdateAcademicYearVariables,
+    res: ActionState<UpdateAcademicYearRequest, AcademicYear>,
+  ) => void,
+) {
+  const queryClient = useQueryClient()
+  const mutationKey = ['update-academic-year']
+
+  const mutation = useMutation({
+    mutationKey,
+    mutationFn: ({ id, data }: UpdateAcademicYearVariables) =>
+      updateAcademicYearAction(id, data),
+    onSettled: async (data, error, variables) => {
+      if (data && !data.error) {
+        await queryClient.invalidateQueries({ queryKey: ACADEMIC_YEARS_KEY })
+      }
+      if (!onSettled) return
+      if (data) onSettled(variables, data)
+      if (error) {
+        onSettled(variables, {
+          error: { status: 500, title: 'Internal error', detail: `${error}` },
+        })
+      }
+    },
+  })
+
+  const pendingUpdate = useMutationState({
+    filters: { mutationKey, status: 'pending' },
+    select: (m) => m.state.variables as UpdateAcademicYearVariables,
+  })
+
+  return {
+    updateAcademicYear: (id: string, data: UpdateAcademicYearRequest) => {
+      mutation.mutate({ id, data })
+    },
+    pendingUpdate,
   }
 }

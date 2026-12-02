@@ -3,8 +3,10 @@ import {
   useAcademicYears,
   useCreateAcademicYear,
   useDeleteAcademicYear,
+  useUpdateAcademicYear,
   type CreateAcademicYearResult,
   type CreateAcademicYearVariables,
+  type UpdateAcademicYearVariables,
 } from './academic-years.hook'
 import { AcademicYearStatus, type AcademicYear } from './academic-year.types'
 import { TermStatus, type Term } from '../terms/term.types'
@@ -17,6 +19,7 @@ import { renderHook } from '../../../test/rtl-helper'
 import {
   createAcademicYearAction,
   deleteAcademicYearAction,
+  updateAcademicYearAction,
 } from './academic-years.action'
 import type { ActionState } from '../common/types'
 import {
@@ -25,6 +28,7 @@ import {
 } from './academic-years.query'
 import { createTermAction } from '../terms/terms.action'
 import type { CreateTermInput } from '../terms/terms.schema'
+import type { UpdateAcademicYearRequest } from './academic-years.schema'
 import type { PaginatedData } from '../common/pagination'
 import { queryClient } from '../common/query-client'
 
@@ -87,6 +91,15 @@ vi.mock('./academic-years.action', () => ({
   }),
   deleteAcademicYearAction: vi.fn().mockResolvedValue({
     data: true,
+  }),
+  updateAcademicYearAction: vi.fn().mockResolvedValue({
+    data: {
+      id: 'ay-1',
+      name: '2026/2027',
+      startDate: '2026-08-01',
+      endDate: '2027-07-31',
+      status: 'active',
+    },
   }),
 }))
 
@@ -608,6 +621,154 @@ describe('AcademicYearsHook', () => {
       )
 
       result.current.deleteAcademicYear(createdAcademicYear)
+
+      await waitFor(() => expect(settled).toBe(true))
+      expect(spy).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('useUpdateAcademicYear', () => {
+    const updateRequest: UpdateAcademicYearRequest = {
+      name: '2026/2027',
+      startDate: '2026-08-01',
+      endDate: '2027-07-31',
+      status: AcademicYearStatus.active,
+    }
+    const updatedAcademicYear: AcademicYear = {
+      id: 'ay-1',
+      ...updateRequest,
+    }
+
+    it('should call updateAcademicYearAction once', async () => {
+      const { result } = renderHook(() => useUpdateAcademicYear())
+
+      result.current.updateAcademicYear('ay-1', updateRequest)
+
+      await waitFor(() =>
+        expect(updateAcademicYearAction).toHaveBeenCalledExactlyOnceWith(
+          'ay-1',
+          updateRequest,
+        ),
+      )
+    })
+
+    it('should call onSettled with variables and data when update succeeds', async () => {
+      const expectedArgs: UpdateAcademicYearVariables = {
+        id: 'ay-1',
+        data: updateRequest,
+      }
+      const expectedData: ActionState<UpdateAcademicYearRequest, AcademicYear> =
+        {
+          data: updatedAcademicYear,
+        }
+      let receivedArgs: UpdateAcademicYearVariables | undefined
+      let receivedData:
+        ActionState<UpdateAcademicYearRequest, AcademicYear> | undefined
+
+      const { result } = renderHook(() =>
+        useUpdateAcademicYear((args, data) => {
+          receivedArgs = args
+          receivedData = data
+        }),
+      )
+
+      result.current.updateAcademicYear('ay-1', updateRequest)
+
+      await waitFor(() => expect(receivedArgs).toStrictEqual(expectedArgs))
+      await waitFor(() => expect(receivedData).toStrictEqual(expectedData))
+    })
+
+    it('should call onSettled with variables and error when update fails', async () => {
+      const expectedArgs: UpdateAcademicYearVariables = {
+        id: 'ay-1',
+        data: updateRequest,
+      }
+      const expectedData: ActionState<UpdateAcademicYearRequest, AcademicYear> =
+        {
+          error: {
+            status: 500,
+            ...internalError.error,
+          },
+        }
+      vi.mocked(updateAcademicYearAction).mockResolvedValueOnce(expectedData)
+
+      let receivedArgs: UpdateAcademicYearVariables | undefined
+      let receivedData:
+        ActionState<UpdateAcademicYearRequest, AcademicYear> | undefined
+
+      const { result } = renderHook(() =>
+        useUpdateAcademicYear((args, data) => {
+          receivedArgs = args
+          receivedData = data
+        }),
+      )
+
+      result.current.updateAcademicYear('ay-1', updateRequest)
+
+      await waitFor(() => expect(receivedArgs).toStrictEqual(expectedArgs))
+      await waitFor(() => expect(receivedData).toStrictEqual(expectedData))
+    })
+
+    it('should track pendingUpdate while mutation is pending', async () => {
+      let resolve!: (
+        v: ActionState<UpdateAcademicYearRequest, AcademicYear>,
+      ) => void
+      vi.mocked(updateAcademicYearAction).mockImplementationOnce(
+        () =>
+          new Promise((r) => {
+            resolve = r
+          }),
+      )
+
+      const { result } = renderHook(() => useUpdateAcademicYear())
+
+      expect(result.current.pendingUpdate).toStrictEqual([])
+
+      await act(async () => {
+        result.current.updateAcademicYear('ay-1', updateRequest)
+      })
+
+      await waitFor(() =>
+        expect(result.current.pendingUpdate).toStrictEqual([
+          { id: 'ay-1', data: updateRequest },
+        ]),
+      )
+
+      await act(async () => {
+        resolve({ data: updatedAcademicYear })
+      })
+
+      await waitFor(() =>
+        expect(result.current.pendingUpdate).toStrictEqual([]),
+      )
+    })
+
+    it('should invalidate academic-years query when update succeeds', async () => {
+      const spy = vi.spyOn(queryClient, 'invalidateQueries')
+
+      const { result } = renderHook(() => useUpdateAcademicYear())
+
+      result.current.updateAcademicYear('ay-1', updateRequest)
+
+      await waitFor(() =>
+        expect(spy).toHaveBeenCalledWith({ queryKey: ['academic-years'] }),
+      )
+    })
+
+    it('should not invalidate queries when update fails', async () => {
+      vi.mocked(updateAcademicYearAction).mockResolvedValueOnce({
+        error: { status: 409, ...conflictError.error },
+      })
+      const spy = vi.spyOn(queryClient, 'invalidateQueries')
+
+      let settled = false
+      const { result } = renderHook(() =>
+        useUpdateAcademicYear(() => {
+          settled = true
+        }),
+      )
+
+      result.current.updateAcademicYear('ay-1', updateRequest)
 
       await waitFor(() => expect(settled).toBe(true))
       expect(spy).not.toHaveBeenCalled()

@@ -12,11 +12,16 @@ import {
   AcademicYearStatus,
   type AcademicYear,
 } from '@/lib/academic-years/academic-year.types'
-import { deleteAcademicYearAction } from '@/lib/academic-years/academic-years.action'
+import {
+  deleteAcademicYearAction,
+  updateAcademicYearAction,
+} from '@/lib/academic-years/academic-years.action'
 import type { ActionState } from '@/lib/common/types'
 import { internalError } from '../../../test/mock/http-response/common.response'
 
 vi.mock('@/lib/academic-years/academic-years.action', () => ({
+  createAcademicYearAction: vi.fn(),
+  updateAcademicYearAction: vi.fn(),
   deleteAcademicYearAction: vi.fn(),
 }))
 
@@ -169,6 +174,74 @@ describe('AcademicYearsTable', () => {
   })
 
   describe('Interactions', () => {
+    it('should open quick update dialog and call updateAcademicYearAction keeping dialog open', async () => {
+      const targetYear = academicYears[2]! // archived status
+      const updatedYear: AcademicYear = {
+        ...targetYear,
+        name: '2027/2028 Revisi',
+      }
+      vi.mocked(updateAcademicYearAction).mockResolvedValueOnce({
+        data: updatedYear,
+      })
+
+      const { user } = render(
+        <AcademicYearsTable academicYears={academicYears} />,
+      )
+
+      await user.click(
+        screen.getByRole('button', {
+          name: new RegExp(targetYear.name, 'i'),
+        }),
+      )
+      await user.click(screen.getByRole('menuitem', { name: /update cepat/i }))
+
+      const dialogEl = screen.getByRole('dialog', {
+        name: /perbarui tahun akademik/i,
+      })
+      await waitFor(() => expect(dialogEl).toBeVisible())
+
+      const nameInput = within(dialogEl).getByLabelText(/nama tahun akademik/i)
+      expect(nameInput).toHaveValue(targetYear.name)
+      expect(within(dialogEl).getByLabelText('Tanggal Mulai')).toHaveValue(
+        targetYear.startDate,
+      )
+      expect(within(dialogEl).getByLabelText('Tanggal Selesai')).toHaveValue(
+        targetYear.endDate,
+      )
+      expect(
+        within(dialogEl).queryByText('Semester (Opsional)'),
+      ).not.toBeInTheDocument()
+
+      await user.clear(nameInput)
+      await user.type(nameInput, '2027/2028 Revisi')
+      await user.click(
+        within(dialogEl).getByRole('button', {
+          name: /perbarui tahun akademik/i,
+        }),
+      )
+
+      await waitFor(() =>
+        expect(updateAcademicYearAction).toHaveBeenCalledExactlyOnceWith(
+          targetYear.id,
+          {
+            name: '2027/2028 Revisi',
+            startDate: targetYear.startDate,
+            endDate: targetYear.endDate,
+            status: targetYear.status,
+          },
+        ),
+      )
+
+      await waitFor(() =>
+        expect(
+          within(
+            screen.getByRole('region', { name: /notifications/i }),
+          ).getByText('2027/2028 Revisi berhasil diperbarui'),
+        ).toBeVisible(),
+      )
+      expect(dialogEl).toBeVisible()
+    })
+
     it('should calls deleteAcademicYearAction when a planned academic year is deleted', async () => {
       const { user } = render(
         <AcademicYearsTable academicYears={academicYears} />,

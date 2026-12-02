@@ -23,20 +23,33 @@ import {
   TableHeader,
   TableRow,
 } from '../ui/table'
-import { useCreateAcademicYear } from '@/lib/academic-years/academic-years.hook'
+import {
+  useCreateAcademicYear,
+  useUpdateAcademicYear,
+} from '@/lib/academic-years/academic-years.hook'
 import {
   CreateAcademicYearFormSchema,
   type CreateAcademicYearFormValues,
 } from '@/lib/academic-years/academic-years.schema'
-import { AcademicYearStatus } from '@/lib/academic-years/academic-year.types'
+import {
+  AcademicYearStatus,
+  type AcademicYear,
+} from '@/lib/academic-years/academic-year.types'
 import { TermStatus } from '@/lib/terms/term.types'
 import AcademicYearStatusSelector from './academic-year-status-selector'
 import TermStatusSelector from '../terms/term-status-selector'
 
+type AcademicYearFormProps = {
+  initialData?: AcademicYear
+}
+
 /**
- * Creates Fieldset consists of Fields to create an academic year and optional terms
+ * Creates Fieldset consists of Fields to create or update an academic year and optional terms
  */
-export default function AcademicYearForm() {
+export default function AcademicYearForm({
+  initialData,
+}: AcademicYearFormProps) {
+  const isUpdateMode = Boolean(initialData)
   const { createAcademicYear, pendingCreation } = useCreateAcademicYear(
     (_args, res) => {
       if (res.error) {
@@ -68,6 +81,24 @@ export default function AcademicYearForm() {
     },
   )
 
+  const { updateAcademicYear, pendingUpdate } = useUpdateAcademicYear(
+    (_args, res) => {
+      if (res.error) {
+        toast.error(res.error.title, {
+          description: res.error.detail,
+          duration: Infinity,
+          position: 'top-center',
+        })
+      }
+      if (res.data) {
+        toast.success(`${res.data.name} berhasil diperbarui`, {
+          duration: Infinity,
+          position: 'top-center',
+        })
+      }
+    },
+  )
+
   const {
     register,
     handleSubmit,
@@ -76,10 +107,10 @@ export default function AcademicYearForm() {
   } = useForm<CreateAcademicYearFormValues>({
     resolver: zodResolver(CreateAcademicYearFormSchema),
     defaultValues: {
-      name: '',
-      startDate: '',
-      endDate: '',
-      status: AcademicYearStatus.planned,
+      name: initialData?.name ?? '',
+      startDate: initialData?.startDate ?? '',
+      endDate: initialData?.endDate ?? '',
+      status: initialData?.status ?? AcademicYearStatus.planned,
       terms: [],
     },
   })
@@ -89,10 +120,21 @@ export default function AcademicYearForm() {
     name: 'terms',
   })
 
-  const isPending = pendingCreation.length > 0
+  const isPending = isUpdateMode
+    ? pendingUpdate.length > 0
+    : pendingCreation.length > 0
 
   const onSubmit = (data: CreateAcademicYearFormValues) => {
-    createAcademicYear(data)
+    if (initialData) {
+      updateAcademicYear(initialData.id, {
+        name: data.name,
+        startDate: data.startDate,
+        endDate: data.endDate,
+        status: data.status,
+      })
+    } else {
+      createAcademicYear(data)
+    }
   }
 
   return (
@@ -154,125 +196,129 @@ export default function AcademicYearForm() {
             )}
           </Field>
 
-          <FieldSeparator />
+          {!isUpdateMode && (
+            <>
+              <FieldSeparator />
 
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-sm font-medium">Semester (Opsional)</p>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() =>
-                append({
-                  name: '',
-                  startDate: '',
-                  endDate: '',
-                  status: TermStatus.planned,
-                })
-              }
-            >
-              <Plus />
-              Tambah Semester
-            </Button>
-          </div>
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-sm font-medium">Semester (Opsional)</p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    append({
+                      name: '',
+                      startDate: '',
+                      endDate: '',
+                      status: TermStatus.planned,
+                    })
+                  }
+                >
+                  <Plus />
+                  Tambah Semester
+                </Button>
+              </div>
 
-          {fields.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              Belum ada semester ditambahkan.
-            </p>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Nama Semester</TableHead>
-                  <TableHead>Tanggal Mulai</TableHead>
-                  <TableHead>Tanggal Selesai</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Aksi</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {fields.map((item, index) => (
-                  <TableRow key={item.id}>
-                    <TableCell className="align-top min-w-44">
-                      <Input
-                        aria-label={`Nama semester ${index + 1}`}
-                        placeholder="Semester Ganjil"
-                        aria-invalid={!!errors.terms?.[index]?.name}
-                        {...register(`terms.${index}.name`)}
-                      />
-                      {errors.terms?.[index]?.name && (
-                        <FieldError className="mt-1">
-                          {errors.terms[index].name?.message}
-                        </FieldError>
-                      )}
-                    </TableCell>
-                    <TableCell className="align-top">
-                      <Input
-                        type="date"
-                        aria-label={`Tanggal mulai semester ${index + 1}`}
-                        aria-invalid={!!errors.terms?.[index]?.startDate}
-                        {...register(`terms.${index}.startDate`)}
-                      />
-                      {errors.terms?.[index]?.startDate && (
-                        <FieldError className="mt-1">
-                          {errors.terms[index].startDate?.message}
-                        </FieldError>
-                      )}
-                    </TableCell>
-                    <TableCell className="align-top">
-                      <Input
-                        type="date"
-                        aria-label={`Tanggal selesai semester ${index + 1}`}
-                        aria-invalid={!!errors.terms?.[index]?.endDate}
-                        {...register(`terms.${index}.endDate`)}
-                      />
-                      {errors.terms?.[index]?.endDate && (
-                        <FieldError className="mt-1">
-                          {errors.terms[index].endDate?.message}
-                        </FieldError>
-                      )}
-                    </TableCell>
-                    <TableCell className="align-top min-w-40">
-                      <Controller
-                        name={`terms.${index}.status`}
-                        control={control}
-                        render={({ field }) => (
-                          <TermStatusSelector
-                            ariaLabel={`Status semester ${index + 1}`}
-                            aria-invalid={!!errors.terms?.[index]?.status}
-                            value={field.value}
-                            onValueChange={field.onChange}
+              {fields.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  Belum ada semester ditambahkan.
+                </p>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Nama Semester</TableHead>
+                      <TableHead>Tanggal Mulai</TableHead>
+                      <TableHead>Tanggal Selesai</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Aksi</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {fields.map((item, index) => (
+                      <TableRow key={item.id}>
+                        <TableCell className="align-top min-w-44">
+                          <Input
+                            aria-label={`Nama semester ${index + 1}`}
+                            placeholder="Semester Ganjil"
+                            aria-invalid={!!errors.terms?.[index]?.name}
+                            {...register(`terms.${index}.name`)}
                           />
-                        )}
-                      />
-                      {errors.terms?.[index]?.status && (
-                        <FieldError className="mt-1">
-                          {errors.terms[index].status?.message}
-                        </FieldError>
-                      )}
-                    </TableCell>
-                    <TableCell className="align-top">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={`Hapus semester ${index + 1}`}
-                        onClick={() => remove(index)}
-                      >
-                        <Trash2 />
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                          {errors.terms?.[index]?.name && (
+                            <FieldError className="mt-1">
+                              {errors.terms[index].name?.message}
+                            </FieldError>
+                          )}
+                        </TableCell>
+                        <TableCell className="align-top">
+                          <Input
+                            type="date"
+                            aria-label={`Tanggal mulai semester ${index + 1}`}
+                            aria-invalid={!!errors.terms?.[index]?.startDate}
+                            {...register(`terms.${index}.startDate`)}
+                          />
+                          {errors.terms?.[index]?.startDate && (
+                            <FieldError className="mt-1">
+                              {errors.terms[index].startDate?.message}
+                            </FieldError>
+                          )}
+                        </TableCell>
+                        <TableCell className="align-top">
+                          <Input
+                            type="date"
+                            aria-label={`Tanggal selesai semester ${index + 1}`}
+                            aria-invalid={!!errors.terms?.[index]?.endDate}
+                            {...register(`terms.${index}.endDate`)}
+                          />
+                          {errors.terms?.[index]?.endDate && (
+                            <FieldError className="mt-1">
+                              {errors.terms[index].endDate?.message}
+                            </FieldError>
+                          )}
+                        </TableCell>
+                        <TableCell className="align-top min-w-40">
+                          <Controller
+                            name={`terms.${index}.status`}
+                            control={control}
+                            render={({ field }) => (
+                              <TermStatusSelector
+                                ariaLabel={`Status semester ${index + 1}`}
+                                aria-invalid={!!errors.terms?.[index]?.status}
+                                value={field.value}
+                                onValueChange={field.onChange}
+                              />
+                            )}
+                          />
+                          {errors.terms?.[index]?.status && (
+                            <FieldError className="mt-1">
+                              {errors.terms[index].status?.message}
+                            </FieldError>
+                          )}
+                        </TableCell>
+                        <TableCell className="align-top">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={`Hapus semester ${index + 1}`}
+                            onClick={() => remove(index)}
+                          >
+                            <Trash2 />
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </>
           )}
 
           <Field>
             <Button type="submit" disabled={isPending} icon-data="inline-left">
               {isPending && <Spinner />}
-              Buat tahun akademik
+              {isUpdateMode ? 'Perbarui tahun akademik' : 'Buat tahun akademik'}
             </Button>
           </Field>
         </FieldGroup>
