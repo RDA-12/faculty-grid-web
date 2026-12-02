@@ -1,11 +1,17 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { useTerms } from './terms.hook'
+import { useDeleteTerm, useTerms } from './terms.hook'
 import { TermStatus, type Term } from './term.types'
 import { act, waitFor } from '@testing-library/react'
-import { internalError } from '../../../test/mock/http-response/common.response'
+import {
+  conflictError,
+  internalError,
+} from '../../../test/mock/http-response/common.response'
 import { renderHook } from '../../../test/rtl-helper'
+import { deleteTermAction } from './terms.action'
+import type { ActionState } from '../common/types'
 import { getTermsQuery, type GetTermsQueryResult } from './terms.query'
 import type { PaginatedData } from '../common/pagination'
+import { queryClient } from '../common/query-client'
 
 const createdTerm: Term = {
   id: 'term-1',
@@ -35,6 +41,12 @@ vi.mock('./terms.query', () => ({
         pageSize: 10,
       },
     },
+  }),
+}))
+
+vi.mock('./terms.action', () => ({
+  deleteTermAction: vi.fn().mockResolvedValue({
+    data: true,
   }),
 }))
 
@@ -149,6 +161,126 @@ describe('TermsHook', () => {
 
         await waitFor(() => expect(result.current.error).toBeTruthy())
       })
+    })
+  })
+
+  describe('useDeleteTerm', () => {
+    it('should call deleteTermAction once', async () => {
+      const { result } = renderHook(() => useDeleteTerm())
+
+      result.current.deleteTerm(createdTerm)
+
+      await waitFor(() =>
+        expect(deleteTermAction).toHaveBeenCalledExactlyOnceWith(
+          createdTerm.id,
+        ),
+      )
+    })
+
+    it('should call onSettled with variables and data when delete is success', async () => {
+      const expectedData: ActionState<string, boolean> = {
+        data: true,
+      }
+      let receivedArgs: Term | undefined
+      let receivedData: ActionState<string, boolean> | undefined
+
+      const { result } = renderHook(() =>
+        useDeleteTerm((args, data) => {
+          receivedArgs = args
+          receivedData = data
+        }),
+      )
+
+      result.current.deleteTerm(createdTerm)
+
+      await waitFor(() => expect(receivedData).toStrictEqual(expectedData))
+      expect(receivedArgs).toStrictEqual(createdTerm)
+    })
+
+    it('should call onSettled with variables and error when delete is failed', async () => {
+      const expectedData: ActionState<string, boolean> = {
+        error: {
+          status: 500,
+          ...internalError.error,
+        },
+      }
+      vi.mocked(deleteTermAction).mockResolvedValueOnce(expectedData)
+
+      let receivedArgs: Term | undefined
+      let receivedData: ActionState<string, boolean> | undefined
+
+      const { result } = renderHook(() =>
+        useDeleteTerm((args, data) => {
+          receivedArgs = args
+          receivedData = data
+        }),
+      )
+
+      result.current.deleteTerm(createdTerm)
+
+      await waitFor(() => expect(receivedData).toStrictEqual(expectedData))
+      expect(receivedArgs).toStrictEqual(createdTerm)
+    })
+
+    it('should track pendingDeletion while mutation is pending', async () => {
+      let resolve!: (v: ActionState<string, boolean>) => void
+      vi.mocked(deleteTermAction).mockImplementationOnce(
+        () =>
+          new Promise((r) => {
+            resolve = r
+          }),
+      )
+
+      const { result } = renderHook(() => useDeleteTerm())
+
+      expect(result.current.pendingDeletion).toStrictEqual([])
+
+      await act(async () => {
+        result.current.deleteTerm(createdTerm)
+      })
+
+      await waitFor(() =>
+        expect(result.current.pendingDeletion).toStrictEqual([createdTerm]),
+      )
+
+      await act(async () => {
+        resolve({ data: true })
+      })
+
+      await waitFor(() =>
+        expect(result.current.pendingDeletion).toStrictEqual([]),
+      )
+    })
+
+    it('should invalidate terms query when delete is success', async () => {
+      const spy = vi.spyOn(queryClient, 'invalidateQueries')
+
+      const { result } = renderHook(() => useDeleteTerm())
+
+      result.current.deleteTerm(createdTerm)
+
+      await waitFor(() =>
+        expect(spy).toHaveBeenCalledExactlyOnceWith({ queryKey: ['terms'] }),
+      )
+    })
+
+    it('should not invalidate queries when delete fails', async () => {
+      vi.mocked(deleteTermAction).mockResolvedValueOnce({
+        error: { status: 409, ...conflictError.error },
+      })
+      const spy = vi.spyOn(queryClient, 'invalidateQueries')
+
+      let settled = false
+      const { result } = renderHook(() =>
+        useDeleteTerm(() => {
+          settled = true
+        }),
+      )
+
+      result.current.deleteTerm(createdTerm)
+
+      await waitFor(() => expect(settled).toBe(true))
+      expect(spy).not.toHaveBeenCalled()
     })
   })
 })

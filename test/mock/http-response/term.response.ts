@@ -7,7 +7,7 @@ import {
 } from './common.response'
 import { TermStatus, type Term } from '../../../src/lib/terms/term.types'
 
-type TermEndpoint = '/terms'
+type TermEndpoint = '/terms' | '/terms/id'
 
 const termResponse: HTTPEndpointResponseMock<TermEndpoint, Term> = {
   '/terms': {
@@ -64,6 +64,29 @@ const termResponse: HTTPEndpointResponseMock<TermEndpoint, Term> = {
         error: {
           title: 'Provided credential is invalid',
           detail: 'Email/password/both is invalid. Please check again',
+        },
+      },
+      500: internalError,
+    },
+  },
+  '/terms/id': {
+    DELETE: {
+      204: {
+        status: 204,
+        data: undefined,
+      },
+      401: {
+        status: 401,
+        error: {
+          title: 'Provided credential is invalid',
+          detail: 'Email/password/both is invalid. Please check again',
+        },
+      },
+      409: {
+        status: 409,
+        error: {
+          title: 'Semester tidak dapat dihapus',
+          detail: 'Hanya semester berstatus direncanakan yang dapat dihapus',
         },
       },
       500: internalError,

@@ -41,3 +41,26 @@ export async function createTermAction(
     data: response.data,
   }
 }
+
+export async function deleteTermAction(
+  id: string,
+): Promise<ActionState<string, boolean>> {
+  const logger = getLogger('deleteTermAction')
+
+  logger.debug('start deleting a term', { id })
+  const response = await httpClient.delete(`/terms/${id}`, {})
+
+  if (response?.error) {
+    logger.debug('delete term failed', { error: response.error })
+    return {
+      error: {
+        status: response.status,
+        ...response.error,
+      },
+    }
+  }
+  logger.debug('delete term success', { data: response.data })
+  return {
+    data: true,
+  }
+}

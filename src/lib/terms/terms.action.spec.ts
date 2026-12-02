@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createTermAction } from './terms.action'
+import { createTermAction, deleteTermAction } from './terms.action'
 import { getTermResponse } from '../../../test/mock/http-response/term.response'
 import httpClient from '../common/http-client/http-client.browser'
 import type { CreateTermRequest } from './terms.schema'
@@ -10,6 +10,9 @@ vi.mock('../common/http-client/http-client.browser', () => ({
     post: vi.fn().mockImplementation(() => {
       return getTermResponse('/terms', 'POST', 201)
     }),
+    delete: vi
+      .fn()
+      .mockImplementation(() => getTermResponse('/terms/id', 'DELETE', 204)),
   },
 }))
 
@@ -131,6 +134,51 @@ describe('TermsAction', () => {
           status: createRequest.status,
         },
       })
+    })
+  })
+
+  describe('deleteTermAction', () => {
+    it('should return error when /terms/id returns 409', async () => {
+      const response = getTermResponse('/terms/id', 'DELETE', 409)
+      vi.mocked(httpClient.delete).mockImplementationOnce(async () => {
+        return response
+      })
+
+      const result = await deleteTermAction('id')
+
+      expect(result).toMatchObject({
+        error: { status: 409, ...response.error },
+      })
+    })
+
+    it('should return error when /terms/id failed', async () => {
+      const response = getTermResponse('/terms/id', 'DELETE', 500)
+      vi.mocked(httpClient.delete).mockImplementationOnce(async () => {
+        return response
+      })
+
+      const result = await deleteTermAction('id')
+
+      expect(result).toMatchObject({
+        error: { status: 500, ...response.error },
+      })
+    })
+
+    it('should return success when /terms/id success', async () => {
+      const result = await deleteTermAction('id')
+
+      expect(result).toMatchObject({
+        data: true,
+      })
+    })
+
+    it('should call correct endpoint', async () => {
+      await deleteTermAction('termId')
+
+      expect(httpClient.delete).toHaveBeenCalledExactlyOnceWith(
+        '/terms/termId',
+        {},
+      )
     })
   })
 })
