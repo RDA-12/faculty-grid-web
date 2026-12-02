@@ -1,4 +1,5 @@
 import z from 'zod'
+import { PaginationQuerySchema } from '../common/pagination'
 
 export const CreateCourseOfferingSchema = z.object({
   termId: z
@@ -14,4 +15,16 @@ export const CreateCourseOfferingSchema = z.object({
 
 export type CreateCourseOfferingRequest = z.infer<
   typeof CreateCourseOfferingSchema
+>
+
+export const CourseOfferingsQueryScheme = z
+  .object({
+    search: z.string().optional(),
+    termId: z.string().optional(),
+    courseId: z.string().optional(),
+  })
+  .and(PaginationQuerySchema)
+
+export type CourseOfferingsQueryParams = z.input<
+  typeof CourseOfferingsQueryScheme
 >

@@ -1,13 +1,41 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { useCreateCourseOffering } from './course-offerings.hook'
+import {
+  useCourseOfferings,
+  useCreateCourseOffering,
+} from './course-offerings.hook'
 import type { CourseOffering } from './course-offering.types'
 import { act, waitFor } from '@testing-library/react'
 import { internalError } from '../../../test/mock/http-response/common.response'
 import { renderHook } from '../../../test/rtl-helper'
 import { createCourseOfferingAction } from './course-offerings.action'
+import {
+  getCourseOfferingsQuery,
+  type GetCourseOfferingsQueryResult,
+} from './course-offerings.query'
 import type { CreateCourseOfferingRequest } from './course-offerings.schema'
 import type { ActionState } from '../common/types'
+import type { PaginatedData } from '../common/pagination'
 import { queryClient } from '../common/query-client'
+
+vi.mock('./course-offerings.query', () => ({
+  getCourseOfferingsQuery: vi.fn().mockResolvedValue({
+    data: {
+      data: [
+        {
+          id: 'id',
+          termId: 'term-1',
+          courseId: 'course-1',
+          name: 'Kelas A',
+        },
+      ],
+      pagination: {
+        total: 1,
+        page: 1,
+        pageSize: 10,
+      },
+    },
+  }),
+}))
 
 vi.mock('./course-offerings.action', () => ({
   createCourseOfferingAction: vi.fn().mockResolvedValue({
@@ -21,6 +49,21 @@ vi.mock('./course-offerings.action', () => ({
 }))
 
 describe('CourseOfferingsHook', () => {
+  const courseOfferings: PaginatedData<CourseOffering> = {
+    data: [
+      {
+        id: 'id',
+        termId: 'term-1',
+        courseId: 'course-1',
+        name: 'Kelas A',
+      },
+    ],
+    pagination: {
+      total: 1,
+      page: 1,
+      pageSize: 10,
+    },
+  }
   const createRequest: CreateCourseOfferingRequest = {
     termId: 'term-1',
     courseId: 'course-1',
@@ -30,6 +73,112 @@ describe('CourseOfferingsHook', () => {
   afterEach(() => {
     vi.clearAllMocks()
     vi.restoreAllMocks()
+  })
+
+  describe('useCourseOfferings', () => {
+    it('should have courseOfferings set when initialState have it and not run getCourseOfferingsQuery', () => {
+      const { result } = renderHook(() =>
+        useCourseOfferings({ data: courseOfferings }),
+      )
+
+      expect(result.current.courseOfferings).toStrictEqual(courseOfferings)
+      expect(getCourseOfferingsQuery).not.toHaveBeenCalled()
+    })
+
+    it('should have error set when initialState have it and not run getCourseOfferingsQuery', async () => {
+      const { result } = renderHook(() =>
+        useCourseOfferings({
+          error: {
+            status: 500,
+            ...internalError.error,
+          },
+        }),
+      )
+
+      expect(result.current.error).toStrictEqual({
+        status: 500,
+        ...internalError.error,
+      })
+      expect(getCourseOfferingsQuery).not.toHaveBeenCalled()
+    })
+
+    it('should run getCourseOfferingsQuery when initialState is empty', async () => {
+      const { result } = renderHook(() => useCourseOfferings())
+
+      expect(getCourseOfferingsQuery).toHaveBeenCalledOnce()
+      await waitFor(() => expect(result.current.courseOfferings).toBeTruthy())
+    })
+
+    it('should run getCourseOfferingsQuery when initialState is empty with correct params', async () => {
+      const { result } = renderHook(() =>
+        useCourseOfferings(undefined, { search: 'kelas' }),
+      )
+
+      expect(getCourseOfferingsQuery).toHaveBeenCalledExactlyOnceWith(
+        expect.anything(),
+        {
+          search: 'kelas',
+        },
+      )
+      await waitFor(() => expect(result.current.courseOfferings).toBeTruthy())
+    })
+
+    describe('refresh', () => {
+      it('should set isLoading to true and error to null when refresh invoked', async () => {
+        let resolve: (v: GetCourseOfferingsQueryResult) => void
+        vi.mocked(getCourseOfferingsQuery).mockImplementationOnce(
+          () =>
+            new Promise((r) => {
+              resolve = r
+            }),
+        )
+        const { result } = renderHook(() =>
+          useCourseOfferings({
+            error: { status: 500, ...internalError.error },
+          }),
+        )
+        await waitFor(() => expect(result.current.isLoading).toBeFalsy())
+        await waitFor(() => expect(result.current.error).toBeTruthy())
+
+        result.current.refresh()
+
+        await waitFor(() => expect(result.current.isLoading).toBeTruthy())
+        await waitFor(() => expect(result.current.error).toBeFalsy())
+
+        await act(async () => {
+          resolve({ data: courseOfferings })
+        })
+
+        await waitFor(() => expect(result.current.isLoading).toBeFalsy())
+        await waitFor(() => expect(result.current.error).toBeFalsy())
+      })
+
+      it('should call getCourseOfferingsQuery once', async () => {
+        const { result } = renderHook(() => useCourseOfferings())
+        await waitFor(() => expect(result.current.courseOfferings).toBeTruthy())
+
+        result.current.refresh()
+
+        await waitFor(() =>
+          expect(getCourseOfferingsQuery).toHaveBeenCalledTimes(2),
+        )
+      })
+
+      it('should set error when getCourseOfferingsQuery failed', async () => {
+        vi.mocked(getCourseOfferingsQuery).mockResolvedValueOnce({
+          error: { ...internalError.error, status: 500 },
+        })
+        const { result } = renderHook(() => useCourseOfferings())
+
+        await waitFor(() => expect(result.current.isLoading).toBeFalsy())
+        await waitFor(() =>
+          expect(result.current.error).toStrictEqual({
+            ...internalError.error,
+            status: 500,
+          }),
+        )
+      })
+    })
   })
 
   describe('useCreateCourseOffering', () => {
