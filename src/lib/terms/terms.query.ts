@@ -29,3 +29,28 @@ export async function getTermsQuery(
     data: { data: response.data ?? [], pagination: response.pagination! },
   }
 }
+
+export type GetTermByIdQueryResult = ActionState<null, Term>
+
+export async function getTermByIdQuery(
+  httpClient: HTTPClient,
+  id: string,
+): Promise<GetTermByIdQueryResult> {
+  const logger = getLogger('getTermByIdQuery')
+
+  logger.debug('start get term by id', { id })
+  const response = await httpClient.get<Term>(`/terms/${id}`, {})
+  if (response.error) {
+    logger.debug('get term by id failed', { error: response.error })
+    return {
+      error: {
+        status: response.status,
+        ...response.error,
+      },
+    }
+  }
+  logger.debug('get term by id success', { data: response.data })
+  return {
+    data: response.data,
+  }
+}

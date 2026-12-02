@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   useDeleteTerm,
+  useTerm,
   useTerms,
   useUpdateTerm,
   type UpdateTermVariables,
@@ -14,7 +15,11 @@ import {
 import { renderHook } from '../../../test/rtl-helper'
 import { deleteTermAction, updateTermAction } from './terms.action'
 import type { ActionState } from '../common/types'
-import { getTermsQuery, type GetTermsQueryResult } from './terms.query'
+import {
+  getTermByIdQuery,
+  getTermsQuery,
+  type GetTermsQueryResult,
+} from './terms.query'
 import type { PaginatedData } from '../common/pagination'
 import type { UpdateTermRequest } from './terms.schema'
 import { queryClient } from '../common/query-client'
@@ -46,6 +51,16 @@ vi.mock('./terms.query', () => ({
         page: 1,
         pageSize: 10,
       },
+    },
+  }),
+  getTermByIdQuery: vi.fn().mockResolvedValue({
+    data: {
+      id: 'term-1',
+      academicYearId: 'ay-1',
+      name: 'Semester Ganjil',
+      startDate: '2026-08-01',
+      endDate: '2026-12-31',
+      status: 'planned',
     },
   }),
 }))
@@ -440,6 +455,54 @@ describe('TermsHook', () => {
 
       await waitFor(() => expect(settled).toBe(true))
       expect(spy).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('useTerm', () => {
+    it('should not run query when id is undefined or null', () => {
+      const { result: r1 } = renderHook(() => useTerm(undefined))
+      expect(r1.current.term).toBeNull()
+      expect(getTermByIdQuery).not.toHaveBeenCalled()
+
+      const { result: r2 } = renderHook(() => useTerm(null))
+      expect(r2.current.term).toBeNull()
+      expect(getTermByIdQuery).not.toHaveBeenCalled()
+    })
+
+    it('should fetch term when id is provided', async () => {
+      const { result } = renderHook(() => useTerm('term-1'))
+
+      expect(getTermByIdQuery).toHaveBeenCalledExactlyOnceWith(
+        expect.anything(),
+        'term-1',
+      )
+      await waitFor(() =>
+        expect(result.current.term).toStrictEqual(createdTerm),
+      )
+    })
+
+    it('should set error when getTermByIdQuery fails', async () => {
+      vi.mocked(getTermByIdQuery).mockResolvedValueOnce({
+        error: { status: 500, ...internalError.error },
+      })
+
+      const { result } = renderHook(() => useTerm('term-1'))
+
+      await waitFor(() =>
+        expect(result.current.error).toStrictEqual({
+          status: 500,
+          ...internalError.error,
+        }),
+      )
+    })
+
+    it('should refetch when refresh is invoked', async () => {
+      const { result } = renderHook(() => useTerm('term-1'))
+      await waitFor(() => expect(result.current.term).toBeTruthy())
+
+      result.current.refresh()
+
+      await waitFor(() => expect(getTermByIdQuery).toHaveBeenCalledTimes(2))
     })
   })
 })

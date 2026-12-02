@@ -4,6 +4,7 @@ import AddCourseOfferingButton from './add-course-offering-button'
 
 vi.mock('@/lib/course-offerings/course-offerings.action', () => ({
   createCourseOfferingAction: vi.fn(),
+  updateCourseOfferingAction: vi.fn(),
 }))
 
 vi.mock('@/lib/terms/terms.hook', () => ({
@@ -21,6 +22,12 @@ vi.mock('@/lib/terms/terms.hook', () => ({
       ],
       pagination: { page: 1, pageSize: 5, total: 1 },
     },
+  }),
+  useTerm: vi.fn().mockReturnValue({
+    term: null,
+    error: null,
+    isLoading: false,
+    refresh: vi.fn(),
   }),
 }))
 
@@ -40,6 +47,12 @@ vi.mock('@/lib/courses/courses.hook', () => ({
       ],
       pagination: { page: 1, pageSize: 5, total: 1 },
     },
+  }),
+  useCourse: vi.fn().mockReturnValue({
+    course: null,
+    error: null,
+    isLoading: false,
+    refresh: vi.fn(),
   }),
 }))
 

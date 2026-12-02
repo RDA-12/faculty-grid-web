@@ -9,10 +9,12 @@ import {
 import type {
   CourseOfferingsQueryParams,
   CreateCourseOfferingRequest,
+  UpdateCourseOfferingRequest,
 } from './course-offerings.schema'
 import {
   createCourseOfferingAction,
   deleteCourseOfferingAction,
+  updateCourseOfferingAction,
 } from './course-offerings.action'
 import {
   getCourseOfferingsQuery,
@@ -118,5 +120,50 @@ export function useDeleteCourseOffering(
       mutation.mutate(courseOffering)
     },
     pendingDeletion,
+  }
+}
+
+export type UpdateCourseOfferingVariables = {
+  id: string
+  data: UpdateCourseOfferingRequest
+}
+
+export function useUpdateCourseOffering(
+  onSettled?: (
+    vars: UpdateCourseOfferingVariables,
+    res: ActionState<UpdateCourseOfferingRequest, CourseOffering>,
+  ) => void,
+) {
+  const queryClient = useQueryClient()
+  const mutationKey = ['update-course-offering']
+
+  const mutation = useMutation({
+    mutationKey,
+    mutationFn: ({ id, data }: UpdateCourseOfferingVariables) =>
+      updateCourseOfferingAction(id, data),
+    onSettled: async (data, error, variables) => {
+      if (data && !data.error) {
+        await queryClient.invalidateQueries({ queryKey: COURSE_OFFERINGS_KEY })
+      }
+      if (!onSettled) return
+      if (data) onSettled(variables, data)
+      if (error) {
+        onSettled(variables, {
+          error: { status: 500, title: 'Internal error', detail: `${error}` },
+        })
+      }
+    },
+  })
+
+  const pendingUpdate = useMutationState({
+    filters: { mutationKey, status: 'pending' },
+    select: (m) => m.state.variables as UpdateCourseOfferingVariables,
+  })
+
+  return {
+    updateCourseOffering: (id: string, data: UpdateCourseOfferingRequest) => {
+      mutation.mutate({ id, data })
+    },
+    pendingUpdate,
   }
 }

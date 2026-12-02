@@ -1,5 +1,6 @@
 'use client'
 
+import { useCallback } from 'react'
 import {
   useMutation,
   useMutationState,
@@ -9,7 +10,11 @@ import {
 import type { ActionState } from '../common/types'
 import type { Term } from './term.types'
 import { deleteTermAction, updateTermAction } from './terms.action'
-import { getTermsQuery, type GetTermsQueryResult } from './terms.query'
+import {
+  getTermByIdQuery,
+  getTermsQuery,
+  type GetTermsQueryResult,
+} from './terms.query'
 import type { TermsQueryParams, UpdateTermRequest } from './terms.schema'
 import httpClient from '../common/http-client/http-client.browser'
 
@@ -32,6 +37,25 @@ export function useTerms(
     refresh: () => {
       void refetch()
     },
+  }
+}
+
+export function useTerm(id?: string | null) {
+  const { data, isFetching, refetch } = useQuery({
+    queryKey: [...TERMS_KEY, id],
+    queryFn: () => getTermByIdQuery(httpClient, id!),
+    enabled: Boolean(id),
+  })
+
+  const refresh = useCallback(() => {
+    void refetch()
+  }, [refetch])
+
+  return {
+    term: data?.data ?? null,
+    error: isFetching ? null : (data?.error ?? null),
+    isLoading: isFetching,
+    refresh,
   }
 }
 

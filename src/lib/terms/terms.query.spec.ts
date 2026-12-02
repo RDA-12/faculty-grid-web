@@ -1,10 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { getTermResponse } from '../../../test/mock/http-response/term.response'
-import { getTermsQuery } from './terms.query'
+import { getTermByIdQuery, getTermsQuery } from './terms.query'
 import type { PaginatedData } from '../common/pagination'
 import { TermStatus, type Term } from './term.types'
 import httpClient from '../../../test/mock/http-client'
-import type { PaginatedHTTPResponse } from '../common/http-client/common.http-client'
+import type {
+  HTTPResponse,
+  PaginatedHTTPResponse,
+} from '../common/http-client/common.http-client'
 
 describe('TermsQuery', () => {
   describe('getTermsQuery', () => {
@@ -68,6 +71,65 @@ describe('TermsQuery', () => {
           academicYearId: 'ay-1',
           status: TermStatus.active,
         },
+      )
+    })
+  })
+
+  describe('getTermByIdQuery', () => {
+    beforeEach(() => {
+      httpClient.get.mockImplementation(
+        async (_endpoint, _options) =>
+          getTermResponse('/terms/id', 'GET', 200) as HTTPResponse<Term>,
+      )
+    })
+
+    it('should return error when /terms/id returns 404', async () => {
+      const response = getTermResponse('/terms/id', 'GET', 404)
+      httpClient.get.mockImplementationOnce(async () => ({
+        status: response.status,
+        error: response.error,
+      }))
+
+      const result = await getTermByIdQuery(httpClient, 'termId')
+
+      expect(result).toMatchObject({
+        error: { status: 404, ...response.error },
+      })
+    })
+
+    it('should return error when /terms/id failed', async () => {
+      const response = getTermResponse('/terms/id', 'GET', 500)
+      httpClient.get.mockImplementationOnce(async () => ({
+        status: response.status,
+        error: response.error,
+      }))
+
+      const result = await getTermByIdQuery(httpClient, 'termId')
+
+      expect(result).toMatchObject({
+        error: { status: 500, ...response.error },
+      })
+    })
+
+    it('should return term when /terms/id succeeds', async () => {
+      const result = await getTermByIdQuery(httpClient, 'termId')
+
+      const expected = getTermResponse(
+        '/terms/id',
+        'GET',
+        200,
+      ) as HTTPResponse<Term>
+      expect(result).toMatchObject({
+        data: expected.data,
+      })
+    })
+
+    it('should call correct endpoint', async () => {
+      await getTermByIdQuery(httpClient, 'termId')
+
+      expect(httpClient.get).toHaveBeenCalledExactlyOnceWith(
+        '/terms/termId',
+        {},
       )
     })
   })

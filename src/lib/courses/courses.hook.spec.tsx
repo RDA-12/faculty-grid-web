@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  useCourse,
   useCourses,
   useCreateCourse,
   useDeleteCourse,
@@ -8,7 +9,11 @@ import {
 } from './courses.hook'
 import type { PaginatedData } from '../common/pagination'
 import { CourseType, type Course } from './course.types'
-import { getCoursesQuery, type GetCoursesQueryResult } from './courses.query'
+import {
+  getCourseByIdQuery,
+  getCoursesQuery,
+  type GetCoursesQueryResult,
+} from './courses.query'
 import { internalError } from '../../../test/mock/http-response/common.response'
 import { act, renderHook, waitFor } from '../../../test/rtl-helper'
 import { queryClient } from '../common/query-client'
@@ -39,6 +44,17 @@ vi.mock('./courses.query', () => ({
         page: 1,
         pageSize: 10,
       },
+    },
+  }),
+  getCourseByIdQuery: vi.fn().mockResolvedValue({
+    data: {
+      id: 'id',
+      code: 'IF101',
+      name: 'Algoritma dan Pemrograman',
+      credits: 3,
+      semester: 1,
+      courseType: 'mandatory',
+      programId: 'program-1',
     },
   }),
 }))
@@ -514,6 +530,54 @@ describe('CourseHook', () => {
       await waitFor(() =>
         expect(result.current.pendingDeletion).toStrictEqual([]),
       )
+    })
+  })
+
+  describe('useCourse', () => {
+    it('should not run query when id is undefined or null', () => {
+      const { result: r1 } = renderHook(() => useCourse(undefined))
+      expect(r1.current.course).toBeNull()
+      expect(getCourseByIdQuery).not.toHaveBeenCalled()
+
+      const { result: r2 } = renderHook(() => useCourse(null))
+      expect(r2.current.course).toBeNull()
+      expect(getCourseByIdQuery).not.toHaveBeenCalled()
+    })
+
+    it('should fetch course when id is provided', async () => {
+      const { result } = renderHook(() => useCourse('id'))
+
+      expect(getCourseByIdQuery).toHaveBeenCalledExactlyOnceWith(
+        expect.anything(),
+        'id',
+      )
+      await waitFor(() =>
+        expect(result.current.course).toStrictEqual(courses.data[0]),
+      )
+    })
+
+    it('should set error when getCourseByIdQuery fails', async () => {
+      vi.mocked(getCourseByIdQuery).mockResolvedValueOnce({
+        error: { status: 500, ...internalError.error },
+      })
+
+      const { result } = renderHook(() => useCourse('id'))
+
+      await waitFor(() =>
+        expect(result.current.error).toStrictEqual({
+          status: 500,
+          ...internalError.error,
+        }),
+      )
+    })
+
+    it('should refetch when refresh is invoked', async () => {
+      const { result } = renderHook(() => useCourse('id'))
+      await waitFor(() => expect(result.current.course).toBeTruthy())
+
+      result.current.refresh()
+
+      await waitFor(() => expect(getCourseByIdQuery).toHaveBeenCalledTimes(2))
     })
   })
 })

@@ -6,16 +6,20 @@ import { useDeleteCourseOffering } from '@/lib/course-offerings/course-offerings
 import RowActions from '../common/row-actions'
 import { DataTable, type DefaultTableFeatures } from '../common/data-table'
 import { DeleteDialog, useDeleteDialog } from '../common/delete-dialog'
+import { UpdateDialog, useUpdateDialog } from '../common/update-dialog'
 import { useRef } from 'react'
 import { toast } from 'sonner'
+import CourseOfferingForm from './course-offering-form'
 
 const columnHelper = createColumnHelper<DefaultTableFeatures, CourseOffering>()
 
 const createColumns = ({
   isDeleting,
+  onQuickUpdateClicked,
   onDeleteClicked,
 }: {
   isDeleting: (courseOffering: CourseOffering) => boolean
+  onQuickUpdateClicked?: (courseOffering: CourseOffering) => void
   onDeleteClicked?: (courseOffering: CourseOffering) => void
 }) =>
   columnHelper.columns([
@@ -38,6 +42,11 @@ const createColumns = ({
           label={row.original.name}
           detailHref={`/dashboard/course-offerings/${row.original.id}`}
           isDeleting={isDeleting(row.original)}
+          onQuickUpdateClicked={() => {
+            if (onQuickUpdateClicked) {
+              onQuickUpdateClicked(row.original)
+            }
+          }}
           onDeleteClicked={() => {
             if (onDeleteClicked) {
               onDeleteClicked(row.original)
@@ -78,8 +87,13 @@ export default function CourseOfferingsTable({
     },
   })
 
+  const courseOfferingUpdateDialogController = useUpdateDialog<CourseOffering>()
+
   const columns = createColumns({
     isDeleting: (courseOffering) => pendingDeletion.includes(courseOffering),
+    onQuickUpdateClicked: (courseOffering) => {
+      courseOfferingUpdateDialogController.open(courseOffering)
+    },
     onDeleteClicked: (courseOffering) => {
       courseOfferingDeleteDialogController.open(courseOffering)
     },
@@ -93,6 +107,15 @@ export default function CourseOfferingsTable({
         emptyMessage="Belum ada kelas perkuliahan yang ditambahkan"
         testId="CourseOfferingsTable"
       />
+
+      <UpdateDialog
+        controller={courseOfferingUpdateDialogController}
+        title="Perbarui Kelas Perkuliahan"
+      >
+        {(courseOffering) => (
+          <CourseOfferingForm initialData={courseOffering} />
+        )}
+      </UpdateDialog>
 
       <DeleteDialog
         controller={courseOfferingDeleteDialogController}

@@ -1,22 +1,32 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   act,
+  fireEvent,
   render,
   screen,
   waitFor,
   within,
   type UserEvent,
 } from '../../../test/rtl-helper'
-import { createCourseOfferingAction } from '@/lib/course-offerings/course-offerings.action'
+import {
+  createCourseOfferingAction,
+  updateCourseOfferingAction,
+} from '@/lib/course-offerings/course-offerings.action'
 import type { ActionState } from '@/lib/common/types'
 import type { CourseOffering } from '@/lib/course-offerings/course-offering.types'
-import type { CreateCourseOfferingRequest } from '@/lib/course-offerings/course-offerings.schema'
+import type {
+  CreateCourseOfferingRequest,
+  UpdateCourseOfferingRequest,
+} from '@/lib/course-offerings/course-offerings.schema'
 import { TermStatus, type Term } from '@/lib/terms/term.types'
 import { CourseType, type Course } from '@/lib/courses/course.types'
+import { useTerm } from '@/lib/terms/terms.hook'
+import { useCourse } from '@/lib/courses/courses.hook'
 import CourseOfferingForm from './course-offering-form'
 
 vi.mock('@/lib/course-offerings/course-offerings.action', () => ({
   createCourseOfferingAction: vi.fn(),
+  updateCourseOfferingAction: vi.fn(),
 }))
 
 const terms: Term[] = [
@@ -28,6 +38,14 @@ const terms: Term[] = [
     endDate: '2026-12-31',
     status: TermStatus.active,
   },
+  {
+    id: 'term-2',
+    academicYearId: 'ay-1',
+    name: 'Semester Genap 2026/2027',
+    startDate: '2027-02-01',
+    endDate: '2027-06-30',
+    status: TermStatus.planned,
+  },
 ]
 
 const courses: Course[] = [
@@ -37,6 +55,15 @@ const courses: Course[] = [
     name: 'Algoritma dan Pemrograman',
     credits: 3,
     semester: 1,
+    courseType: CourseType.mandatory,
+    programId: 'program-1',
+  },
+  {
+    id: 'course-2',
+    code: 'IF102',
+    name: 'Struktur Data',
+    credits: 3,
+    semester: 2,
     courseType: CourseType.mandatory,
     programId: 'program-1',
   },
@@ -54,9 +81,23 @@ vi.mock('@/lib/terms/terms.hook', () => ({
           endDate: '2026-12-31',
           status: 'active',
         },
+        {
+          id: 'term-2',
+          academicYearId: 'ay-1',
+          name: 'Semester Genap 2026/2027',
+          startDate: '2027-02-01',
+          endDate: '2027-06-30',
+          status: 'planned',
+        },
       ],
-      pagination: { page: 1, pageSize: 5, total: 1 },
+      pagination: { page: 1, pageSize: 5, total: 2 },
     },
+  }),
+  useTerm: vi.fn().mockReturnValue({
+    term: null,
+    error: null,
+    isLoading: false,
+    refresh: vi.fn(),
   }),
 }))
 
@@ -73,13 +114,43 @@ vi.mock('@/lib/courses/courses.hook', () => ({
           courseType: 'mandatory',
           programId: 'program-1',
         },
+        {
+          id: 'course-2',
+          code: 'IF102',
+          name: 'Struktur Data',
+          credits: 3,
+          semester: 2,
+          courseType: 'mandatory',
+          programId: 'program-1',
+        },
       ],
-      pagination: { page: 1, pageSize: 5, total: 1 },
+      pagination: { page: 1, pageSize: 5, total: 2 },
     },
+  }),
+  useCourse: vi.fn().mockReturnValue({
+    course: null,
+    error: null,
+    isLoading: false,
+    refresh: vi.fn(),
   }),
 }))
 
 describe('CourseOfferingForm', () => {
+  beforeEach(() => {
+    vi.mocked(useTerm).mockReturnValue({
+      term: null,
+      error: null,
+      isLoading: false,
+      refresh: vi.fn(),
+    })
+    vi.mocked(useCourse).mockReturnValue({
+      course: null,
+      error: null,
+      isLoading: false,
+      refresh: vi.fn(),
+    })
+  })
+
   async function clickSubmit(user: UserEvent) {
     await user.click(screen.getByRole('button', { name: /buat kelas/i }))
   }
@@ -259,6 +330,353 @@ describe('CourseOfferingForm', () => {
       }
       expect(createCourseOfferingAction).toHaveBeenCalledExactlyOnceWith(
         expectedArgs,
+      )
+    })
+  })
+
+  describe('Update mode', () => {
+    const initialData: CourseOffering = {
+      id: 'offering-1',
+      termId: terms[0].id,
+      courseId: courses[0].id,
+      name: 'Kelas A',
+    }
+
+    async function clickUpdateSubmit(user: UserEvent) {
+      await user.click(screen.getByRole('button', { name: /perbarui kelas/i }))
+    }
+
+    it('should prefill all fields', () => {
+      vi.mocked(useTerm).mockReturnValue({
+        term: terms[0],
+        error: null,
+        isLoading: false,
+        refresh: vi.fn(),
+      })
+      vi.mocked(useCourse).mockReturnValue({
+        course: courses[0],
+        error: null,
+        isLoading: false,
+        refresh: vi.fn(),
+      })
+
+      render(<CourseOfferingForm initialData={initialData} />)
+
+      expect(useTerm).toHaveBeenCalledWith(initialData.termId)
+      expect(useCourse).toHaveBeenCalledWith(initialData.courseId)
+      expect(
+        screen.getByRole('combobox', { name: 'Pilih semester' }),
+      ).toHaveValue(terms[0].name)
+      expect(
+        screen.getByRole('combobox', { name: 'Pilih mata kuliah' }),
+      ).toHaveValue(`${courses[0].code} - ${courses[0].name}`)
+      expect(screen.getByLabelText(/nama kelas/i)).toHaveValue(initialData.name)
+      expect(
+        screen.getByRole('button', { name: /perbarui kelas/i }),
+      ).toBeVisible()
+    })
+
+    it('should disable term combobox with spinner and disable save button while loading term', () => {
+      vi.mocked(useTerm).mockReturnValue({
+        term: null,
+        error: null,
+        isLoading: true,
+        refresh: vi.fn(),
+      })
+      vi.mocked(useCourse).mockReturnValue({
+        course: courses[0],
+        error: null,
+        isLoading: false,
+        refresh: vi.fn(),
+      })
+
+      render(<CourseOfferingForm initialData={initialData} />)
+
+      expect(
+        screen.getByRole('combobox', { name: 'Pilih semester' }),
+      ).toBeDisabled()
+      expect(
+        screen.getByRole('combobox', { name: 'Pilih mata kuliah' }),
+      ).not.toBeDisabled()
+      expect(screen.getByRole('status')).toBeVisible()
+      expect(
+        screen.getByRole('button', { name: /perbarui kelas/i }),
+      ).toBeDisabled()
+    })
+
+    it('should disable course combobox with spinner and disable save button while loading course', () => {
+      vi.mocked(useTerm).mockReturnValue({
+        term: terms[0],
+        error: null,
+        isLoading: false,
+        refresh: vi.fn(),
+      })
+      vi.mocked(useCourse).mockReturnValue({
+        course: null,
+        error: null,
+        isLoading: true,
+        refresh: vi.fn(),
+      })
+
+      render(<CourseOfferingForm initialData={initialData} />)
+
+      expect(
+        screen.getByRole('combobox', { name: 'Pilih semester' }),
+      ).not.toBeDisabled()
+      expect(
+        screen.getByRole('combobox', { name: 'Pilih mata kuliah' }),
+      ).toBeDisabled()
+      expect(screen.getByRole('status')).toBeVisible()
+      expect(
+        screen.getByRole('button', { name: /perbarui kelas/i }),
+      ).toBeDisabled()
+    })
+
+    it('should show error toast with retry action when loading term fails', async () => {
+      const refreshMock = vi.fn()
+      vi.mocked(useTerm).mockReturnValue({
+        term: null,
+        error: {
+          status: 500,
+          title: 'Internal error',
+          detail: 'Failed to load term',
+        },
+        isLoading: false,
+        refresh: refreshMock,
+      })
+      vi.mocked(useCourse).mockReturnValue({
+        course: courses[0],
+        error: null,
+        isLoading: false,
+        refresh: vi.fn(),
+      })
+
+      render(<CourseOfferingForm initialData={initialData} />)
+
+      expect(
+        screen.getByRole('button', { name: /perbarui kelas/i }),
+      ).toBeDisabled()
+
+      const regionEl = screen.getByRole('region', { name: /notifications/i })
+      await waitFor(() =>
+        expect(within(regionEl).getByText('Internal error')).toBeVisible(),
+      )
+      expect(within(regionEl).getByText('Failed to load term')).toBeVisible()
+
+      fireEvent.click(
+        within(regionEl).getByRole('button', { name: /coba lagi/i }),
+      )
+      expect(refreshMock).toHaveBeenCalledOnce()
+    })
+
+    it('should show error toast with retry action when loading course fails', async () => {
+      const refreshMock = vi.fn()
+      vi.mocked(useTerm).mockReturnValue({
+        term: terms[0],
+        error: null,
+        isLoading: false,
+        refresh: vi.fn(),
+      })
+      vi.mocked(useCourse).mockReturnValue({
+        course: null,
+        error: {
+          status: 500,
+          title: 'Internal error',
+          detail: 'Failed to load course',
+        },
+        isLoading: false,
+        refresh: refreshMock,
+      })
+
+      render(<CourseOfferingForm initialData={initialData} />)
+
+      expect(
+        screen.getByRole('button', { name: /perbarui kelas/i }),
+      ).toBeDisabled()
+
+      const regionEl = screen.getByRole('region', { name: /notifications/i })
+      await waitFor(() =>
+        expect(within(regionEl).getByText('Internal error')).toBeVisible(),
+      )
+      expect(within(regionEl).getByText('Failed to load course')).toBeVisible()
+
+      fireEvent.click(
+        within(regionEl).getByRole('button', { name: /coba lagi/i }),
+      )
+      expect(refreshMock).toHaveBeenCalledOnce()
+    })
+
+    it('should disable save button and show spinner when update is pending', async () => {
+      vi.mocked(useTerm).mockReturnValue({
+        term: terms[0],
+        error: null,
+        isLoading: false,
+        refresh: vi.fn(),
+      })
+      vi.mocked(useCourse).mockReturnValue({
+        course: courses[0],
+        error: null,
+        isLoading: false,
+        refresh: vi.fn(),
+      })
+
+      let resolveAction!: (
+        v: ActionState<UpdateCourseOfferingRequest, CourseOffering>,
+      ) => void
+      vi.mocked(updateCourseOfferingAction).mockImplementation(
+        () =>
+          new Promise((r) => {
+            resolveAction = r
+          }),
+      )
+
+      const { user } = render(<CourseOfferingForm initialData={initialData} />)
+
+      await clickUpdateSubmit(user)
+
+      const saveBtn = screen.getByRole('button', { name: /perbarui kelas/i })
+      expect(saveBtn).toBeDisabled()
+      expect(screen.getByRole('status')).toBeVisible()
+
+      await act(async () => {
+        resolveAction({ data: initialData })
+      })
+
+      await waitFor(() => expect(saveBtn).not.toBeDisabled())
+      expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    })
+
+    it('should show validation errors when required fields are cleared in update mode', async () => {
+      vi.mocked(useTerm).mockReturnValue({
+        term: terms[0],
+        error: null,
+        isLoading: false,
+        refresh: vi.fn(),
+      })
+      vi.mocked(useCourse).mockReturnValue({
+        course: courses[0],
+        error: null,
+        isLoading: false,
+        refresh: vi.fn(),
+      })
+
+      const { user } = render(<CourseOfferingForm initialData={initialData} />)
+
+      await user.clear(screen.getByLabelText(/nama kelas/i))
+      await clickUpdateSubmit(user)
+
+      expect(screen.getByText('Wajib diisi')).toBeVisible()
+      expect(updateCourseOfferingAction).not.toHaveBeenCalled()
+    })
+
+    it('should call updateCourseOfferingAction with updated values', async () => {
+      vi.mocked(useTerm).mockReturnValue({
+        term: terms[0],
+        error: null,
+        isLoading: false,
+        refresh: vi.fn(),
+      })
+      vi.mocked(useCourse).mockReturnValue({
+        course: courses[0],
+        error: null,
+        isLoading: false,
+        refresh: vi.fn(),
+      })
+      vi.mocked(updateCourseOfferingAction).mockResolvedValue({
+        data: {
+          id: initialData.id,
+          termId: terms[1].id,
+          courseId: courses[1].id,
+          name: 'Kelas B',
+        },
+      })
+
+      const { user } = render(<CourseOfferingForm initialData={initialData} />)
+
+      await selectTerm(user, terms[1].name)
+      await selectCourse(user, `${courses[1].code} - ${courses[1].name}`)
+      const nameEl = screen.getByLabelText(/nama kelas/i)
+      await user.clear(nameEl)
+      await user.type(nameEl, 'Kelas B')
+      await clickUpdateSubmit(user)
+
+      expect(updateCourseOfferingAction).toHaveBeenCalledExactlyOnceWith(
+        initialData.id,
+        {
+          termId: terms[1].id,
+          courseId: courses[1].id,
+          name: 'Kelas B',
+        },
+      )
+    })
+
+    it('should show error toast when updateCourseOfferingAction fails', async () => {
+      vi.mocked(useTerm).mockReturnValue({
+        term: terms[0],
+        error: null,
+        isLoading: false,
+        refresh: vi.fn(),
+      })
+      vi.mocked(useCourse).mockReturnValue({
+        course: courses[0],
+        error: null,
+        isLoading: false,
+        refresh: vi.fn(),
+      })
+      vi.mocked(updateCourseOfferingAction).mockResolvedValue({
+        error: {
+          status: 404,
+          title: 'Not found',
+          detail: 'Course offering not found',
+        },
+      })
+
+      const { user } = render(<CourseOfferingForm initialData={initialData} />)
+
+      await clickUpdateSubmit(user)
+
+      const regionEl = screen.getByRole('region', { name: /notifications/i })
+      await waitFor(() =>
+        expect(within(regionEl).getByText('Not found')).toBeVisible(),
+      )
+      expect(
+        within(regionEl).getByText('Course offering not found'),
+      ).toBeVisible()
+    })
+
+    it('should show success toast when updateCourseOfferingAction succeeds', async () => {
+      vi.mocked(useTerm).mockReturnValue({
+        term: terms[0],
+        error: null,
+        isLoading: false,
+        refresh: vi.fn(),
+      })
+      vi.mocked(useCourse).mockReturnValue({
+        course: courses[0],
+        error: null,
+        isLoading: false,
+        refresh: vi.fn(),
+      })
+      vi.mocked(updateCourseOfferingAction).mockResolvedValue({
+        data: {
+          ...initialData,
+          name: 'Kelas B',
+        },
+      })
+
+      const { user } = render(<CourseOfferingForm initialData={initialData} />)
+
+      const nameEl = screen.getByLabelText(/nama kelas/i)
+      await user.clear(nameEl)
+      await user.type(nameEl, 'Kelas B')
+      await clickUpdateSubmit(user)
+
+      await waitFor(() =>
+        expect(
+          within(
+            screen.getByRole('region', { name: /notifications/i }),
+          ).getByText('Kelas B berhasil diperbarui'),
+        ).toBeVisible(),
       )
     })
   })

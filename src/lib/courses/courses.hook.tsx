@@ -1,5 +1,6 @@
 'use client'
 
+import { useCallback } from 'react'
 import {
   useMutation,
   useMutationState,
@@ -16,7 +17,11 @@ import {
   deleteCourseAction,
   updateCourseAction,
 } from './courses.action'
-import { getCoursesQuery, type GetCoursesQueryResult } from './courses.query'
+import {
+  getCourseByIdQuery,
+  getCoursesQuery,
+  type GetCoursesQueryResult,
+} from './courses.query'
 import httpClient from '../common/http-client/http-client.browser'
 import type { ActionState } from '../common/types'
 import type { Course } from './course.types'
@@ -40,6 +45,25 @@ export function useCourses(
     refresh: () => {
       void refetch()
     },
+  }
+}
+
+export function useCourse(id?: string | null) {
+  const { data, isFetching, refetch } = useQuery({
+    queryKey: [...COURSES_KEY, id],
+    queryFn: () => getCourseByIdQuery(httpClient, id!),
+    enabled: Boolean(id),
+  })
+
+  const refresh = useCallback(() => {
+    void refetch()
+  }, [refetch])
+
+  return {
+    course: data?.data ?? null,
+    error: isFetching ? null : (data?.error ?? null),
+    isLoading: isFetching,
+    refresh,
   }
 }
 

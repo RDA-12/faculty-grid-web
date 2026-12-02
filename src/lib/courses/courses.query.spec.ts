@@ -1,10 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { getCourseResponse } from '../../../test/mock/http-response/course.response'
-import { getCoursesQuery } from './courses.query'
+import { getCourseByIdQuery, getCoursesQuery } from './courses.query'
 import type { PaginatedData } from '../common/pagination'
 import { CourseType, type Course } from './course.types'
 import httpClient from '../../../test/mock/http-client'
-import type { PaginatedHTTPResponse } from '../common/http-client/common.http-client'
+import type {
+  HTTPResponse,
+  PaginatedHTTPResponse,
+} from '../common/http-client/common.http-client'
 
 describe('CourseQuery', () => {
   describe('getCoursesQuery', () => {
@@ -70,6 +73,65 @@ describe('CourseQuery', () => {
         '/courses',
         {},
         params,
+      )
+    })
+  })
+
+  describe('getCourseByIdQuery', () => {
+    beforeEach(() => {
+      httpClient.get.mockImplementation(
+        async (_endpoint, _options) =>
+          getCourseResponse('/courses/id', 'GET', 200) as HTTPResponse<Course>,
+      )
+    })
+
+    it('should return error when /courses/id returns 404', async () => {
+      const response = getCourseResponse('/courses/id', 'GET', 404)
+      httpClient.get.mockImplementationOnce(async () => ({
+        status: response.status,
+        error: response.error,
+      }))
+
+      const result = await getCourseByIdQuery(httpClient, 'courseId')
+
+      expect(result).toMatchObject({
+        error: { status: 404, ...response.error },
+      })
+    })
+
+    it('should return error when /courses/id failed', async () => {
+      const response = getCourseResponse('/courses/id', 'GET', 500)
+      httpClient.get.mockImplementationOnce(async () => ({
+        status: response.status,
+        error: response.error,
+      }))
+
+      const result = await getCourseByIdQuery(httpClient, 'courseId')
+
+      expect(result).toMatchObject({
+        error: { status: 500, ...response.error },
+      })
+    })
+
+    it('should return course when /courses/id succeeds', async () => {
+      const result = await getCourseByIdQuery(httpClient, 'courseId')
+
+      const expected = getCourseResponse(
+        '/courses/id',
+        'GET',
+        200,
+      ) as HTTPResponse<Course>
+      expect(result).toMatchObject({
+        data: expected.data,
+      })
+    })
+
+    it('should call correct endpoint', async () => {
+      await getCourseByIdQuery(httpClient, 'courseId')
+
+      expect(httpClient.get).toHaveBeenCalledExactlyOnceWith(
+        '/courses/courseId',
+        {},
       )
     })
   })

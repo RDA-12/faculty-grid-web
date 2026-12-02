@@ -17,6 +17,12 @@ export type CreateCourseOfferingRequest = z.infer<
   typeof CreateCourseOfferingSchema
 >
 
+export const UpdateCourseOfferingSchema = CreateCourseOfferingSchema
+
+export type UpdateCourseOfferingRequest = z.infer<
+  typeof UpdateCourseOfferingSchema
+>
+
 export const CourseOfferingsQueryScheme = z
   .object({
     search: z.string().optional(),

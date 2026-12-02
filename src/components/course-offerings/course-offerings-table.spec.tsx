@@ -9,12 +9,102 @@ import {
 } from '../../../test/rtl-helper'
 import CourseOfferingsTable from './course-offerings-table'
 import type { CourseOffering } from '@/lib/course-offerings/course-offering.types'
-import { deleteCourseOfferingAction } from '@/lib/course-offerings/course-offerings.action'
+import {
+  deleteCourseOfferingAction,
+  updateCourseOfferingAction,
+} from '@/lib/course-offerings/course-offerings.action'
 import type { ActionState } from '@/lib/common/types'
 import { internalError } from '../../../test/mock/http-response/common.response'
+import { TermStatus, type Term } from '@/lib/terms/term.types'
+import { CourseType, type Course } from '@/lib/courses/course.types'
 
 vi.mock('@/lib/course-offerings/course-offerings.action', () => ({
+  createCourseOfferingAction: vi.fn(),
   deleteCourseOfferingAction: vi.fn(),
+  updateCourseOfferingAction: vi.fn(),
+}))
+
+const term: Term = {
+  id: 'term-0',
+  academicYearId: 'ay-1',
+  name: 'Semester Ganjil',
+  startDate: '2026-08-01',
+  endDate: '2026-12-31',
+  status: TermStatus.active,
+}
+
+const course: Course = {
+  id: 'course-0',
+  code: 'IF101',
+  name: 'Algoritma dan Pemrograman',
+  credits: 3,
+  semester: 1,
+  courseType: CourseType.mandatory,
+  programId: 'program-1',
+}
+
+vi.mock('@/lib/terms/terms.hook', () => ({
+  useTerms: vi.fn().mockReturnValue({
+    terms: {
+      data: [
+        {
+          id: 'term-0',
+          academicYearId: 'ay-1',
+          name: 'Semester Ganjil',
+          startDate: '2026-08-01',
+          endDate: '2026-12-31',
+          status: 'active',
+        },
+      ],
+      pagination: { page: 1, pageSize: 5, total: 1 },
+    },
+  }),
+  useTerm: vi.fn().mockReturnValue({
+    term: {
+      id: 'term-0',
+      academicYearId: 'ay-1',
+      name: 'Semester Ganjil',
+      startDate: '2026-08-01',
+      endDate: '2026-12-31',
+      status: 'active',
+    },
+    error: null,
+    isLoading: false,
+    refresh: vi.fn(),
+  }),
+}))
+
+vi.mock('@/lib/courses/courses.hook', () => ({
+  useCourses: vi.fn().mockReturnValue({
+    courses: {
+      data: [
+        {
+          id: 'course-0',
+          code: 'IF101',
+          name: 'Algoritma dan Pemrograman',
+          credits: 3,
+          semester: 1,
+          courseType: 'mandatory',
+          programId: 'program-1',
+        },
+      ],
+      pagination: { page: 1, pageSize: 5, total: 1 },
+    },
+  }),
+  useCourse: vi.fn().mockReturnValue({
+    course: {
+      id: 'course-0',
+      code: 'IF101',
+      name: 'Algoritma dan Pemrograman',
+      credits: 3,
+      semester: 1,
+      courseType: 'mandatory',
+      programId: 'program-1',
+    },
+    error: null,
+    isLoading: false,
+    refresh: vi.fn(),
+  }),
 }))
 
 describe('CourseOfferingsTable', () => {
@@ -107,6 +197,49 @@ describe('CourseOfferingsTable', () => {
           courseOfferings[0].id,
         ),
       )
+    })
+
+    it('should open quick update dialog and call updateCourseOfferingAction keeping dialog open', async () => {
+      vi.mocked(updateCourseOfferingAction).mockResolvedValue({
+        data: {
+          ...courseOfferings[0],
+          name: 'Kelas Baru',
+        },
+      })
+      const { user } = render(
+        <CourseOfferingsTable courseOfferings={courseOfferings} />,
+      )
+
+      await user.click(
+        screen.getByRole('button', {
+          name: new RegExp(courseOfferings[0].name, 'i'),
+        }),
+      )
+      await user.click(screen.getByRole('menuitem', { name: /update cepat/i }))
+
+      const dialogEl = screen.getByRole('dialog', {
+        name: /perbarui kelas perkuliahan/i,
+      })
+      expect(dialogEl).toBeVisible()
+
+      const nameEl = within(dialogEl).getByLabelText(/nama kelas/i)
+      await user.clear(nameEl)
+      await user.type(nameEl, 'Kelas Baru')
+      await user.click(
+        within(dialogEl).getByRole('button', { name: /perbarui kelas/i }),
+      )
+
+      await waitFor(() =>
+        expect(updateCourseOfferingAction).toHaveBeenCalledExactlyOnceWith(
+          courseOfferings[0].id,
+          {
+            termId: term.id,
+            courseId: course.id,
+            name: 'Kelas Baru',
+          },
+        ),
+      )
+      expect(dialogEl).toBeVisible()
     })
   })
 
