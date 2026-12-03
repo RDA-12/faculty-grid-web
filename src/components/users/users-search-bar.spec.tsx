@@ -55,6 +55,12 @@ describe('UsersSearchBar', () => {
 
       expect(screen.getByRole('button', { name: /hapus/i })).toBeVisible()
     })
+
+    it('should shows add user button', () => {
+      render(<UsersSearchBar />)
+
+      expect(screen.getByTestId('AddUserButton')).toBeVisible()
+    })
   })
 
   describe('Interactions', () => {

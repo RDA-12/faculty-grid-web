@@ -1,10 +1,17 @@
 'use client'
 
-import { useQuery } from '@tanstack/react-query'
-import type { UsersQueryParams } from './users.schema'
+import {
+  useMutation,
+  useMutationState,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
+import type { CreateUserRequest, UsersQueryParams } from './users.schema'
+import { createUserAction } from './users.action'
 import { getUsersQuery, type GetUsersQueryResult } from './users.query'
 import httpClient from '../common/http-client/http-client.browser'
 import type { PaginatedData } from '../common/pagination'
+import type { ActionState } from '../common/types'
 import {
   useQueryResultEffect,
   type QueryHookOptions,
@@ -35,5 +42,44 @@ export function useUsers(
     error: isFetching ? null : (data?.error ?? null),
     isLoading: isFetching,
     refresh,
+  }
+}
+
+export function useCreateUser(
+  onSettled?: (
+    vars: CreateUserRequest,
+    res: ActionState<CreateUserRequest, User>,
+  ) => void,
+) {
+  const queryClient = useQueryClient()
+  const mutationKey = ['create-user']
+
+  const mutation = useMutation({
+    mutationKey,
+    mutationFn: (args: CreateUserRequest) => createUserAction(args),
+    onSettled: async (data, error, variables) => {
+      if (data && !data.error) {
+        await queryClient.invalidateQueries({ queryKey: USERS_KEY })
+      }
+      if (!onSettled) return
+      if (data) onSettled(variables, data)
+      if (error) {
+        onSettled(variables, {
+          error: { status: 500, title: 'Internal error', detail: `${error}` },
+        })
+      }
+    },
+  })
+
+  const pendingCreation = useMutationState({
+    filters: { mutationKey, status: 'pending' },
+    select: (m) => m.state.variables as CreateUserRequest,
+  })
+
+  return {
+    createUser: (args: CreateUserRequest) => {
+      mutation.mutate(args)
+    },
+    pendingCreation,
   }
 }

@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest'
+import { render, screen } from '../../../test/rtl-helper'
+import UserRoleSelector from './user-role-selector'
+import { Role } from '@/lib/users/user.types'
+
+describe('UserRoleSelector', () => {
+  const labels = ['Admin', 'Admin Fakultas', 'Admin Program Studi']
+
+  describe('Render', () => {
+    it('should render the select and all its options', async () => {
+      const { user } = render(<UserRoleSelector />)
+
+      const selectEl = screen.getByRole('combobox', { hidden: true })
+      expect(selectEl).toBeVisible()
+
+      await user.click(selectEl)
+
+      for (const v of labels) {
+        expect(screen.getByRole('option', { name: v })).toBeVisible()
+      }
+    })
+
+    it('should render with controlled value', () => {
+      render(<UserRoleSelector value={Role.adminFaculty} />)
+
+      expect(screen.getByText('Admin Fakultas')).toBeVisible()
+    })
+  })
+
+  describe('Interactions', () => {
+    it('should call onValueChange when a role is selected', async () => {
+      let lastValue: Role | undefined
+      const { user } = render(
+        <UserRoleSelector
+          onValueChange={(v) => {
+            lastValue = v
+          }}
+        />,
+      )
+
+      const selectEl = screen.getByRole('combobox', { hidden: true })
+      expect(selectEl).toBeVisible()
+
+      await user.click(selectEl)
+      await user.click(screen.getByRole('option', { name: labels[0] }))
+      expect(lastValue).toBe(Role.admin)
+
+      await user.click(selectEl)
+      await user.click(screen.getByRole('option', { name: labels[1] }))
+      expect(lastValue).toBe(Role.adminFaculty)
+
+      await user.click(selectEl)
+      await user.click(screen.getByRole('option', { name: labels[2] }))
+      expect(lastValue).toBe(Role.adminProgram)
+    })
+  })
+})

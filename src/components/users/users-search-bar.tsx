@@ -15,6 +15,7 @@ import {
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createQueryString } from '@/lib/utils'
+import AddUserButton from './add-user-button'
 
 type UsersSearchBarProps = {
   initialParams?: UsersQueryParams
@@ -68,6 +69,7 @@ export default function UsersSearchBar({ initialParams }: UsersSearchBarProps) {
           </InputGroupButton>
         </InputGroupAddon>
       </InputGroup>
+      <AddUserButton />
     </div>
   )
 }

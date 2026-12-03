@@ -1,4 +1,5 @@
 import {
+  conflictError,
   HTTPEndpointResponseMock,
   HTTPStatus,
   internalError,
@@ -29,6 +30,30 @@ const userResponse: HTTPEndpointResponseMock<UserEndpoint, User> = {
     },
   },
   '/users': {
+    POST: {
+      201: {
+        status: 201,
+        data: {
+          id: '01a1f215-9db9-7ae9-a903-c67911854b7a',
+          name: 'Admin Uni',
+          email: 'admin@uni.com',
+          roles: [
+            {
+              role: Role.admin,
+            },
+          ],
+        },
+      },
+      401: {
+        status: 401,
+        error: {
+          title: 'Provided credential is invalid',
+          detail: 'Email/password/both is invalid. Please check again',
+        },
+      },
+      409: conflictError,
+      500: internalError,
+    },
     GET: {
       200: {
         status: 200,
