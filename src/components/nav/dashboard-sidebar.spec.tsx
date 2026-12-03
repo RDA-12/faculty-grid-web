@@ -1,16 +1,24 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, within } from '../../../test/rtl-helper'
-import { usePathname } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
+import type { AppRouterInstance } from 'next/dist/shared/lib/app-router-context.shared-runtime'
 import { SidebarProvider } from '../ui/sidebar'
 import { DashboardSidebar } from './dashboard-sidebar'
+import { getCurrentUserQuery } from '@/lib/users/users.query'
+import { Role } from '@/lib/users/user.types'
 
 vi.mock('next/navigation', async (importOriginal) => {
   const actual: object = await importOriginal()
   return {
     ...actual,
     usePathname: vi.fn(),
+    useRouter: vi.fn(),
   }
 })
+
+vi.mock('@/lib/users/users.query', () => ({
+  getCurrentUserQuery: vi.fn(),
+}))
 
 function renderSidebar() {
   return render(
@@ -35,8 +43,23 @@ function getGroupByLabel(container: HTMLElement, label: string): HTMLElement {
 }
 
 describe('DashboardSidebar', () => {
+  const useRouterMock: unknown = {
+    replace: vi.fn(),
+  }
+
   beforeEach(() => {
     vi.mocked(usePathname).mockReturnValue('/dashboard')
+    vi.mocked(useRouter).mockImplementation(
+      () => useRouterMock as AppRouterInstance,
+    )
+    vi.mocked(getCurrentUserQuery).mockResolvedValue({
+      data: {
+        id: '01a1f215-9db9-7ae9-a903-c67911854b7a',
+        name: 'Admin Uni',
+        email: 'admin@uni.com',
+        roles: [{ role: Role.admin }],
+      },
+    })
   })
 
   describe('Render', () => {
@@ -45,6 +68,13 @@ describe('DashboardSidebar', () => {
 
       expect(screen.getByText('Faculty Grid')).toBeVisible()
       expect(screen.getByText('Sistem administrasi kampus')).toBeVisible()
+    })
+
+    it('should show current user in sidebar footer', async () => {
+      renderSidebar()
+
+      expect(await screen.findByText('Admin Uni')).toBeVisible()
+      expect(screen.getByText('admin@uni.com')).toBeVisible()
     })
 
     it('should show all menu groups in order', () => {

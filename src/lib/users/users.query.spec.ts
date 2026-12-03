@@ -1,10 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { getUserResponse } from '../../../test/mock/http-response/user.response'
-import { getUsersQuery } from './users.query'
+import { getCurrentUserQuery, getUsersQuery } from './users.query'
 import type { PaginatedData } from '../common/pagination'
 import { Role, type User } from './user.types'
 import httpClient from '../../../test/mock/http-client'
-import type { PaginatedHTTPResponse } from '../common/http-client/common.http-client'
+import type {
+  HTTPResponse,
+  PaginatedHTTPResponse,
+} from '../common/http-client/common.http-client'
 
 describe('UserQuery', () => {
   describe('getUsersQuery', () => {
@@ -70,6 +73,53 @@ describe('UserQuery', () => {
         {},
         params,
       )
+    })
+  })
+
+  describe('getCurrentUserQuery', () => {
+    beforeEach(() => {
+      httpClient.get.mockImplementation(
+        async (_endpoint, _options) =>
+          getUserResponse('/users/me', 'GET', 200) as HTTPResponse<User>,
+      )
+    })
+
+    it('should return error when /users/me failed', async () => {
+      const response = getUserResponse('/users/me', 'GET', 500)
+      httpClient.get.mockImplementationOnce(async () => {
+        return {
+          status: response.status,
+          error: response.error,
+        }
+      })
+
+      const result = await getCurrentUserQuery(httpClient)
+
+      expect(result).toMatchObject({
+        error: {
+          status: response.status,
+          ...response.error,
+        },
+      })
+    })
+
+    it('should return current user when /users/me success', async () => {
+      const result = await getCurrentUserQuery(httpClient)
+
+      const expected = getUserResponse(
+        '/users/me',
+        'GET',
+        200,
+      ) as HTTPResponse<User>
+      expect(result).toMatchObject({
+        data: expected.data,
+      })
+    })
+
+    it('should call correct endpoint', async () => {
+      await getCurrentUserQuery(httpClient)
+
+      expect(httpClient.get).toHaveBeenCalledExactlyOnceWith('/users/me', {})
     })
   })
 })

@@ -29,3 +29,27 @@ export async function getUsersQuery(
     data: { data: response.data ?? [], pagination: response.pagination! },
   }
 }
+
+export type GetCurrentUserQueryResult = ActionState<null, User>
+
+export async function getCurrentUserQuery(
+  httpClient: HTTPClient,
+): Promise<GetCurrentUserQueryResult> {
+  const logger = getLogger('getCurrentUserQuery')
+
+  logger.debug('start get current user')
+  const response = await httpClient.get<User>('/users/me', {})
+  if (response.error) {
+    logger.debug('get current user failed', { error: response.error })
+    return {
+      error: {
+        status: response.status,
+        ...response.error,
+      },
+    }
+  }
+  logger.debug('get current user success', { data: response.data })
+  return {
+    data: response.data,
+  }
+}

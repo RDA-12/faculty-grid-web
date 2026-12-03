@@ -4,6 +4,7 @@ import Link from 'next/link'
 import {
   Sidebar,
   SidebarContent,
+  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
@@ -38,6 +39,7 @@ import {
 } from '../ui/collapsible'
 import type { Route } from 'next'
 import { usePathname } from 'next/navigation'
+import SidebarUser from './sidebar-user'
 
 type MenuItem = {
   icon: LucideIcon
@@ -173,6 +175,13 @@ export function DashboardSidebar() {
           return <SidebarMenuGroup key={group.label} group={group} />
         })}
       </SidebarContent>
+      <SidebarFooter>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarUser />
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarFooter>
     </Sidebar>
   )
 }
