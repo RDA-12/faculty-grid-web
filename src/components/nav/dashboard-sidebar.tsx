@@ -28,6 +28,7 @@ import {
   Layers,
   LayoutPanelLeft,
   UserRoundGroup,
+  Users,
   type LucideIcon,
 } from 'lucide-react'
 import {
@@ -137,6 +138,16 @@ const groups: MenuGroup[] = [
         icon: BookOpen,
         label: 'Kelas Perkuliahan',
         href: '/dashboard/course-offerings',
+      },
+    ],
+  },
+  {
+    label: 'Pengguna',
+    menus: [
+      {
+        icon: Users,
+        label: 'Pengguna',
+        href: '/dashboard/users',
       },
     ],
   },

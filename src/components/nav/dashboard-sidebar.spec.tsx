@@ -59,6 +59,7 @@ describe('DashboardSidebar', () => {
         'Fasilitas',
         'Program Studi',
         'Kalender Akademik',
+        'Pengguna',
       ])
     })
 
@@ -136,6 +137,15 @@ describe('DashboardSidebar', () => {
         expect(link).toBeVisible()
         expect(link).toHaveAttribute('href', href)
       }
+    })
+
+    it('should show Pengguna group menus with correct hrefs', () => {
+      const { container } = renderSidebar()
+      const group = getGroupByLabel(container, 'Pengguna')
+
+      const link = within(group).getByRole('link', { name: 'Pengguna' })
+      expect(link).toBeVisible()
+      expect(link).toHaveAttribute('href', '/dashboard/users')
     })
 
     it.each(['/dashboard/faculties', '/dashboard/faculties/123'])(
