@@ -15,6 +15,7 @@ import {
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createQueryString } from '@/lib/utils'
+import AddTermButton from './add-term-button'
 
 type TermsSearchBarProps = {
   initialParams?: TermsQueryParams
@@ -68,6 +69,7 @@ export default function TermsSearchBar({ initialParams }: TermsSearchBarProps) {
           </InputGroupButton>
         </InputGroupAddon>
       </InputGroup>
+      <AddTermButton />
     </div>
   )
 }

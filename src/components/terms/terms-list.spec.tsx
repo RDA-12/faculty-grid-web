@@ -32,6 +32,7 @@ vi.mock('@/lib/terms/terms.query', () => ({
   }),
 }))
 vi.mock('@/lib/terms/terms.action', () => ({
+  createTermAction: vi.fn(),
   updateTermAction: vi.fn(),
   deleteTermAction: vi.fn(),
 }))

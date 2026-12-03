@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  useCreateTerm,
   useDeleteTerm,
   useTerm,
   useTerms,
@@ -13,7 +14,11 @@ import {
   internalError,
 } from '../../../test/mock/http-response/common.response'
 import { renderHook } from '../../../test/rtl-helper'
-import { deleteTermAction, updateTermAction } from './terms.action'
+import {
+  createTermAction,
+  deleteTermAction,
+  updateTermAction,
+} from './terms.action'
 import type { ActionState } from '../common/types'
 import {
   getTermByIdQuery,
@@ -21,7 +26,7 @@ import {
   type GetTermsQueryResult,
 } from './terms.query'
 import type { PaginatedData } from '../common/pagination'
-import type { UpdateTermRequest } from './terms.schema'
+import type { CreateTermRequest, UpdateTermRequest } from './terms.schema'
 import { queryClient } from '../common/query-client'
 
 const createdTerm: Term = {
@@ -66,6 +71,16 @@ vi.mock('./terms.query', () => ({
 }))
 
 vi.mock('./terms.action', () => ({
+  createTermAction: vi.fn().mockResolvedValue({
+    data: {
+      id: 'term-1',
+      academicYearId: 'ay-1',
+      name: 'Semester Ganjil',
+      startDate: '2026-08-01',
+      endDate: '2026-12-31',
+      status: 'planned',
+    },
+  }),
   deleteTermAction: vi.fn().mockResolvedValue({
     data: true,
   }),
@@ -226,6 +241,132 @@ describe('TermsHook', () => {
 
         await waitFor(() => expect(getTermsQuery).toHaveBeenCalledTimes(2))
       })
+    })
+  })
+
+  describe('useCreateTerm', () => {
+    const createRequest: CreateTermRequest = {
+      academicYearId: 'ay-1',
+      name: 'Semester Ganjil',
+      startDate: '2026-08-01',
+      endDate: '2026-12-31',
+      status: TermStatus.planned,
+    }
+
+    it('should call createTermAction once', async () => {
+      const { result } = renderHook(() => useCreateTerm())
+
+      result.current.createTerm(createRequest)
+
+      await waitFor(() =>
+        expect(createTermAction).toHaveBeenCalledExactlyOnceWith(createRequest),
+      )
+    })
+
+    it('should call onSettled with variables and data when create is success', async () => {
+      const expectedData: ActionState<CreateTermRequest, Term> = {
+        data: createdTerm,
+      }
+      let receivedArgs: CreateTermRequest | undefined
+      let receivedData: ActionState<CreateTermRequest, Term> | undefined
+
+      const { result } = renderHook(() =>
+        useCreateTerm((args, data) => {
+          receivedArgs = args
+          receivedData = data
+        }),
+      )
+
+      result.current.createTerm(createRequest)
+
+      await waitFor(() => expect(receivedArgs).toStrictEqual(createRequest))
+      await waitFor(() => expect(receivedData).toStrictEqual(expectedData))
+    })
+
+    it('should call onSettled with variables and error when create is failed', async () => {
+      const expectedData: ActionState<CreateTermRequest, Term> = {
+        error: {
+          status: 500,
+          ...internalError.error,
+        },
+      }
+      vi.mocked(createTermAction).mockResolvedValueOnce(expectedData)
+
+      let receivedArgs: CreateTermRequest | undefined
+      let receivedData: ActionState<CreateTermRequest, Term> | undefined
+
+      const { result } = renderHook(() =>
+        useCreateTerm((args, data) => {
+          receivedArgs = args
+          receivedData = data
+        }),
+      )
+
+      result.current.createTerm(createRequest)
+
+      await waitFor(() => expect(receivedArgs).toStrictEqual(createRequest))
+      await waitFor(() => expect(receivedData).toStrictEqual(expectedData))
+    })
+
+    it('should track pendingCreation while mutation is pending', async () => {
+      let resolve!: (v: ActionState<CreateTermRequest, Term>) => void
+      vi.mocked(createTermAction).mockImplementationOnce(
+        () =>
+          new Promise((r) => {
+            resolve = r
+          }),
+      )
+
+      const { result } = renderHook(() => useCreateTerm())
+
+      expect(result.current.pendingCreation).toStrictEqual([])
+
+      await act(async () => {
+        result.current.createTerm(createRequest)
+      })
+
+      await waitFor(() =>
+        expect(result.current.pendingCreation).toStrictEqual([createRequest]),
+      )
+
+      await act(async () => {
+        resolve({ data: createdTerm })
+      })
+
+      await waitFor(() =>
+        expect(result.current.pendingCreation).toStrictEqual([]),
+      )
+    })
+
+    it('should invalidate terms query when create is success', async () => {
+      const spy = vi.spyOn(queryClient, 'invalidateQueries')
+
+      const { result } = renderHook(() => useCreateTerm())
+
+      result.current.createTerm(createRequest)
+
+      await waitFor(() =>
+        expect(spy).toHaveBeenCalledWith({ queryKey: ['terms'] }),
+      )
+    })
+
+    it('should not invalidate queries when create fails', async () => {
+      vi.mocked(createTermAction).mockResolvedValueOnce({
+        error: { status: 409, ...conflictError.error },
+      })
+      const spy = vi.spyOn(queryClient, 'invalidateQueries')
+
+      let settled = false
+      const { result } = renderHook(() =>
+        useCreateTerm(() => {
+          settled = true
+        }),
+      )
+
+      result.current.createTerm(createRequest)
+
+      await waitFor(() => expect(settled).toBe(true))
+      expect(spy).not.toHaveBeenCalled()
     })
   })
 

@@ -22,6 +22,7 @@ import type { ActionState } from '@/lib/common/types'
 import { internalError } from '../../../test/mock/http-response/common.response'
 
 vi.mock('@/lib/terms/terms.action', () => ({
+  createTermAction: vi.fn(),
   updateTermAction: vi.fn(),
   deleteTermAction: vi.fn(),
 }))

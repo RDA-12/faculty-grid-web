@@ -55,6 +55,12 @@ describe('TermsSearchBar', () => {
 
       expect(screen.getByRole('button', { name: /hapus/i })).toBeVisible()
     })
+
+    it('should shows add term button', () => {
+      render(<TermsSearchBar />)
+
+      expect(screen.getByTestId('AddTermButton')).toBeVisible()
+    })
   })
 
   describe('Interactions', () => {

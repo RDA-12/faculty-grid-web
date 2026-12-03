@@ -9,13 +9,21 @@ import {
 } from '@tanstack/react-query'
 import type { ActionState } from '../common/types'
 import type { Term } from './term.types'
-import { deleteTermAction, updateTermAction } from './terms.action'
+import {
+  createTermAction,
+  deleteTermAction,
+  updateTermAction,
+} from './terms.action'
 import {
   getTermByIdQuery,
   getTermsQuery,
   type GetTermsQueryResult,
 } from './terms.query'
-import type { TermsQueryParams, UpdateTermRequest } from './terms.schema'
+import type {
+  CreateTermRequest,
+  TermsQueryParams,
+  UpdateTermRequest,
+} from './terms.schema'
 import httpClient from '../common/http-client/http-client.browser'
 import type { PaginatedData } from '../common/pagination'
 import {
@@ -68,6 +76,45 @@ export function useTerm(id?: string | null, options?: QueryHookOptions<Term>) {
     error: isFetching ? null : (data?.error ?? null),
     isLoading: isFetching,
     refresh,
+  }
+}
+
+export function useCreateTerm(
+  onSettled?: (
+    vars: CreateTermRequest,
+    res: ActionState<CreateTermRequest, Term>,
+  ) => void,
+) {
+  const queryClient = useQueryClient()
+  const mutationKey = ['create-term']
+
+  const mutation = useMutation({
+    mutationKey,
+    mutationFn: (args: CreateTermRequest) => createTermAction(args),
+    onSettled: async (data, error, variables) => {
+      if (data && !data.error) {
+        await queryClient.invalidateQueries({ queryKey: TERMS_KEY })
+      }
+      if (!onSettled) return
+      if (data) onSettled(variables, data)
+      if (error) {
+        onSettled(variables, {
+          error: { status: 500, title: 'Internal error', detail: `${error}` },
+        })
+      }
+    },
+  })
+
+  const pendingCreation = useMutationState({
+    filters: { mutationKey, status: 'pending' },
+    select: (m) => m.state.variables as CreateTermRequest,
+  })
+
+  return {
+    createTerm: (args: CreateTermRequest) => {
+      mutation.mutate(args)
+    },
+    pendingCreation,
   }
 }
 

@@ -9,7 +9,7 @@ import {
   type UserEvent,
 } from '../../../test/rtl-helper'
 import TermForm from './term-form'
-import { updateTermAction } from '@/lib/terms/terms.action'
+import { createTermAction, updateTermAction } from '@/lib/terms/terms.action'
 import {
   useAcademicYear,
   useAcademicYears,
@@ -21,9 +21,13 @@ import {
 import type { ActionState } from '@/lib/common/types'
 import { useQueryResultEffect } from '@/lib/common/use-query-result'
 import { TermStatus, type Term } from '@/lib/terms/term.types'
-import type { UpdateTermRequest } from '@/lib/terms/terms.schema'
+import type {
+  CreateTermRequest,
+  UpdateTermRequest,
+} from '@/lib/terms/terms.schema'
 
 vi.mock('@/lib/terms/terms.action', () => ({
+  createTermAction: vi.fn(),
   updateTermAction: vi.fn(),
 }))
 
@@ -41,6 +45,14 @@ describe('TermForm', () => {
     status: AcademicYearStatus.planned,
   }
 
+  const activeAcademicYear: AcademicYear = {
+    id: 'ay-2',
+    name: '2025/2026',
+    startDate: '2025-08-01',
+    endDate: '2026-07-31',
+    status: AcademicYearStatus.active,
+  }
+
   const initialTerm: Term = {
     id: 'term-1',
     academicYearId: 'ay-1',
@@ -53,8 +65,8 @@ describe('TermForm', () => {
   beforeEach(() => {
     vi.mocked(useAcademicYears).mockReturnValue({
       academicYears: {
-        data: [initialAcademicYear],
-        pagination: { page: 1, pageSize: 10, total: 1 },
+        data: [initialAcademicYear, activeAcademicYear],
+        pagination: { page: 1, pageSize: 10, total: 2 },
       },
       error: null,
       isLoading: false,
@@ -72,7 +84,89 @@ describe('TermForm', () => {
     await user.click(screen.getByRole('button', { name: /perbarui semester/i }))
   }
 
+  async function clickCreateSubmit(user: UserEvent) {
+    await user.click(screen.getByRole('button', { name: /buat semester/i }))
+  }
+
   describe('Render', () => {
+    it('should render empty enabled fields in create mode and ignore prefill loading/error', () => {
+      vi.mocked(useAcademicYear).mockReturnValue({
+        academicYear: initialAcademicYear,
+        error: {
+          status: 500,
+          title: 'Gagal memuat tahun akademik',
+          detail: 'Terjadi kesalahan',
+        },
+        isLoading: true,
+        refresh: vi.fn(),
+      })
+
+      render(<TermForm />)
+
+      const comboboxEl = screen.getByRole('combobox', {
+        name: 'Pilih tahun akademik',
+      })
+      expect(comboboxEl).toBeVisible()
+      expect(comboboxEl).toHaveValue('')
+      expect(comboboxEl).not.toBeDisabled()
+      expect(screen.getByLabelText(/nama semester/i)).toHaveValue('')
+      expect(screen.getByLabelText('Tanggal Mulai')).toHaveValue('')
+      expect(screen.getByLabelText('Tanggal Selesai')).toHaveValue('')
+      expect(
+        screen.getByRole('combobox', { name: /status/i }),
+      ).toHaveTextContent('Direncanakan')
+      const submitBtn = screen.getByRole('button', { name: /buat semester/i })
+      expect(submitBtn).toBeVisible()
+      expect(submitBtn).not.toBeDisabled()
+      expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    })
+
+    it('should disable submit button and show spinner when creation is pending', async () => {
+      let resolveAction!: (v: ActionState<CreateTermRequest, Term>) => void
+      vi.mocked(createTermAction).mockImplementationOnce(
+        () =>
+          new Promise((r) => {
+            resolveAction = r
+          }),
+      )
+
+      const { user } = render(<TermForm />)
+
+      await user.click(
+        screen.getByRole('combobox', { name: 'Pilih tahun akademik' }),
+      )
+      await user.click(screen.getByRole('option', { name: '2026/2027' }))
+      await user.type(
+        screen.getByLabelText(/nama semester/i),
+        'Semester Ganjil',
+      )
+      fireEvent.change(screen.getByLabelText('Tanggal Mulai'), {
+        target: { value: '2026-08-01' },
+      })
+      fireEvent.change(screen.getByLabelText('Tanggal Selesai'), {
+        target: { value: '2026-12-31' },
+      })
+
+      await clickCreateSubmit(user)
+
+      expect(
+        screen.getByRole('button', { name: /buat semester/i }),
+      ).toBeDisabled()
+      expect(screen.getByRole('status')).toBeVisible()
+
+      await act(async () => {
+        resolveAction({
+          data: initialTerm,
+        })
+      })
+
+      await waitFor(() =>
+        expect(
+          screen.getByRole('button', { name: /buat semester/i }),
+        ).not.toBeDisabled(),
+      )
+      expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    })
     it('should prefill term fields and show disabled prefilled academic year combobox', () => {
       render(<TermForm initialData={initialTerm} />)
 
@@ -148,6 +242,85 @@ describe('TermForm', () => {
   })
 
   describe('Interactions', () => {
+    it('should show validation errors when submitting empty create form', async () => {
+      const { user } = render(<TermForm />)
+
+      await clickCreateSubmit(user)
+
+      expect(screen.getAllByText('Wajib diisi')).toHaveLength(4)
+      expect(createTermAction).not.toHaveBeenCalled()
+    })
+
+    it('should show date order validation error in create mode', async () => {
+      const { user } = render(<TermForm />)
+
+      await user.click(
+        screen.getByRole('combobox', { name: 'Pilih tahun akademik' }),
+      )
+      await user.click(screen.getByRole('option', { name: '2026/2027' }))
+      await user.type(
+        screen.getByLabelText(/nama semester/i),
+        'Semester Ganjil',
+      )
+      fireEvent.change(screen.getByLabelText('Tanggal Mulai'), {
+        target: { value: '2026-12-31' },
+      })
+      fireEvent.change(screen.getByLabelText('Tanggal Selesai'), {
+        target: { value: '2026-08-01' },
+      })
+
+      await clickCreateSubmit(user)
+
+      expect(
+        screen.getByText('Tanggal selesai harus setelah tanggal mulai'),
+      ).toBeVisible()
+      expect(createTermAction).not.toHaveBeenCalled()
+    })
+
+    it('should submit create form values to createTermAction for any selected academic year', async () => {
+      const createdTerm: Term = {
+        id: 'term-2',
+        academicYearId: 'ay-2',
+        name: 'Semester Pendek',
+        startDate: '2026-07-01',
+        endDate: '2026-07-31',
+        status: TermStatus.active,
+      }
+      vi.mocked(createTermAction).mockResolvedValueOnce({
+        data: createdTerm,
+      })
+
+      const { user } = render(<TermForm />)
+
+      await user.click(
+        screen.getByRole('combobox', { name: 'Pilih tahun akademik' }),
+      )
+      await user.click(screen.getByRole('option', { name: '2025/2026' }))
+      await user.type(
+        screen.getByLabelText(/nama semester/i),
+        'Semester Pendek',
+      )
+      fireEvent.change(screen.getByLabelText('Tanggal Mulai'), {
+        target: { value: '2026-07-01' },
+      })
+      fireEvent.change(screen.getByLabelText('Tanggal Selesai'), {
+        target: { value: '2026-07-31' },
+      })
+      await user.click(screen.getByRole('combobox', { name: /status/i }))
+      await user.click(screen.getByRole('option', { name: 'Aktif' }))
+
+      await clickCreateSubmit(user)
+
+      await waitFor(() =>
+        expect(createTermAction).toHaveBeenCalledExactlyOnceWith({
+          academicYearId: 'ay-2',
+          name: 'Semester Pendek',
+          startDate: '2026-07-01',
+          endDate: '2026-07-31',
+          status: TermStatus.active,
+        }),
+      )
+    })
     it('should show validation errors when clearing required fields or setting invalid date order', async () => {
       const { user } = render(<TermForm initialData={initialTerm} />)
 
@@ -244,6 +417,77 @@ describe('TermForm', () => {
   })
 
   describe('Side Effects', () => {
+    it('should show success toast when createTermAction succeeds', async () => {
+      vi.mocked(createTermAction).mockResolvedValueOnce({
+        data: initialTerm,
+      })
+
+      const { user } = render(<TermForm />)
+
+      await user.click(
+        screen.getByRole('combobox', { name: 'Pilih tahun akademik' }),
+      )
+      await user.click(screen.getByRole('option', { name: '2026/2027' }))
+      await user.type(
+        screen.getByLabelText(/nama semester/i),
+        'Semester Ganjil',
+      )
+      fireEvent.change(screen.getByLabelText('Tanggal Mulai'), {
+        target: { value: '2026-08-01' },
+      })
+      fireEvent.change(screen.getByLabelText('Tanggal Selesai'), {
+        target: { value: '2026-12-31' },
+      })
+      await clickCreateSubmit(user)
+
+      const regionEl = screen.getByRole('region', { name: /notifications/i })
+      await waitFor(() =>
+        expect(
+          within(regionEl).getByText('Semester Ganjil berhasil dibuat'),
+        ).toBeVisible(),
+      )
+    })
+
+    it('should show error toast when createTermAction returns conflict', async () => {
+      vi.mocked(createTermAction).mockResolvedValueOnce({
+        error: {
+          status: 409,
+          title: 'Semester aktif sudah ada',
+          detail:
+            'Tidak dapat mengaktifkan lebih dari satu semester secara bersamaan',
+        },
+      })
+
+      const { user } = render(<TermForm />)
+
+      await user.click(
+        screen.getByRole('combobox', { name: 'Pilih tahun akademik' }),
+      )
+      await user.click(screen.getByRole('option', { name: '2026/2027' }))
+      await user.type(
+        screen.getByLabelText(/nama semester/i),
+        'Semester Ganjil',
+      )
+      fireEvent.change(screen.getByLabelText('Tanggal Mulai'), {
+        target: { value: '2026-08-01' },
+      })
+      fireEvent.change(screen.getByLabelText('Tanggal Selesai'), {
+        target: { value: '2026-12-31' },
+      })
+      await clickCreateSubmit(user)
+
+      const regionEl = screen.getByRole('region', { name: /notifications/i })
+      await waitFor(() =>
+        expect(
+          within(regionEl).getByText('Semester aktif sudah ada'),
+        ).toBeVisible(),
+      )
+      expect(
+        within(regionEl).getByText(
+          'Tidak dapat mengaktifkan lebih dari satu semester secara bersamaan',
+        ),
+      ).toBeVisible()
+    })
     it('should show success toast when updateTermAction succeeds', async () => {
       const updatedTerm: Term = {
         ...initialTerm,
