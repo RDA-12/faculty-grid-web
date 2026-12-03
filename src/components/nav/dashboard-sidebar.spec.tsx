@@ -1,0 +1,207 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { render, screen, within } from '../../../test/rtl-helper'
+import { usePathname } from 'next/navigation'
+import { SidebarProvider } from '../ui/sidebar'
+import { DashboardSidebar } from './dashboard-sidebar'
+
+vi.mock('next/navigation', async (importOriginal) => {
+  const actual: object = await importOriginal()
+  return {
+    ...actual,
+    usePathname: vi.fn(),
+  }
+})
+
+function renderSidebar() {
+  return render(
+    <SidebarProvider>
+      <DashboardSidebar />
+    </SidebarProvider>,
+  )
+}
+
+function getGroupByLabel(container: HTMLElement, label: string): HTMLElement {
+  const groups = Array.from(
+    container.querySelectorAll<HTMLElement>('[data-slot="sidebar-group"]'),
+  )
+  const group = groups.find(
+    (el) =>
+      el.querySelector('[data-slot="sidebar-group-label"]')?.textContent ===
+      label,
+  )
+
+  expect(group).toBeDefined()
+  return group!
+}
+
+describe('DashboardSidebar', () => {
+  beforeEach(() => {
+    vi.mocked(usePathname).mockReturnValue('/dashboard')
+  })
+
+  describe('Render', () => {
+    it('should show sidebar header', () => {
+      renderSidebar()
+
+      expect(screen.getByText('Faculty Grid')).toBeVisible()
+      expect(screen.getByText('Sistem administrasi kampus')).toBeVisible()
+    })
+
+    it('should show all menu groups in order', () => {
+      const { container } = renderSidebar()
+
+      const labels = Array.from(
+        container.querySelectorAll('[data-slot="sidebar-group-label"]'),
+      ).map((el) => el.textContent)
+
+      expect(labels).toEqual([
+        'Organisasi',
+        'Fasilitas',
+        'Program Studi',
+        'Kalender Akademik',
+      ])
+    })
+
+    it('should show Organisasi group menus with correct hrefs', () => {
+      const { container } = renderSidebar()
+      const group = getGroupByLabel(container, 'Organisasi')
+
+      const expectedLinks = [
+        { name: 'Fakultas', href: '/dashboard/faculties' },
+        { name: 'Program Studi', href: '/dashboard/programs' },
+        { name: 'Pangkat/Golongan', href: '/dashboard/ranks' },
+      ]
+
+      for (const { name, href } of expectedLinks) {
+        const link = within(group).getByRole('link', { name })
+        expect(link).toBeVisible()
+        expect(link).toHaveAttribute('href', href)
+      }
+
+      expect(
+        within(group).getByRole('button', { name: 'Jabatan' }),
+      ).toBeVisible()
+      expect(
+        within(group).queryByRole('link', { name: 'Jabatan Struktural' }),
+      ).not.toBeInTheDocument()
+      expect(
+        within(group).queryByRole('link', { name: 'Jabatan Fungsional' }),
+      ).not.toBeInTheDocument()
+    })
+
+    it('should show Fasilitas group menus with correct hrefs', () => {
+      const { container } = renderSidebar()
+      const group = getGroupByLabel(container, 'Fasilitas')
+
+      const expectedLinks = [
+        { name: 'Gedung', href: '/dashboard/buildings' },
+        { name: 'Ruangan', href: '/dashboard/rooms' },
+      ]
+
+      for (const { name, href } of expectedLinks) {
+        const link = within(group).getByRole('link', { name })
+        expect(link).toBeVisible()
+        expect(link).toHaveAttribute('href', href)
+      }
+    })
+
+    it('should show Program Studi group menus with correct hrefs', () => {
+      const { container } = renderSidebar()
+      const group = getGroupByLabel(container, 'Program Studi')
+
+      const expectedLinks = [
+        { name: 'Dosen', href: '/dashboard/lecturers' },
+        { name: 'Mata Kuliah', href: '/dashboard/courses' },
+      ]
+
+      for (const { name, href } of expectedLinks) {
+        const link = within(group).getByRole('link', { name })
+        expect(link).toBeVisible()
+        expect(link).toHaveAttribute('href', href)
+      }
+    })
+
+    it('should show Kalender Akademik group menus with correct hrefs', () => {
+      const { container } = renderSidebar()
+      const group = getGroupByLabel(container, 'Kalender Akademik')
+
+      const expectedLinks = [
+        { name: 'Tahun Akademik', href: '/dashboard/academic-years' },
+        { name: 'Semester Akademik', href: '/dashboard/terms' },
+        { name: 'Kelas Perkuliahan', href: '/dashboard/course-offerings' },
+      ]
+
+      for (const { name, href } of expectedLinks) {
+        const link = within(group).getByRole('link', { name })
+        expect(link).toBeVisible()
+        expect(link).toHaveAttribute('href', href)
+      }
+    })
+
+    it.each(['/dashboard/faculties', '/dashboard/faculties/123'])(
+      'should mark active menu item when pathname matches route (%s)',
+      (pathname) => {
+        vi.mocked(usePathname).mockReturnValue(pathname)
+        renderSidebar()
+
+        expect(screen.getByRole('link', { name: 'Fakultas' })).toHaveAttribute(
+          'data-active',
+          'true',
+        )
+        expect(
+          screen.getByRole('link', { name: 'Program Studi' }),
+        ).toHaveAttribute('data-active', 'false')
+      },
+    )
+
+    it.each(['/dashboard/titles', '/dashboard/functional-titles/123'])(
+      'should mark Jabatan collapsible button active when pathname matches a sub-item route (%s)',
+      (pathname) => {
+        vi.mocked(usePathname).mockReturnValue(pathname)
+        renderSidebar()
+
+        expect(screen.getByRole('button', { name: 'Jabatan' })).toHaveAttribute(
+          'data-active',
+          'true',
+        )
+        expect(screen.getByRole('link', { name: 'Fakultas' })).toHaveAttribute(
+          'data-active',
+          'false',
+        )
+      },
+    )
+  })
+
+  describe('Interactions', () => {
+    it('should expand and collapse Jabatan sub-menus when clicked', async () => {
+      const { user } = renderSidebar()
+
+      const jabatanButton = screen.getByRole('button', { name: 'Jabatan' })
+      await user.click(jabatanButton)
+
+      const structuralLink = screen.getByRole('link', {
+        name: 'Jabatan Struktural',
+      })
+      const functionalLink = screen.getByRole('link', {
+        name: 'Jabatan Fungsional',
+      })
+
+      expect(structuralLink).toBeVisible()
+      expect(structuralLink).toHaveAttribute('href', '/dashboard/titles')
+      expect(functionalLink).toBeVisible()
+      expect(functionalLink).toHaveAttribute(
+        'href',
+        '/dashboard/functional-titles',
+      )
+
+      await user.click(jabatanButton)
+
+      expect(
+        screen.queryByRole('link', { name: 'Jabatan Struktural' }),
+      ).not.toBeInTheDocument()
+      expect(
+        screen.queryByRole('link', { name: 'Jabatan Fungsional' }),
+      ).not.toBeInTheDocument()
+    })
+  })
+})
