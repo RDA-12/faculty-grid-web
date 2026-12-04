@@ -1,24 +1,44 @@
-import { ActionState } from '@/lib/common/types'
+import type { ActionState } from '@/lib/common/types'
 import {
   act,
   render,
   screen,
   waitFor,
+  within,
   type UserEvent,
 } from '../../../test/rtl-helper'
 import LoginForm from './login-form'
 import { loginAction } from '@/lib/auth/auth.action'
+import type { LoginRequest } from '@/lib/auth/auth.schema'
+import { useRouter } from 'next/navigation'
+import type { AppRouterInstance } from 'next/dist/shared/lib/app-router-context.shared-runtime'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+vi.mock('next/navigation', async (importOriginal) => {
+  const actual: object = await importOriginal()
+  return {
+    ...actual,
+    useRouter: vi.fn(),
+  }
+})
 
 vi.mock('@/lib/auth/auth.action', () => ({
   loginAction: vi.fn().mockResolvedValue({
-    status: 200,
+    data: true,
   }),
 }))
 
 describe('LoginForm', () => {
+  const replaceMock = vi.fn()
+  const useRouterMock: unknown = {
+    replace: replaceMock,
+  }
+
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.mocked(useRouter).mockImplementation(
+      () => useRouterMock as AppRouterInstance,
+    )
   })
 
   async function clickSubmit(user: UserEvent) {
@@ -87,8 +107,8 @@ describe('LoginForm', () => {
       expect(screen.getByText('Login')).toBeVisible()
     })
 
-    it('should disbled login button and shows spinner when isPending', async () => {
-      let resolveAction!: (v: ActionState<unknown, null>) => void
+    it('should disabled login button and shows spinner when isPending', async () => {
+      let resolveAction!: (v: ActionState<LoginRequest, boolean>) => void
       vi.mocked(loginAction).mockImplementationOnce(
         () =>
           new Promise((r) => {
@@ -98,37 +118,36 @@ describe('LoginForm', () => {
 
       const { user } = render(<LoginForm />)
 
+      await inputEmail(user, 'email@email.com')
+      await inputPassword(user, 'password')
       await clickSubmit(user)
 
-      expect(screen.getByRole('button', { name: /login/i })).toBeDisabled()
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: /login/i })).toBeDisabled(),
+      )
       expect(screen.getByRole('status')).toBeVisible()
 
       await act(async () => {
-        resolveAction({ data: null })
+        resolveAction({ data: true })
       })
 
-      expect(screen.getByRole('button', { name: /login/i })).not.toBeDisabled()
+      await waitFor(() =>
+        expect(
+          screen.getByRole('button', { name: /login/i }),
+        ).not.toBeDisabled(),
+      )
       expect(screen.queryByRole('status')).not.toBeInTheDocument()
     })
 
-    it('should shows error when submit with invalid email/password', async () => {
-      vi.mocked(loginAction).mockResolvedValueOnce({
-        errors: {
-          email: 'Invalid email',
-          password: 'Invalid password',
-        },
-      })
-
+    it('should shows validation errors when submit with invalid email and empty password', async () => {
       const { user } = render(<LoginForm />)
 
+      await inputEmail(user, 'invalid')
       await clickSubmit(user)
 
-      await waitFor(() =>
-        expect(screen.getByText('Invalid email')).toBeVisible(),
-      )
-      await waitFor(() =>
-        expect(screen.getByText('Invalid password')).toBeVisible(),
-      )
+      expect(screen.getByText('Email tidak valid')).toBeVisible()
+      expect(screen.getByText('Wajib diisi')).toBeVisible()
+      expect(loginAction).not.toHaveBeenCalled()
     })
 
     it('should shows error toast when login is failed', async () => {
@@ -142,10 +161,18 @@ describe('LoginForm', () => {
 
       const { user } = render(<LoginForm />)
 
+      await inputEmail(user, 'email@email.com')
+      await inputPassword(user, 'password')
       await clickSubmit(user)
 
-      expect(await screen.findByText('Error title')).toBeVisible()
-      expect(await screen.findByText('Error detail')).toBeVisible()
+      const notifications = screen.getByRole('region', {
+        name: /notifications/i,
+      })
+      await waitFor(() => {
+        expect(within(notifications).getByText('Error title')).toBeVisible()
+        expect(within(notifications).getByText('Error detail')).toBeVisible()
+      })
+      expect(replaceMock).not.toHaveBeenCalled()
     })
   })
 
@@ -161,7 +188,7 @@ describe('LoginForm', () => {
     it('allows input password', async () => {
       const { user } = render(<LoginForm />)
 
-      const passwordInput = await inputEmail(user, 'password')
+      const passwordInput = await inputPassword(user, 'password')
 
       expect(passwordInput).toHaveValue('password')
     })
@@ -173,10 +200,10 @@ describe('LoginForm', () => {
       await inputPassword(user, 'password')
       await clickSubmit(user)
 
-      const expectedFormData = new FormData()
-      expectedFormData.append('email', 'email@email.com')
-      expectedFormData.append('password', 'password')
-      expect(loginAction).toHaveBeenCalledExactlyOnceWith({}, expectedFormData)
+      expect(loginAction).toHaveBeenCalledExactlyOnceWith({
+        email: 'email@email.com',
+        password: 'password',
+      })
     })
 
     it('allows users to show/hide password', async () => {
@@ -200,6 +227,20 @@ describe('LoginForm', () => {
       expect(
         screen.getByRole('button', { name: /tutup password/i }),
       ).toBeVisible()
+    })
+  })
+
+  describe('Side Effects', () => {
+    it('should redirect to / on successful login', async () => {
+      const { user } = render(<LoginForm />)
+
+      await inputEmail(user, 'email@email.com')
+      await inputPassword(user, 'password')
+      await clickSubmit(user)
+
+      await waitFor(() =>
+        expect(replaceMock).toHaveBeenCalledExactlyOnceWith('/'),
+      )
     })
   })
 })

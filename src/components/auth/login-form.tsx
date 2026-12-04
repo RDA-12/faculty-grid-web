@@ -1,6 +1,9 @@
 'use client'
 
-import { useActionState, useEffect, useState } from 'react'
+import { useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
 import { Button } from '../ui/button'
 import {
   Field,
@@ -10,7 +13,6 @@ import {
   FieldSet,
 } from '../ui/field'
 import { Input } from '../ui/input'
-import { loginAction } from '@/lib/auth/auth.action'
 import { Spinner } from '../ui/spinner'
 import { toast } from 'sonner'
 import {
@@ -20,48 +22,67 @@ import {
   InputGroupInput,
 } from '../ui/input-group'
 import { Eye, EyeClosed } from 'lucide-react'
+import { useLogin } from '@/lib/auth/auth.hook'
+import { LoginSchema, type LoginRequest } from '@/lib/auth/auth.schema'
 
 /**
  * Creates a FieldSet consists of email and password Field
  */
 export default function LoginForm() {
   const [showPassword, setShowPassword] = useState(false)
-  const [state, action, isPending] = useActionState(loginAction, {})
+  const router = useRouter()
 
-  useEffect(() => {
+  const { login, isPending } = useLogin((_args, res) => {
     toast.dismiss()
-    if (state.error) {
-      toast.error(state.error.title, {
-        description: state.error.detail,
+    if (res.error) {
+      toast.error(res.error.title, {
+        description: res.error.detail,
         position: 'top-center',
       })
     }
-  }, [state.error])
+    if (res.data) {
+      router.replace('/')
+    }
+  })
+
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<LoginRequest>({
+    resolver: zodResolver(LoginSchema),
+    defaultValues: {
+      email: '',
+      password: '',
+    },
+  })
+
+  const onSubmit = (data: LoginRequest) => {
+    login(data)
+  }
 
   return (
     <FieldSet>
-      <form action={action}>
+      <form onSubmit={handleSubmit(onSubmit)}>
         <FieldGroup>
           <Field>
             <FieldLabel htmlFor="email">Email</FieldLabel>
             <Input
               id="email"
-              name="email"
-              aria-invalid={!!state.errors?.email}
+              aria-invalid={!!errors.email}
               placeholder="example@email.com"
+              {...register('email')}
             />
-            {state.errors?.email && (
-              <FieldError>{state.errors?.email}</FieldError>
-            )}
+            {errors.email && <FieldError>{errors.email.message}</FieldError>}
           </Field>
           <Field>
             <FieldLabel htmlFor="password">Password</FieldLabel>
             <InputGroup>
               <InputGroupInput
                 id="password"
-                name="password"
                 type={showPassword ? undefined : 'password'}
-                aria-invalid={!!state.errors?.password}
+                aria-invalid={!!errors.password}
+                {...register('password')}
               />
               <InputGroupAddon align={'inline-end'}>
                 <InputGroupButton
@@ -78,8 +99,8 @@ export default function LoginForm() {
                 </InputGroupButton>
               </InputGroupAddon>
             </InputGroup>
-            {state.errors?.password && (
-              <FieldError>{state.errors?.password}</FieldError>
+            {errors.password && (
+              <FieldError>{errors.password.message}</FieldError>
             )}
           </Field>
           <Field>

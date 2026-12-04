@@ -1,46 +1,69 @@
-'use server'
+import 'client-only'
 
-import { redirect } from 'next/navigation'
-import { ActionState, parseZodError } from '../common/types'
-import { LoginRequest, LoginSchema } from './auth.schema'
+import axios from 'axios'
 import { getLogger } from '../common/logger'
-import { setSession, UserToken } from '../common/user-session'
-import httpClient from '../common/http-client/http-client.server'
+import {
+  type ActionState,
+  parseZodError,
+  type ResponseError,
+} from '../common/types'
+import { type LoginRequest, LoginSchema } from './auth.schema'
+
+type LoginErrorResponse = Partial<ResponseError> & {
+  errors?: unknown
+}
 
 export async function loginAction(
-  _state: ActionState<LoginRequest, null>,
-  formData: FormData,
-): Promise<ActionState<LoginRequest, null>> {
-  const logger = getLogger('login-action')
+  request: LoginRequest,
+): Promise<ActionState<LoginRequest, boolean>> {
+  const logger = getLogger('loginAction')
 
-  logger.debug('parse form data', { formData })
-  const parseResult = LoginSchema.safeParse({
-    email: formData.get('email'),
-    password: formData.get('password'),
-  })
+  logger.debug('validate login request')
+  const parseResult = LoginSchema.safeParse(request)
   if (!parseResult.success) {
-    logger.debug('there are invalid value on form data', {
+    logger.debug('login request validation failed', {
       issues: parseResult.error.issues,
     })
     return parseZodError(parseResult.error)
   }
-  logger.debug('form data parsed', { data: parseResult.data })
-  const data = parseResult.data
 
   logger.debug('start logging in user')
-  const result = await httpClient.post<UserToken>('/auth/login', { json: data })
+  const response = await axios.post<
+    LoginErrorResponse | { data?: boolean } | string
+  >('/api/auth/login', parseResult.data, {
+    validateStatus: () => true,
+  })
 
-  if (result.error) {
-    logger.debug('failed to log in', { error: result.error })
+  if (response.status >= 200 && response.status < 300) {
+    logger.debug('login success')
     return {
-      error: { status: result.status, ...result.error },
+      data: true,
     }
   }
-  logger.debug('login succes', { data: result.data })
-  const userToken = result.data!
 
-  logger.debug('start saving session')
-  await setSession(userToken)
-  logger.debug('session saved, redirect user to home')
-  redirect('/')
+  const body =
+    typeof response.data === 'object' && response.data !== null
+      ? (response.data as LoginErrorResponse)
+      : undefined
+  const title =
+    typeof body?.title === 'string' && body.title ? body.title : 'Gagal masuk'
+  const detail =
+    typeof body?.detail === 'string' && body.detail
+      ? body.detail
+      : 'Terjadi kesalahan saat mencoba masuk.'
+  const errors = body?.errors
+
+  logger.debug('login failed', {
+    status: response.status,
+    title,
+    detail,
+  })
+  return {
+    error: {
+      status: response.status,
+      title,
+      detail,
+      ...(errors !== undefined ? { errors } : {}),
+    },
+  }
 }
