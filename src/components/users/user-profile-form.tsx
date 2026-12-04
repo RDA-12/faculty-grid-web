@@ -384,10 +384,7 @@ type UserProfileRoleRowProps = {
   field: FieldArrayWithId<UpdateUserRequest, 'roles', 'id'>
   index: number
   currentRole?: Role
-  roleErrors?: FieldErrors<UpdateUserRequest>['roles'] extends
-    (infer T)[] | undefined
-    ? T
-    : never
+  roleErrors?: NonNullable<FieldErrors<UpdateUserRequest>['roles']>[number]
   canDelete: boolean
   control: Control<UpdateUserRequest>
   setValue: UseFormSetValue<UpdateUserRequest>

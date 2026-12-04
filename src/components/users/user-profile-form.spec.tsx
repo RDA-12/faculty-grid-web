@@ -54,12 +54,10 @@ const faculties: Faculty[] = [
   {
     id: 'faculty-1',
     name: 'Fakultas Teknik',
-    shortName: 'FT',
   },
   {
     id: 'faculty-2',
     name: 'Fakultas Ekonomi',
-    shortName: 'FE',
   },
 ]
 
