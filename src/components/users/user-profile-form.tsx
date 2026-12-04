@@ -33,13 +33,19 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '../ui/empty'
-import { useCurrentUser, useUpdateUser } from '@/lib/users/users.hook'
+import {
+  useCurrentUser,
+  useUpdateCurrentUser,
+  useUpdateUser,
+} from '@/lib/users/users.hook'
 import type { GetCurrentUserQueryResult } from '@/lib/users/users.query'
 import {
+  UpdateCurrentUserSchema,
   UpdateUserSchema,
+  type UpdateCurrentUserRequest,
   type UpdateUserRequest,
 } from '@/lib/users/users.schema'
-import { Role, type User } from '@/lib/users/user.types'
+import { Role, type User, type UserRole } from '@/lib/users/user.types'
 import { useFaculty } from '@/lib/faculties/faculties.hook'
 import type { Faculty } from '@/lib/faculties/faculty.types'
 import { useProgram } from '@/lib/programs/programs.hook'
@@ -47,6 +53,12 @@ import type { Program } from '@/lib/programs/program.types'
 import UserRoleSelector from './user-role-selector'
 import FacultiesCombobox from '../faculties/faculties-combobox'
 import ProgramsCombobox from '../programs/programs-combobox'
+
+const ROLE_LABELS: Record<Role, string> = {
+  [Role.admin]: 'Admin',
+  [Role.adminFaculty]: 'Admin Fakultas',
+  [Role.adminProgram]: 'Admin Program Studi',
+}
 
 type UserProfileFormProps = {
   initialData?: User
@@ -100,13 +112,125 @@ function CurrentUserProfileLoader({
   }
 
   if (user) {
-    return <UserProfileFormFields key={user.id} initialData={user} />
+    return <CurrentUserProfileFormFields key={user.id} initialData={user} />
   }
 
   return (
     <div className="flex-1 flex flex-col justify-center items-center gap-4 min-h-0">
       <Spinner className="size-16" />
     </div>
+  )
+}
+
+function CurrentUserProfileFormFields({ initialData }: { initialData: User }) {
+  const { updateCurrentUser, pendingUpdate } = useUpdateCurrentUser(
+    (_args, data) => {
+      if (data.error) {
+        toast.error(data.error.title, {
+          description: data.error.detail,
+          duration: Infinity,
+          position: 'top-center',
+        })
+      }
+      if (data.data) {
+        toast.success(`${data.data.name} berhasil diperbarui`, {
+          duration: Infinity,
+          position: 'top-center',
+        })
+      }
+    },
+  )
+
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<UpdateCurrentUserRequest>({
+    resolver: zodResolver(UpdateCurrentUserSchema),
+    defaultValues: {
+      name: initialData.name,
+      email: initialData.email,
+    },
+  })
+
+  const isPending = pendingUpdate.length > 0
+
+  const onSubmit = (data: UpdateCurrentUserRequest) => {
+    updateCurrentUser(data)
+  }
+
+  return (
+    <FieldSet data-testid="UserProfileForm">
+      <form noValidate onSubmit={handleSubmit(onSubmit)}>
+        <FieldGroup>
+          <Field>
+            <FieldLabel htmlFor="name">Nama</FieldLabel>
+            <Input
+              id="name"
+              aria-invalid={!!errors?.name}
+              placeholder="Admin Uni"
+              {...register('name')}
+            />
+            {errors?.name && <FieldError>{errors.name?.message}</FieldError>}
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="email">Email</FieldLabel>
+            <Input
+              id="email"
+              type="email"
+              aria-invalid={!!errors?.email}
+              placeholder="admin@uni.com"
+              {...register('email')}
+            />
+            {errors?.email && <FieldError>{errors.email?.message}</FieldError>}
+          </Field>
+          <Field>
+            <FieldLabel>Role</FieldLabel>
+            {initialData.roles.length === 0 ? (
+              <p className="text-sm text-muted-foreground">-</p>
+            ) : (
+              <ul className="flex flex-col gap-2" aria-label="Role">
+                {initialData.roles.map((role, index) => (
+                  <ReadOnlyUserRoleItem
+                    key={`${role.role}-${role.facultyId ?? ''}-${role.programId ?? ''}-${index}`}
+                    userRole={role}
+                  />
+                ))}
+              </ul>
+            )}
+          </Field>
+          <Field>
+            <Button type="submit" disabled={isPending} icon-data="inline-left">
+              {isPending && <Spinner />}
+              Perbarui profil
+            </Button>
+          </Field>
+        </FieldGroup>
+      </form>
+    </FieldSet>
+  )
+}
+
+function ReadOnlyUserRoleItem({ userRole }: { userRole: UserRole }) {
+  const { faculty } = useFaculty(
+    userRole.role === Role.adminFaculty ? (userRole.facultyId ?? null) : null,
+  )
+  const { program } = useProgram(
+    userRole.role === Role.adminProgram ? (userRole.programId ?? null) : null,
+  )
+
+  const scopeName =
+    userRole.role === Role.adminFaculty
+      ? faculty?.name
+      : userRole.role === Role.adminProgram
+        ? program?.name
+        : undefined
+
+  return (
+    <li className="rounded-lg border bg-muted/50 px-3 py-2 text-sm text-muted-foreground">
+      {ROLE_LABELS[userRole.role]}
+      {scopeName ? ` — ${scopeName}` : ''}
+    </li>
   )
 }
 

@@ -51,6 +51,10 @@ export const UpdateUserSchema = CreateUserSchema.omit({ password: true })
 
 export type UpdateUserRequest = z.infer<typeof UpdateUserSchema>
 
+export const UpdateCurrentUserSchema = UpdateUserSchema.omit({ roles: true })
+
+export type UpdateCurrentUserRequest = z.infer<typeof UpdateCurrentUserSchema>
+
 export const UsersQueryScheme = z
   .object({
     search: z.string().optional(),

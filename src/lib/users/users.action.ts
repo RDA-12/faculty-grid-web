@@ -4,6 +4,8 @@ import { ActionState, parseZodError } from '../common/types'
 import {
   CreateUserRequest,
   CreateUserSchema,
+  UpdateCurrentUserRequest,
+  UpdateCurrentUserSchema,
   UpdateUserRequest,
   UpdateUserSchema,
 } from './users.schema'
@@ -107,6 +109,45 @@ export async function updateUserAction(
     }
   }
   logger.debug('user updated', { data: response.data })
+  return {
+    data: response.data,
+  }
+}
+
+export async function updateCurrentUserAction(
+  args: UpdateCurrentUserRequest,
+): Promise<ActionState<UpdateCurrentUserRequest, User>> {
+  const logger = getLogger('updateCurrentUserAction')
+
+  logger.debug('start parsing data', {
+    name: args.name,
+    email: args.email,
+  })
+  const parsedResult = UpdateCurrentUserSchema.safeParse({
+    name: args.name,
+    email: args.email,
+  })
+  if (!parsedResult.success) {
+    logger.debug('parse failed', { issues: parsedResult.error.issues })
+    return parseZodError(parsedResult.error)
+  }
+  const data = parsedResult.data
+
+  logger.debug('start updating current user')
+  const response = await httpClient.put<User>('/users/me', {
+    json: {
+      name: data.name,
+      email: data.email,
+    },
+  })
+
+  if (response.error) {
+    logger.debug('update current user failed', { error: response.error })
+    return {
+      error: { status: response.status, ...response.error },
+    }
+  }
+  logger.debug('current user updated', { data: response.data })
   return {
     data: response.data,
   }

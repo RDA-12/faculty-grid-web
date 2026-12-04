@@ -8,10 +8,15 @@ import {
 } from '@tanstack/react-query'
 import type {
   CreateUserRequest,
+  UpdateCurrentUserRequest,
   UpdateUserRequest,
   UsersQueryParams,
 } from './users.schema'
-import { createUserAction, updateUserAction } from './users.action'
+import {
+  createUserAction,
+  updateCurrentUserAction,
+  updateUserAction,
+} from './users.action'
 import {
   getCurrentUserQuery,
   getUsersQuery,
@@ -159,6 +164,47 @@ export function useUpdateUser(
   return {
     updateUser: (id: string, data: UpdateUserRequest) => {
       mutation.mutate({ id, data })
+    },
+    pendingUpdate,
+  }
+}
+
+export function useUpdateCurrentUser(
+  onSettled?: (
+    vars: UpdateCurrentUserRequest,
+    res: ActionState<UpdateCurrentUserRequest, User>,
+  ) => void,
+) {
+  const queryClient = useQueryClient()
+  const mutationKey = ['update-current-user']
+
+  const mutation = useMutation({
+    mutationKey,
+    mutationFn: (args: UpdateCurrentUserRequest) =>
+      updateCurrentUserAction(args),
+    onSettled: async (data, error, variables) => {
+      if (data && !data.error) {
+        await queryClient.invalidateQueries({ queryKey: CURRENT_USER_KEY })
+        await queryClient.invalidateQueries({ queryKey: USERS_KEY })
+      }
+      if (!onSettled) return
+      if (data) onSettled(variables, data)
+      if (error) {
+        onSettled(variables, {
+          error: { status: 500, title: 'Internal error', detail: `${error}` },
+        })
+      }
+    },
+  })
+
+  const pendingUpdate = useMutationState({
+    filters: { mutationKey, status: 'pending' },
+    select: (m) => m.state.variables as UpdateCurrentUserRequest,
+  })
+
+  return {
+    updateCurrentUser: (args: UpdateCurrentUserRequest) => {
+      mutation.mutate(args)
     },
     pendingUpdate,
   }

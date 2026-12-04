@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   useCreateUser,
   useCurrentUser,
+  useUpdateCurrentUser,
   useUpdateUser,
   useUsers,
 } from './users.hook'
@@ -9,14 +10,22 @@ import { Role, type User } from './user.types'
 import { act, waitFor } from '@testing-library/react'
 import { internalError } from '../../../test/mock/http-response/common.response'
 import { renderHook } from '../../../test/rtl-helper'
-import { createUserAction, updateUserAction } from './users.action'
+import {
+  createUserAction,
+  updateCurrentUserAction,
+  updateUserAction,
+} from './users.action'
 import {
   getCurrentUserQuery,
   getUsersQuery,
   type GetCurrentUserQueryResult,
   type GetUsersQueryResult,
 } from './users.query'
-import type { CreateUserRequest, UpdateUserRequest } from './users.schema'
+import type {
+  CreateUserRequest,
+  UpdateCurrentUserRequest,
+  UpdateUserRequest,
+} from './users.schema'
 import type { ActionState } from '../common/types'
 import type { PaginatedData } from '../common/pagination'
 import { queryClient } from '../common/query-client'
@@ -66,6 +75,14 @@ vi.mock('./users.action', () => ({
       roles: [{ role: 'admin' }],
     },
   }),
+  updateCurrentUserAction: vi.fn().mockResolvedValue({
+    data: {
+      id: 'id',
+      name: 'Admin Uni Updated',
+      email: 'admin.updated@uni.com',
+      roles: [{ role: 'admin' }],
+    },
+  }),
 }))
 
 describe('UsersHook', () => {
@@ -94,6 +111,10 @@ describe('UsersHook', () => {
     name: 'Admin Uni Updated',
     email: 'admin.updated@uni.com',
     roles: [{ role: Role.admin }],
+  }
+  const updateCurrentRequest: UpdateCurrentUserRequest = {
+    name: 'Admin Uni Updated',
+    email: 'admin.updated@uni.com',
   }
 
   afterEach(() => {
@@ -564,6 +585,111 @@ describe('UsersHook', () => {
         })
         expect(invalidateSpy).toHaveBeenCalledWith({
           queryKey: ['current-user'],
+        })
+      })
+    })
+  })
+
+  describe('useUpdateCurrentUser', () => {
+    it('should calls updateCurrentUserAction once', async () => {
+      const { result } = renderHook(() => useUpdateCurrentUser())
+
+      result.current.updateCurrentUser(updateCurrentRequest)
+
+      await waitFor(() =>
+        expect(updateCurrentUserAction).toHaveBeenCalledExactlyOnceWith(
+          updateCurrentRequest,
+        ),
+      )
+    })
+
+    it('should calls onSettled when success', async () => {
+      const expectedData: ActionState<UpdateCurrentUserRequest, User> = {
+        data: {
+          id: 'id',
+          name: updateCurrentRequest.name,
+          email: updateCurrentRequest.email,
+          roles: [{ role: Role.admin }],
+        },
+      }
+      vi.mocked(updateCurrentUserAction).mockResolvedValueOnce(expectedData)
+      const onSettled = vi.fn()
+      const { result } = renderHook(() => useUpdateCurrentUser(onSettled))
+
+      result.current.updateCurrentUser(updateCurrentRequest)
+
+      await waitFor(() =>
+        expect(onSettled).toHaveBeenCalledExactlyOnceWith(
+          updateCurrentRequest,
+          expectedData,
+        ),
+      )
+    })
+
+    it('should calls onSettled when failed', async () => {
+      const expectedData: ActionState<UpdateCurrentUserRequest, User> = {
+        error: { status: 500, ...internalError.error },
+      }
+      vi.mocked(updateCurrentUserAction).mockResolvedValueOnce(expectedData)
+      const onSettled = vi.fn()
+      const { result } = renderHook(() => useUpdateCurrentUser(onSettled))
+
+      result.current.updateCurrentUser(updateCurrentRequest)
+
+      await waitFor(() =>
+        expect(onSettled).toHaveBeenCalledExactlyOnceWith(
+          updateCurrentRequest,
+          expectedData,
+        ),
+      )
+    })
+
+    it('should set pendingUpdate while updateCurrentUserAction is pending', async () => {
+      let resolve!: (v: ActionState<UpdateCurrentUserRequest, User>) => void
+      vi.mocked(updateCurrentUserAction).mockImplementationOnce(
+        () =>
+          new Promise((r) => {
+            resolve = r
+          }),
+      )
+      const { result } = renderHook(() => useUpdateCurrentUser())
+
+      result.current.updateCurrentUser(updateCurrentRequest)
+
+      await waitFor(() =>
+        expect(result.current.pendingUpdate).toStrictEqual([
+          updateCurrentRequest,
+        ]),
+      )
+
+      await act(async () => {
+        resolve({
+          data: {
+            id: 'id',
+            name: updateCurrentRequest.name,
+            email: updateCurrentRequest.email,
+            roles: [{ role: Role.admin }],
+          },
+        })
+      })
+
+      await waitFor(() =>
+        expect(result.current.pendingUpdate).toStrictEqual([]),
+      )
+    })
+
+    it('should invalidate current-user and users query caches on success', async () => {
+      const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries')
+      const { result } = renderHook(() => useUpdateCurrentUser())
+
+      result.current.updateCurrentUser(updateCurrentRequest)
+
+      await waitFor(() => {
+        expect(invalidateSpy).toHaveBeenCalledWith({
+          queryKey: ['current-user'],
+        })
+        expect(invalidateSpy).toHaveBeenCalledWith({
+          queryKey: ['users'],
         })
       })
     })

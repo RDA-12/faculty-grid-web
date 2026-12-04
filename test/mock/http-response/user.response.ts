@@ -29,6 +29,30 @@ const userResponse: HTTPEndpointResponseMock<UserEndpoint, User> = {
       },
       500: internalError,
     },
+    PUT: {
+      200: {
+        status: 200,
+        data: {
+          id: '01a1f215-9db9-7ae9-a903-c67911854b7a',
+          name: 'Admin Uni Updated',
+          email: 'admin.updated@uni.com',
+          roles: [
+            {
+              role: Role.admin,
+            },
+          ],
+        },
+      },
+      401: {
+        status: 401,
+        error: {
+          title: 'Provided credential is invalid',
+          detail: 'Email/password/both is invalid. Please check again',
+        },
+      },
+      409: conflictError,
+      500: internalError,
+    },
   },
   '/users': {
     POST: {

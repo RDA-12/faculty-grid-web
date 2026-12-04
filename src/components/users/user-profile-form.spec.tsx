@@ -9,14 +9,20 @@ import {
   type UserEvent,
 } from '../../../test/rtl-helper'
 import UserProfileForm from './user-profile-form'
-import { updateUserAction } from '@/lib/users/users.action'
+import {
+  updateCurrentUserAction,
+  updateUserAction,
+} from '@/lib/users/users.action'
 import {
   getCurrentUserQuery,
   type GetCurrentUserQueryResult,
 } from '@/lib/users/users.query'
 import type { ActionState } from '@/lib/common/types'
 import { useQueryResultEffect } from '@/lib/common/use-query-result'
-import type { UpdateUserRequest } from '@/lib/users/users.schema'
+import type {
+  UpdateCurrentUserRequest,
+  UpdateUserRequest,
+} from '@/lib/users/users.schema'
 import { Role, type User } from '@/lib/users/user.types'
 import type { Faculty } from '@/lib/faculties/faculty.types'
 import type { Program } from '@/lib/programs/program.types'
@@ -37,6 +43,7 @@ vi.mock('next/navigation', async (importOriginal) => {
 
 vi.mock('@/lib/users/users.action', () => ({
   updateUserAction: vi.fn(),
+  updateCurrentUserAction: vi.fn(),
 }))
 
 vi.mock('@/lib/users/users.query', () => ({
@@ -612,14 +619,185 @@ describe('UserProfileForm', () => {
       )
       expect(screen.getByLabelText(/^nama$/i)).toHaveValue(baseUser.name)
       expect(screen.getByLabelText(/email/i)).toHaveValue(baseUser.email)
+      expect(
+        screen.getByRole('button', { name: /perbarui profil/i }),
+      ).toBeVisible()
     })
 
-    it('should render prefilled form immediately when initial prop has current user data', () => {
-      render(<UserProfileForm initial={{ data: baseUser }} />)
+    it('should render prefilled form immediately with read-only roles and without role editing controls or password', () => {
+      render(
+        <UserProfileForm
+          initial={{
+            data: {
+              ...baseUser,
+              roles: [
+                { role: Role.admin },
+                { role: Role.adminFaculty, facultyId: faculties[0].id },
+                { role: Role.adminProgram, programId: programs[0].id },
+              ],
+            },
+          }}
+        />,
+      )
 
       expect(screen.getByTestId('UserProfileForm')).toBeVisible()
       expect(screen.getByLabelText(/^nama$/i)).toHaveValue(baseUser.name)
+      expect(screen.getByLabelText(/email/i)).toHaveValue(baseUser.email)
+      expect(screen.queryByLabelText(/password/i)).not.toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: /tambah role/i }),
+      ).not.toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: /hapus role/i }),
+      ).not.toBeInTheDocument()
+      expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+
+      const roleList = screen.getByRole('list', { name: /role/i })
+      expect(within(roleList).getByText('Admin')).toBeVisible()
+      expect(
+        within(roleList).getByText(`Admin Fakultas — ${faculties[0].name}`),
+      ).toBeVisible()
+      expect(
+        within(roleList).getByText(`Admin Program Studi — ${programs[0].name}`),
+      ).toBeVisible()
       expect(getCurrentUserQuery).not.toHaveBeenCalled()
+    })
+
+    it('should display dash when current user has no roles', () => {
+      render(
+        <UserProfileForm
+          initial={{
+            data: {
+              ...baseUser,
+              roles: [],
+            },
+          }}
+        />,
+      )
+
+      expect(screen.getByText('-')).toBeVisible()
+      expect(
+        screen.queryByRole('list', { name: /role/i }),
+      ).not.toBeInTheDocument()
+    })
+
+    it('should show validation errors when name is cleared or email is invalid', async () => {
+      const { user } = render(<UserProfileForm initial={{ data: baseUser }} />)
+
+      await user.clear(screen.getByLabelText(/^nama$/i))
+      await user.clear(screen.getByLabelText(/email/i))
+      await user.type(screen.getByLabelText(/email/i), 'invalid-email')
+
+      await user.click(screen.getByRole('button', { name: /perbarui profil/i }))
+
+      await waitFor(() => {
+        expect(screen.getByText('Wajib diisi')).toBeVisible()
+        expect(screen.getByText('Email tidak valid')).toBeVisible()
+      })
+      expect(updateCurrentUserAction).not.toHaveBeenCalled()
+    })
+
+    it('should submit updated name and email to updateCurrentUserAction and not updateUserAction', async () => {
+      vi.mocked(updateCurrentUserAction).mockResolvedValueOnce({
+        data: {
+          ...baseUser,
+          name: 'Profil Baru',
+          email: 'profil.baru@uni.com',
+        },
+      })
+      const { user } = render(<UserProfileForm initial={{ data: baseUser }} />)
+
+      const nameEl = screen.getByLabelText(/^nama$/i)
+      const emailEl = screen.getByLabelText(/email/i)
+      await user.clear(nameEl)
+      await user.type(nameEl, 'Profil Baru')
+      await user.clear(emailEl)
+      await user.type(emailEl, 'profil.baru@uni.com')
+
+      await user.click(screen.getByRole('button', { name: /perbarui profil/i }))
+
+      await waitFor(() => {
+        expect(updateCurrentUserAction).toHaveBeenCalledExactlyOnceWith({
+          name: 'Profil Baru',
+          email: 'profil.baru@uni.com',
+        })
+      })
+      expect(updateUserAction).not.toHaveBeenCalled()
+    })
+
+    it('should disable submit button and show spinner while updateCurrentUserAction is pending', async () => {
+      let resolveAction!: (
+        v: ActionState<UpdateCurrentUserRequest, User>,
+      ) => void
+      vi.mocked(updateCurrentUserAction).mockImplementationOnce(
+        () =>
+          new Promise((r) => {
+            resolveAction = r
+          }),
+      )
+      const { user } = render(<UserProfileForm initial={{ data: baseUser }} />)
+
+      const submitBtn = screen.getByRole('button', {
+        name: /perbarui profil/i,
+      })
+      await user.click(submitBtn)
+
+      await waitFor(() => {
+        expect(submitBtn).toBeDisabled()
+        expect(within(submitBtn).getByRole('status')).toBeVisible()
+      })
+
+      await act(async () => {
+        resolveAction({ data: baseUser })
+      })
+
+      await waitFor(() => {
+        expect(submitBtn).toBeEnabled()
+      })
+    })
+
+    it('should show success toast when current user profile is updated', async () => {
+      vi.mocked(updateCurrentUserAction).mockResolvedValueOnce({
+        data: {
+          ...baseUser,
+          name: 'Profil Baru',
+        },
+      })
+      const { user } = render(<UserProfileForm initial={{ data: baseUser }} />)
+
+      await user.click(screen.getByRole('button', { name: /perbarui profil/i }))
+
+      const notifications = screen.getByRole('region', {
+        name: /notifications/i,
+      })
+      await waitFor(() => {
+        expect(
+          within(notifications).getByText('Profil Baru berhasil diperbarui'),
+        ).toBeVisible()
+      })
+    })
+
+    it('should show error toast when updating current user profile fails', async () => {
+      vi.mocked(updateCurrentUserAction).mockResolvedValueOnce({
+        error: {
+          status: 409,
+          title: 'Conflict',
+          detail: 'Email already exists',
+        },
+      })
+      const { user } = render(<UserProfileForm initial={{ data: baseUser }} />)
+
+      await user.click(screen.getByRole('button', { name: /perbarui profil/i }))
+
+      const notifications = screen.getByRole('region', {
+        name: /notifications/i,
+      })
+      await waitFor(() => {
+        expect(within(notifications).getByText('Conflict')).toBeVisible()
+        expect(
+          within(notifications).getByText('Email already exists'),
+        ).toBeVisible()
+      })
     })
 
     it('should show error empty state with Coba lagi button and refetch on click', async () => {

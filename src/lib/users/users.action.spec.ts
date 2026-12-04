@@ -1,8 +1,16 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createUserAction, updateUserAction } from './users.action'
+import {
+  createUserAction,
+  updateCurrentUserAction,
+  updateUserAction,
+} from './users.action'
 import { getUserResponse } from '../../../test/mock/http-response/user.response'
 import httpClient from '../common/http-client/http-client.browser'
-import type { CreateUserRequest, UpdateUserRequest } from './users.schema'
+import type {
+  CreateUserRequest,
+  UpdateCurrentUserRequest,
+  UpdateUserRequest,
+} from './users.schema'
 import { Role } from './user.types'
 
 vi.mock('../common/http-client/http-client.browser', () => ({
@@ -10,7 +18,10 @@ vi.mock('../common/http-client/http-client.browser', () => ({
     post: vi.fn().mockImplementation(() => {
       return getUserResponse('/users', 'POST', 201)
     }),
-    put: vi.fn().mockImplementation(() => {
+    put: vi.fn().mockImplementation((endpoint: string) => {
+      if (endpoint === '/users/me') {
+        return getUserResponse('/users/me', 'PUT', 200)
+      }
       return getUserResponse('/users/id', 'PUT', 200)
     }),
   },
@@ -275,6 +286,76 @@ describe('UsersAction', () => {
         },
       )
       const payload = vi.mocked(httpClient.put).mock.calls[0]?.[1]?.json
+      expect(payload).not.toHaveProperty('password')
+    })
+  })
+
+  describe('updateCurrentUserAction', () => {
+    const updateCurrentRequest: UpdateCurrentUserRequest = {
+      name: 'Admin Uni Updated',
+      email: 'admin.updated@uni.com',
+    }
+
+    it('should return errors when validation failed', async () => {
+      const result = await updateCurrentUserAction({
+        name: '',
+        email: 'invalid-email',
+      })
+
+      expect(result).toMatchObject({
+        errors: {
+          name: 'Wajib diisi',
+          email: 'Email tidak valid',
+        },
+      })
+      expect(httpClient.put).not.toHaveBeenCalled()
+    })
+
+    it('should return error when /users/me failed with 409', async () => {
+      const response = getUserResponse('/users/me', 'PUT', 409)
+      vi.mocked(httpClient.put).mockImplementationOnce(async () => {
+        return response
+      })
+
+      const result = await updateCurrentUserAction(updateCurrentRequest)
+
+      expect(result).toMatchObject({
+        error: { status: 409, ...response.error },
+      })
+    })
+
+    it('should return error when /users/me failed with 500', async () => {
+      const response = getUserResponse('/users/me', 'PUT', 500)
+      vi.mocked(httpClient.put).mockImplementationOnce(async () => {
+        return response
+      })
+
+      const result = await updateCurrentUserAction(updateCurrentRequest)
+
+      expect(result).toMatchObject({
+        error: { status: 500, ...response.error },
+      })
+    })
+
+    it('should return updated user when /users/me success', async () => {
+      const result = await updateCurrentUserAction(updateCurrentRequest)
+
+      expect(result).toMatchObject({
+        data: getUserResponse('/users/me', 'PUT', 200).data,
+      })
+    })
+
+    it('should call /users/me with name and email only and without roles or password', async () => {
+      await updateCurrentUserAction(updateCurrentRequest)
+
+      expect(httpClient.put).toHaveBeenCalledExactlyOnceWith('/users/me', {
+        json: {
+          name: 'Admin Uni Updated',
+          email: 'admin.updated@uni.com',
+        },
+      })
+      const payload = vi.mocked(httpClient.put).mock.calls[0]?.[1]?.json
+      expect(payload).not.toHaveProperty('roles')
       expect(payload).not.toHaveProperty('password')
     })
   })
