@@ -242,5 +242,50 @@ describe('LoginForm', () => {
         expect(replaceMock).toHaveBeenCalledExactlyOnceWith('/'),
       )
     })
+
+    it('should reset form values and hide password on successful login', async () => {
+      const { user } = render(<LoginForm />)
+
+      const emailInput = await inputEmail(user, 'email@email.com')
+      const passwordInput = await inputPassword(user, 'password')
+      await user.click(screen.getByRole('button', { name: /lihat password/i }))
+      expect(passwordInput).toHaveProperty('type', 'text')
+
+      await clickSubmit(user)
+
+      await waitFor(() => {
+        expect(emailInput).toHaveValue('')
+        expect(passwordInput).toHaveValue('')
+        expect(passwordInput).toHaveProperty('type', 'password')
+        expect(
+          screen.getByRole('button', { name: /lihat password/i }),
+        ).toBeVisible()
+      })
+    })
+
+    it('should preserve form values on failed login', async () => {
+      vi.mocked(loginAction).mockResolvedValueOnce({
+        error: {
+          status: 401,
+          title: 'Error title',
+          detail: 'Error detail',
+        },
+      })
+
+      const { user } = render(<LoginForm />)
+
+      const emailInput = await inputEmail(user, 'email@email.com')
+      const passwordInput = await inputPassword(user, 'password')
+      await clickSubmit(user)
+
+      const notifications = screen.getByRole('region', {
+        name: /notifications/i,
+      })
+      await waitFor(() => {
+        expect(within(notifications).getByText('Error title')).toBeVisible()
+      })
+      expect(emailInput).toHaveValue('email@email.com')
+      expect(passwordInput).toHaveValue('password')
+    })
   })
 })

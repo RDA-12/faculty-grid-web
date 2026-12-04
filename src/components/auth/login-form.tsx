@@ -32,6 +32,19 @@ export default function LoginForm() {
   const [showPassword, setShowPassword] = useState(false)
   const router = useRouter()
 
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors },
+  } = useForm<LoginRequest>({
+    resolver: zodResolver(LoginSchema),
+    defaultValues: {
+      email: '',
+      password: '',
+    },
+  })
+
   const { login, isPending } = useLogin((_args, res) => {
     toast.dismiss()
     if (res.error) {
@@ -41,20 +54,10 @@ export default function LoginForm() {
       })
     }
     if (res.data) {
+      reset()
+      setShowPassword(false)
       router.replace('/')
     }
-  })
-
-  const {
-    register,
-    handleSubmit,
-    formState: { errors },
-  } = useForm<LoginRequest>({
-    resolver: zodResolver(LoginSchema),
-    defaultValues: {
-      email: '',
-      password: '',
-    },
   })
 
   const onSubmit = (data: LoginRequest) => {
