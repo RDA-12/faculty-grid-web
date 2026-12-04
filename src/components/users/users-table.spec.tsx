@@ -1,9 +1,76 @@
-import { describe, expect, it } from 'vitest'
-import { render, screen, within } from '../../../test/rtl-helper'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { render, screen, waitFor, within } from '../../../test/rtl-helper'
 import UsersTable from './users-table'
 import { Role, type User } from '@/lib/users/user.types'
+import { updateUserAction } from '@/lib/users/users.action'
+
+vi.mock('@/lib/users/users.action', () => ({
+  updateUserAction: vi.fn(),
+}))
+
+vi.mock('@/lib/faculties/faculties.hook', () => ({
+  useFaculties: vi.fn().mockReturnValue({
+    faculties: {
+      data: [
+        {
+          id: 'faculty-1',
+          name: 'Fakultas Teknik',
+          shortName: 'FT',
+        },
+      ],
+      pagination: { page: 1, pageSize: 5, total: 1 },
+    },
+    error: null,
+    isLoading: false,
+    refresh: vi.fn(),
+  }),
+  useFaculty: vi.fn().mockReturnValue({
+    faculty: {
+      id: 'faculty-1',
+      name: 'Fakultas Teknik',
+      shortName: 'FT',
+    },
+    error: null,
+    isLoading: false,
+    refresh: vi.fn(),
+  }),
+}))
+
+vi.mock('@/lib/programs/programs.hook', () => ({
+  usePrograms: vi.fn().mockReturnValue({
+    programs: {
+      data: [
+        {
+          id: 'program-1',
+          name: 'Sistem Informasi',
+          facultyId: 'faculty-1',
+          degreeLevel: 'bachelor',
+        },
+      ],
+      pagination: { page: 1, pageSize: 5, total: 1 },
+    },
+    error: null,
+    isLoading: false,
+    refresh: vi.fn(),
+  }),
+  useProgram: vi.fn().mockReturnValue({
+    program: {
+      id: 'program-1',
+      name: 'Sistem Informasi',
+      facultyId: 'faculty-1',
+      degreeLevel: 'bachelor',
+    },
+    error: null,
+    isLoading: false,
+    refresh: vi.fn(),
+  }),
+}))
 
 describe('UsersTable', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
   const users: User[] = [
     {
       id: 'user-1',
@@ -102,6 +169,62 @@ describe('UsersTable', () => {
         )
         await user.keyboard('{Escape}')
       }
+    })
+  })
+
+  describe('Interactions', () => {
+    it('should open quick update dialog with UserProfileForm and call updateUserAction keeping dialog open', async () => {
+      vi.mocked(updateUserAction).mockResolvedValueOnce({
+        data: {
+          ...users[0],
+          name: 'Admin Uni Updated',
+          email: 'admin.updated@uni.com',
+        },
+      })
+
+      const { user } = render(<UsersTable users={users} />)
+
+      await user.click(
+        screen.getByRole('button', { name: `Aksi ${users[0].name}` }),
+      )
+      await user.click(screen.getByRole('menuitem', { name: /update cepat/i }))
+
+      const dialogEl = screen.getByRole('dialog', {
+        name: /perbarui pengguna/i,
+      })
+      expect(dialogEl).toBeVisible()
+      expect(within(dialogEl).getByTestId('UserProfileForm')).toBeVisible()
+      expect(
+        within(dialogEl).queryByLabelText(/password/i),
+      ).not.toBeInTheDocument()
+
+      const nameEl = within(dialogEl).getByLabelText(/^nama$/i)
+      const emailEl = within(dialogEl).getByLabelText(/email/i)
+      expect(nameEl).toHaveValue(users[0].name)
+      expect(emailEl).toHaveValue(users[0].email)
+
+      await user.clear(nameEl)
+      await user.type(nameEl, 'Admin Uni Updated')
+      await user.clear(emailEl)
+      await user.type(emailEl, 'admin.updated@uni.com')
+      await user.click(
+        within(dialogEl).getByRole('button', { name: /perbarui pengguna/i }),
+      )
+
+      await waitFor(() =>
+        expect(updateUserAction).toHaveBeenCalledExactlyOnceWith(users[0].id, {
+          name: 'Admin Uni Updated',
+          email: 'admin.updated@uni.com',
+          roles: [
+            {
+              role: Role.admin,
+              facultyId: null,
+              programId: null,
+            },
+          ],
+        }),
+      )
+      expect(dialogEl).toBeVisible()
     })
   })
 })

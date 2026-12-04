@@ -144,6 +144,20 @@ describe('SidebarUser', () => {
       expect(dialog).toBeVisible()
       expect(within(dialog).getByText('Keluar dari akun?')).toBeVisible()
     })
+
+    it('should open dropdown revealing Profile link pointing to /dashboard/users/profile', async () => {
+      const { user } = renderSidebarUser({ data: mockUser })
+
+      await user.click(
+        screen.getByRole('button', {
+          name: new RegExp(mockUser.name, 'i'),
+        }),
+      )
+
+      const profileLink = screen.getByRole('link', { name: /profile/i })
+      expect(profileLink).toBeVisible()
+      expect(profileLink).toHaveAttribute('href', '/dashboard/users/profile')
+    })
   })
 
   describe('Side Effects', () => {

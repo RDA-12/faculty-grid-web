@@ -47,6 +47,10 @@ export const CreateUserSchema = z.object({
 
 export type CreateUserRequest = z.infer<typeof CreateUserSchema>
 
+export const UpdateUserSchema = CreateUserSchema.omit({ password: true })
+
+export type UpdateUserRequest = z.infer<typeof UpdateUserSchema>
+
 export const UsersQueryScheme = z
   .object({
     search: z.string().optional(),

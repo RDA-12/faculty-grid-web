@@ -1,7 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { ChevronsUpDown, CircleX, UserRound } from 'lucide-react'
+import { ChevronsUpDown, CircleX, User, UserRound } from 'lucide-react'
 import type { GetCurrentUserQueryResult } from '@/lib/users/users.query'
 import { useCurrentUser } from '@/lib/users/users.hook'
 import LogoutButton from '../auth/logout-button'
@@ -9,10 +9,14 @@ import { Button } from '../ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '../ui/dropdown-menu'
 import { SidebarMenuButton } from '../ui/sidebar'
 import { Skeleton } from '../ui/skeleton'
+import Link from 'next/link'
 
 type SidebarUserProps = {
   initial?: GetCurrentUserQueryResult
@@ -78,7 +82,20 @@ export default function SidebarUser({ initial }: SidebarUserProps) {
         </SidebarMenuButton>
       </DropdownMenuTrigger>
       <DropdownMenuContent side="top" align="start">
-        <LogoutButton className="w-full justify-start" />
+        <DropdownMenuGroup>
+          <DropdownMenuItem>
+            <Button variant={'ghost'} asChild>
+              <Link href={'/dashboard/users/profile'}>
+                <User />
+                <span>Profile</span>
+              </Link>
+            </Button>
+          </DropdownMenuItem>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuGroup>
+          <LogoutButton className="w-full justify-start" />
+        </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>
   )
