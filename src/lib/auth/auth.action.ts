@@ -9,7 +9,7 @@ import {
 } from '../common/types'
 import { type LoginRequest, LoginSchema } from './auth.schema'
 
-type LoginErrorResponse = Partial<ResponseError> & {
+type AuthErrorResponse = Partial<ResponseError> & {
   errors?: unknown
 }
 
@@ -29,7 +29,7 @@ export async function loginAction(
 
   logger.debug('start logging in user')
   const response = await axios.post<
-    LoginErrorResponse | { data?: boolean } | string
+    AuthErrorResponse | { data?: boolean } | string
   >('/api/auth/login', parseResult.data, {
     validateStatus: () => true,
   })
@@ -43,7 +43,7 @@ export async function loginAction(
 
   const body =
     typeof response.data === 'object' && response.data !== null
-      ? (response.data as LoginErrorResponse)
+      ? (response.data as AuthErrorResponse)
       : undefined
   const title =
     typeof body?.title === 'string' && body.title ? body.title : 'Gagal masuk'
@@ -54,6 +54,51 @@ export async function loginAction(
   const errors = body?.errors
 
   logger.debug('login failed', {
+    status: response.status,
+    title,
+    detail,
+  })
+  return {
+    error: {
+      status: response.status,
+      title,
+      detail,
+      ...(errors !== undefined ? { errors } : {}),
+    },
+  }
+}
+
+export async function logoutAction(): Promise<ActionState<null, boolean>> {
+  const logger = getLogger('logoutAction')
+
+  logger.debug('start logout')
+  const response = await axios.get<AuthErrorResponse | string>(
+    '/api/auth/logout',
+    {
+      validateStatus: () => true,
+    },
+  )
+
+  if (response.status >= 200 && response.status < 300) {
+    logger.debug('logout success')
+    return {
+      data: true,
+    }
+  }
+
+  const body =
+    typeof response.data === 'object' && response.data !== null
+      ? response.data
+      : undefined
+  const title =
+    typeof body?.title === 'string' && body.title ? body.title : 'Gagal keluar'
+  const detail =
+    typeof body?.detail === 'string' && body.detail
+      ? body.detail
+      : 'Terjadi kesalahan saat mencoba keluar.'
+  const errors = body?.errors
+
+  logger.debug('logout failed', {
     status: response.status,
     title,
     detail,

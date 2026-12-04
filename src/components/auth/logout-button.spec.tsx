@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, render, screen, waitFor, within } from '../../../test/rtl-helper'
 import { useRouter } from 'next/navigation'
 import type { AppRouterInstance } from 'next/dist/shared/lib/app-router-context.shared-runtime'
-import { logoutAction } from '@/lib/auth/logout.action'
+import { logoutAction } from '@/lib/auth/auth.action'
 import type { ActionState } from '@/lib/common/types'
 import { internalError } from '../../../test/mock/http-response/common.response'
 import LogoutButton from './logout-button'
@@ -15,7 +15,7 @@ vi.mock('next/navigation', async (importOriginal) => {
   }
 })
 
-vi.mock('@/lib/auth/logout.action', () => ({
+vi.mock('@/lib/auth/auth.action', () => ({
   logoutAction: vi.fn().mockResolvedValue({ data: true }),
 }))
 

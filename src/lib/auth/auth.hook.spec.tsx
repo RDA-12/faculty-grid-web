@@ -4,16 +4,12 @@ import { renderHook } from '../../../test/rtl-helper'
 import { internalError } from '../../../test/mock/http-response/common.response'
 import { queryClient } from '../common/query-client'
 import type { ActionState } from '../common/types'
-import { loginAction } from './auth.action'
+import { loginAction, logoutAction } from './auth.action'
 import type { LoginRequest } from './auth.schema'
 import { useLogin, useLogout } from './auth.hook'
-import { logoutAction } from './logout.action'
 
 vi.mock('./auth.action', () => ({
   loginAction: vi.fn().mockResolvedValue({ data: true }),
-}))
-
-vi.mock('./logout.action', () => ({
   logoutAction: vi.fn().mockResolvedValue({ data: true }),
 }))
 

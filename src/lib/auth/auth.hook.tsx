@@ -1,9 +1,8 @@
 'use client'
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { loginAction } from './auth.action'
+import { loginAction, logoutAction } from './auth.action'
 import type { LoginRequest } from './auth.schema'
-import { logoutAction } from './logout.action'
 import type { ActionState } from '../common/types'
 
 export function useLogin(
