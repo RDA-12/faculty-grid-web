@@ -81,15 +81,16 @@ export default function SidebarUser({ initial }: SidebarUserProps) {
           <ChevronsUpDown className="ml-auto" />
         </SidebarMenuButton>
       </DropdownMenuTrigger>
-      <DropdownMenuContent side="top" align="start">
+      <DropdownMenuContent side="right" align="end">
         <DropdownMenuGroup>
           <DropdownMenuItem>
-            <Button variant={'ghost'} asChild>
-              <Link href={'/dashboard/users/profile'}>
-                <User />
-                <span>Profile</span>
-              </Link>
-            </Button>
+            <Link
+              href={'/dashboard/users/profile'}
+              className="size-full inline-flex items-center gap-2"
+            >
+              <User />
+              <span>Profile</span>
+            </Link>
           </DropdownMenuItem>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
