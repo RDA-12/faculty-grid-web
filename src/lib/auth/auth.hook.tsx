@@ -1,5 +1,6 @@
 'use client'
 
+import { useEffect } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { loginAction, logoutAction } from './auth.action'
 import type { LoginRequest } from './auth.schema'
@@ -11,12 +12,20 @@ export function useLogin(
     res: ActionState<LoginRequest, boolean>,
   ) => void,
 ) {
+  const queryClient = useQueryClient()
   const mutationKey = ['login']
+
+  useEffect(() => {
+    queryClient.clear()
+  }, [queryClient])
 
   const mutation = useMutation({
     mutationKey,
     mutationFn: (args: LoginRequest) => loginAction(args),
     onSettled: (data, error, variables) => {
+      if (data && !data.error) {
+        queryClient.clear()
+      }
       if (!onSettled) return
       if (data) onSettled(variables, data)
       if (error) {
@@ -38,16 +47,12 @@ export function useLogin(
 export function useLogout(
   onSettled?: (res: ActionState<null, boolean>) => void,
 ) {
-  const queryClient = useQueryClient()
   const mutationKey = ['logout']
 
   const mutation = useMutation({
     mutationKey,
     mutationFn: () => logoutAction(),
     onSettled: (data, error) => {
-      if (data && !data.error) {
-        queryClient.clear()
-      }
       if (!onSettled) return
       if (data) onSettled(data)
       if (error) {

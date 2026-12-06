@@ -1,6 +1,7 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, waitFor } from '@testing-library/react'
-import { renderHook } from '../../../test/rtl-helper'
+import { render, renderHook } from '../../../test/rtl-helper'
 import { internalError } from '../../../test/mock/http-response/common.response'
 import { queryClient } from '../common/query-client'
 import type { ActionState } from '../common/types'
@@ -109,6 +110,51 @@ describe('AuthHook', () => {
 
       await waitFor(() => expect(result.current.isPending).toBe(false))
     })
+
+    it('should clear queryClient cache on success', async () => {
+      const clearSpy = vi.spyOn(queryClient, 'clear')
+      const { result } = renderHook(() => useLogin())
+      clearSpy.mockClear()
+
+      result.current.login(loginRequest)
+
+      await waitFor(() => expect(clearSpy).toHaveBeenCalledOnce())
+    })
+
+    it('should not clear queryClient cache on error', async () => {
+      vi.mocked(loginAction).mockResolvedValueOnce({
+        error: { status: 500, ...internalError.error },
+      })
+      const clearSpy = vi.spyOn(queryClient, 'clear')
+      const { result } = renderHook(() => useLogin())
+      clearSpy.mockClear()
+
+      result.current.login(loginRequest)
+
+      await waitFor(() => expect(loginAction).toHaveBeenCalledOnce())
+      await waitFor(() => expect(result.current.isPending).toBe(false))
+      expect(clearSpy).not.toHaveBeenCalled()
+    })
+
+    it('should clear cached queries on mount', () => {
+      const localQueryClient = new QueryClient()
+      localQueryClient.setQueryData(['current-user'], {
+        error: { status: 401, title: 'Unauthorized', detail: 'Expired' },
+      })
+
+      function TestComponent() {
+        useLogin()
+        return null
+      }
+
+      render(
+        <QueryClientProvider client={localQueryClient}>
+          <TestComponent />
+        </QueryClientProvider>,
+      )
+
+      expect(localQueryClient.getQueryData(['current-user'])).toBeUndefined()
+    })
   })
 
   describe('useLogout', () => {
@@ -171,20 +217,7 @@ describe('AuthHook', () => {
       await waitFor(() => expect(result.current.isPending).toBe(false))
     })
 
-    it('should clear queryClient cache on success', async () => {
-      const clearSpy = vi.spyOn(queryClient, 'clear')
-      const { result } = renderHook(() => useLogout())
-      clearSpy.mockClear()
-
-      result.current.logout()
-
-      await waitFor(() => expect(clearSpy).toHaveBeenCalledOnce())
-    })
-
-    it('should not clear queryClient cache on error', async () => {
-      vi.mocked(logoutAction).mockResolvedValueOnce({
-        error: { status: 500, ...internalError.error },
-      })
+    it('should not clear queryClient cache on success', async () => {
       const clearSpy = vi.spyOn(queryClient, 'clear')
       const { result } = renderHook(() => useLogout())
       clearSpy.mockClear()
