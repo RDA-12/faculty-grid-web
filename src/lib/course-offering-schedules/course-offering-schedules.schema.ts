@@ -1,4 +1,5 @@
 import z from 'zod'
+import { CreateCourseOfferingSchema } from '../course-offerings/course-offerings.schema'
 
 const dateStringSchema = z
   .string({ error: 'Form tidak valid' })
@@ -39,4 +40,57 @@ export const CreateCourseOfferingScheduleSchema = z
 
 export type CreateCourseOfferingScheduleRequest = z.infer<
   typeof CreateCourseOfferingScheduleSchema
+>
+
+const ScheduleFieldsSchema = z
+  .object({
+    weekNumber: z
+      .number({ error: 'Wajib diisi' })
+      .int({ error: 'Harus berupa bilangan bulat' })
+      .min(1, { error: 'Minimal 1' }),
+    date: dateStringSchema,
+    startTime: timeStringSchema,
+    endTime: timeStringSchema,
+    lecturerId: z
+      .string({ error: 'Form tidak valid' })
+      .min(1, { error: 'Wajib diisi' }),
+    roomId: z
+      .string({ error: 'Form tidak valid' })
+      .min(1, { error: 'Wajib diisi' }),
+  })
+  .refine(
+    (data) => !data.startTime || !data.endTime || data.endTime > data.startTime,
+    {
+      error: 'Waktu selesai harus setelah waktu mulai',
+      path: ['endTime'],
+    },
+  )
+
+const SelectCourseOfferingBranchSchema = z.object({
+  createNewCourseOffering: z.literal(false),
+  courseOfferingId: z
+    .string({ error: 'Form tidak valid' })
+    .min(1, { error: 'Wajib diisi' }),
+  newCourseOffering: z.object({
+    termId: z.string({ error: 'Form tidak valid' }),
+    courseId: z.string({ error: 'Form tidak valid' }),
+    name: z.string({ error: 'Form tidak valid' }),
+  }),
+})
+
+const CreateNewCourseOfferingBranchSchema = z.object({
+  createNewCourseOffering: z.literal(true),
+  courseOfferingId: z.string({ error: 'Form tidak valid' }),
+  newCourseOffering: CreateCourseOfferingSchema,
+})
+
+export const CreateCourseOfferingScheduleFormSchema = z
+  .discriminatedUnion('createNewCourseOffering', [
+    SelectCourseOfferingBranchSchema,
+    CreateNewCourseOfferingBranchSchema,
+  ])
+  .and(ScheduleFieldsSchema)
+
+export type CreateCourseOfferingScheduleFormValues = z.infer<
+  typeof CreateCourseOfferingScheduleFormSchema
 >

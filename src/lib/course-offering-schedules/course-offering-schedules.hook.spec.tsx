@@ -1,9 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, waitFor } from '@testing-library/react'
-import { useCreateCourseOfferingSchedule } from './course-offering-schedules.hook'
+import {
+  useCreateCourseOfferingSchedule,
+  type CreateCourseOfferingScheduleResult,
+  type CreateCourseOfferingScheduleVariables,
+} from './course-offering-schedules.hook'
 import type { CourseOfferingSchedule } from './course-offering-schedule.types'
 import { createCourseOfferingScheduleAction } from './course-offering-schedules.action'
 import type { CreateCourseOfferingScheduleRequest } from './course-offering-schedules.schema'
+import { createCourseOfferingAction } from '../course-offerings/course-offerings.action'
+import type { CourseOffering } from '../course-offerings/course-offering.types'
+import type { CreateCourseOfferingRequest } from '../course-offerings/course-offerings.schema'
 import type { ActionState } from '../common/types'
 import { queryClient } from '../common/query-client'
 import { internalError } from '../../../test/mock/http-response/common.response'
@@ -20,6 +27,20 @@ vi.mock('./course-offering-schedules.action', () => ({
       endTime: '10:00',
       lecturerId: 'lecturer-1',
       roomId: 'room-1',
+    },
+  }),
+}))
+
+vi.mock('../course-offerings/course-offerings.action', () => ({
+  createCourseOfferingAction: vi.fn().mockResolvedValue({
+    data: {
+      id: 'created-offering-1',
+      termId: 'term-1',
+      name: 'Kelas A',
+      course: {
+        id: 'course-1',
+        name: 'Algoritma dan Pemrograman',
+      },
     },
   }),
 }))
@@ -66,11 +87,8 @@ describe('CourseOfferingSchedulesHook', () => {
       vi.mocked(createCourseOfferingScheduleAction).mockResolvedValueOnce(
         expectedData,
       )
-      let receivedArgs: CreateCourseOfferingScheduleRequest
-      let receivedData: ActionState<
-        CreateCourseOfferingScheduleRequest,
-        CourseOfferingSchedule
-      >
+      let receivedArgs: CreateCourseOfferingScheduleVariables
+      let receivedData: CreateCourseOfferingScheduleResult
       const { result } = renderHook(() =>
         useCreateCourseOfferingSchedule((args, data) => {
           receivedArgs = args
@@ -97,11 +115,8 @@ describe('CourseOfferingSchedulesHook', () => {
       vi.mocked(createCourseOfferingScheduleAction).mockResolvedValueOnce(
         expectedData,
       )
-      let receivedArgs: CreateCourseOfferingScheduleRequest
-      let receivedData: ActionState<
-        CreateCourseOfferingScheduleRequest,
-        CourseOfferingSchedule
-      >
+      let receivedArgs: CreateCourseOfferingScheduleVariables
+      let receivedData: CreateCourseOfferingScheduleResult
       const { result } = renderHook(() =>
         useCreateCourseOfferingSchedule((args, data) => {
           receivedArgs = args
@@ -175,6 +190,150 @@ describe('CourseOfferingSchedulesHook', () => {
 
       await waitFor(() => expect(settled).toBe(true))
       expect(spy).not.toHaveBeenCalled()
+    })
+
+    describe('with newCourseOffering', () => {
+      const newCourseOffering: CreateCourseOfferingRequest = {
+        termId: 'term-1',
+        courseId: 'course-1',
+        name: 'Kelas A',
+      }
+      const createdOffering: CourseOffering = {
+        id: 'created-offering-1',
+        termId: 'term-1',
+        name: 'Kelas A',
+        course: {
+          id: 'course-1',
+          name: 'Algoritma dan Pemrograman',
+        },
+      }
+      const chainedRequest: CreateCourseOfferingScheduleVariables = {
+        newCourseOffering,
+        weekNumber: 1,
+        date: '2026-12-08',
+        startTime: '08:30',
+        endTime: '10:00',
+        lecturerId: 'lecturer-1',
+        roomId: 'room-1',
+      }
+
+      it('should create course offering first then create schedule and invalidate both queries on success', async () => {
+        const spy = vi.spyOn(queryClient, 'invalidateQueries')
+        const createdSchedule: CourseOfferingSchedule = {
+          id: 'schedule-1',
+          courseOfferingId: createdOffering.id,
+          weekNumber: 1,
+          date: '2026-12-08',
+          startTime: '08:30',
+          endTime: '10:00',
+          lecturerId: 'lecturer-1',
+          roomId: 'room-1',
+        }
+        vi.mocked(createCourseOfferingAction).mockResolvedValueOnce({
+          data: createdOffering,
+        })
+        vi.mocked(createCourseOfferingScheduleAction).mockResolvedValueOnce({
+          data: createdSchedule,
+        })
+
+        let receivedData: CreateCourseOfferingScheduleResult | undefined
+        const { result } = renderHook(() =>
+          useCreateCourseOfferingSchedule((_args, data) => {
+            receivedData = data
+          }),
+        )
+
+        result.current.createCourseOfferingSchedule(chainedRequest)
+
+        await waitFor(() =>
+          expect(receivedData).toStrictEqual({
+            data: createdSchedule,
+            createdCourseOffering: createdOffering,
+          }),
+        )
+        expect(createCourseOfferingAction).toHaveBeenCalledExactlyOnceWith(
+          newCourseOffering,
+        )
+        expect(
+          createCourseOfferingScheduleAction,
+        ).toHaveBeenCalledExactlyOnceWith({
+          courseOfferingId: createdOffering.id,
+          weekNumber: 1,
+          date: '2026-12-08',
+          startTime: '08:30',
+          endTime: '10:00',
+          lecturerId: 'lecturer-1',
+          roomId: 'room-1',
+        })
+        expect(spy).toHaveBeenCalledWith({ queryKey: ['course-offerings'] })
+        expect(spy).toHaveBeenCalledWith({
+          queryKey: ['course-offering-schedules'],
+        })
+      })
+
+      it('should stop and not create schedule when course offering creation fails', async () => {
+        const spy = vi.spyOn(queryClient, 'invalidateQueries')
+        const offeringError = {
+          error: {
+            status: 409,
+            title: 'Conflict',
+            detail: 'Course offering already exists',
+          },
+        }
+        vi.mocked(createCourseOfferingAction).mockResolvedValueOnce(
+          offeringError,
+        )
+
+        let receivedData: CreateCourseOfferingScheduleResult | undefined
+        const { result } = renderHook(() =>
+          useCreateCourseOfferingSchedule((_args, data) => {
+            receivedData = data
+          }),
+        )
+
+        result.current.createCourseOfferingSchedule(chainedRequest)
+
+        await waitFor(() => expect(receivedData).toStrictEqual(offeringError))
+        expect(createCourseOfferingScheduleAction).not.toHaveBeenCalled()
+        expect(spy).not.toHaveBeenCalled()
+      })
+
+      it('should return createdCourseOffering with error and invalidate only course-offerings when schedule fails', async () => {
+        const spy = vi.spyOn(queryClient, 'invalidateQueries')
+        const scheduleError = {
+          error: {
+            status: 409,
+            title: 'Conflict',
+            detail: 'Room already booked',
+          },
+        }
+        vi.mocked(createCourseOfferingAction).mockResolvedValueOnce({
+          data: createdOffering,
+        })
+        vi.mocked(createCourseOfferingScheduleAction).mockResolvedValueOnce(
+          scheduleError,
+        )
+
+        let receivedData: CreateCourseOfferingScheduleResult | undefined
+        const { result } = renderHook(() =>
+          useCreateCourseOfferingSchedule((_args, data) => {
+            receivedData = data
+          }),
+        )
+
+        result.current.createCourseOfferingSchedule(chainedRequest)
+
+        await waitFor(() =>
+          expect(receivedData).toStrictEqual({
+            ...scheduleError,
+            createdCourseOffering: createdOffering,
+          }),
+        )
+        expect(spy).toHaveBeenCalledWith({ queryKey: ['course-offerings'] })
+        expect(spy).not.toHaveBeenCalledWith({
+          queryKey: ['course-offering-schedules'],
+        })
+      })
     })
   })
 })

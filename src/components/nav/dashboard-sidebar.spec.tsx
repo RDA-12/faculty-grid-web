@@ -160,6 +160,10 @@ describe('DashboardSidebar', () => {
         { name: 'Tahun Akademik', href: '/dashboard/academic-years' },
         { name: 'Semester Akademik', href: '/dashboard/terms' },
         { name: 'Kelas Perkuliahan', href: '/dashboard/course-offerings' },
+        {
+          name: 'Jadwal Perkuliahan',
+          href: '/dashboard/course-offering-schedules',
+        },
       ]
 
       for (const { name, href } of expectedLinks) {
