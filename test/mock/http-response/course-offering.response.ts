@@ -22,7 +22,10 @@ const courseOfferingResponse: HTTPEndpointResponseMock<
           id: '01a2029d-5106-7e9e-9f28-f108b95c930c',
           name: 'Kelas A',
           termId: '01a1f881-5310-76ea-b7b7-56bc21c71aeb',
-          courseId: '01a1f881-5310-76ea-b7b7-56bc21c71aec',
+          course: {
+            id: '01a1f881-5310-76ea-b7b7-56bc21c71aec',
+            name: 'Algoritma dan Pemrograman',
+          },
         },
       },
       401: {
@@ -42,7 +45,10 @@ const courseOfferingResponse: HTTPEndpointResponseMock<
             id: '01a1f881-5310-76ea-b7b7-56bc21c71aeb',
             name: 'Kelas A',
             termId: '01a1f881-5310-76ea-b7b7-56bc21c71aeb',
-            courseId: '01a1f881-5310-76ea-b7b7-56bc21c71aec',
+            course: {
+              id: '01a1f881-5310-76ea-b7b7-56bc21c71aec',
+              name: 'Algoritma dan Pemrograman',
+            },
           },
         ],
         pagination: {
@@ -69,7 +75,10 @@ const courseOfferingResponse: HTTPEndpointResponseMock<
           id: '01a2029d-5106-7e9e-9f28-f108b95c930c',
           name: 'Kelas A',
           termId: '01a1f881-5310-76ea-b7b7-56bc21c71aeb',
-          courseId: '01a1f881-5310-76ea-b7b7-56bc21c71aec',
+          course: {
+            id: '01a1f881-5310-76ea-b7b7-56bc21c71aec',
+            name: 'Algoritma dan Pemrograman',
+          },
         },
       },
       401: {

@@ -74,7 +74,7 @@ export default function CourseOfferingForm({
     course: initialCourse,
     error: initialCourseError,
     isLoading: isLoadingInitialCourse,
-  } = useCourse(initialData?.courseId, {
+  } = useCourse(initialData?.course.id, {
     onResult: (res, { refresh }) => {
       if (!res.error) return
       toast.error(res.error.title, {
@@ -138,7 +138,7 @@ export default function CourseOfferingForm({
     ),
     defaultValues: {
       termId: initialData?.termId ?? '',
-      courseId: initialData?.courseId ?? '',
+      courseId: initialData?.course.id ?? '',
       name: initialData?.name ?? '',
     },
   })

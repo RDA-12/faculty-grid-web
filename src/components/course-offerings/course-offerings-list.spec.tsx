@@ -44,7 +44,10 @@ describe('CourseOfferingsList', () => {
         id: 'id',
         name: 'Kelas A',
         termId: 'term-1',
-        courseId: 'course-1',
+        course: {
+          id: 'course-1',
+          name: 'Algoritma dan Pemrograman',
+        },
       },
     ],
     pagination: {

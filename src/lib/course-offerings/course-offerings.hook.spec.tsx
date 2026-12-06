@@ -34,7 +34,10 @@ vi.mock('./course-offerings.query', () => ({
         {
           id: 'id',
           termId: 'term-1',
-          courseId: 'course-1',
+          course: {
+            id: 'course-1',
+            name: 'Algoritma dan Pemrograman',
+          },
           name: 'Kelas A',
         },
       ],
@@ -52,7 +55,10 @@ vi.mock('./course-offerings.action', () => ({
     data: {
       id: 'id',
       termId: 'term-1',
-      courseId: 'course-1',
+      course: {
+        id: 'course-1',
+        name: 'Algoritma dan Pemrograman',
+      },
       name: 'Kelas A',
     },
   }),
@@ -63,7 +69,10 @@ vi.mock('./course-offerings.action', () => ({
     data: {
       id: 'id',
       termId: 'term-1',
-      courseId: 'course-1',
+      course: {
+        id: 'course-1',
+        name: 'Algoritma dan Pemrograman',
+      },
       name: 'Kelas B',
     },
   }),
@@ -75,7 +84,10 @@ describe('CourseOfferingsHook', () => {
       {
         id: 'id',
         termId: 'term-1',
-        courseId: 'course-1',
+        course: {
+          id: 'course-1',
+          name: 'Algoritma dan Pemrograman',
+        },
         name: 'Kelas A',
       },
     ],
@@ -254,7 +266,12 @@ describe('CourseOfferingsHook', () => {
       > = {
         data: {
           id: 'id',
-          ...createRequest,
+          termId: createRequest.termId,
+          name: createRequest.name,
+          course: {
+            id: createRequest.courseId,
+            name: 'Algoritma dan Pemrograman',
+          },
         },
       }
       vi.mocked(createCourseOfferingAction).mockResolvedValueOnce(expectedData)
@@ -318,7 +335,17 @@ describe('CourseOfferingsHook', () => {
       await waitFor(() => expect(result.current.pendingCreation.length).toBe(1))
 
       await act(async () => {
-        resolve({ data: { id: 'id', ...createRequest } })
+        resolve({
+          data: {
+            id: 'id',
+            termId: createRequest.termId,
+            name: createRequest.name,
+            course: {
+              id: createRequest.courseId,
+              name: 'Algoritma dan Pemrograman',
+            },
+          },
+        })
       })
 
       await waitFor(() => expect(result.current.pendingCreation.length).toBe(0))
@@ -340,7 +367,10 @@ describe('CourseOfferingsHook', () => {
     const courseOffering: CourseOffering = {
       id: 'id',
       termId: 'term-1',
-      courseId: 'course-1',
+      course: {
+        id: 'course-1',
+        name: 'Algoritma dan Pemrograman',
+      },
       name: 'Kelas A',
     }
 
@@ -465,7 +495,12 @@ describe('CourseOfferingsHook', () => {
       > = {
         data: {
           id: 'id',
-          ...updateRequest,
+          termId: updateRequest.termId,
+          name: updateRequest.name,
+          course: {
+            id: updateRequest.courseId,
+            name: 'Algoritma dan Pemrograman',
+          },
         },
       }
       vi.mocked(updateCourseOfferingAction).mockResolvedValueOnce(expectedData)

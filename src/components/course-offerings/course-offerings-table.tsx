@@ -35,6 +35,10 @@ const createColumns = ({
       id: 'name',
       header: 'Nama Kelas',
     }),
+    columnHelper.accessor((row) => row.course.name, {
+      id: 'courseName',
+      header: 'Mata Kuliah',
+    }),
     columnHelper.display({
       id: 'actions',
       cell: ({ row }) => (

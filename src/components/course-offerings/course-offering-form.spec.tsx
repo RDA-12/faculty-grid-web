@@ -231,7 +231,10 @@ describe('CourseOfferingForm', () => {
           data: {
             id: 'id',
             termId: terms[0].id,
-            courseId: courses[0].id,
+            course: {
+              id: courses[0].id,
+              name: courses[0].name,
+            },
             name: 'Kelas A',
           },
         })
@@ -285,7 +288,10 @@ describe('CourseOfferingForm', () => {
         data: {
           id: 'id',
           termId: terms[0].id,
-          courseId: courses[0].id,
+          course: {
+            id: courses[0].id,
+            name: courses[0].name,
+          },
           name: 'Kelas A',
         },
       })
@@ -339,7 +345,10 @@ describe('CourseOfferingForm', () => {
     const initialData: CourseOffering = {
       id: 'offering-1',
       termId: terms[0].id,
-      courseId: courses[0].id,
+      course: {
+        id: courses[0].id,
+        name: courses[0].name,
+      },
       name: 'Kelas A',
     }
 
@@ -368,7 +377,7 @@ describe('CourseOfferingForm', () => {
         expect.objectContaining({ onResult: expect.any(Function) }),
       )
       expect(useCourse).toHaveBeenCalledWith(
-        initialData.courseId,
+        initialData.course.id,
         expect.objectContaining({ onResult: expect.any(Function) }),
       )
       expect(
@@ -615,7 +624,10 @@ describe('CourseOfferingForm', () => {
         data: {
           id: initialData.id,
           termId: terms[1].id,
-          courseId: courses[1].id,
+          course: {
+            id: courses[1].id,
+            name: courses[1].name,
+          },
           name: 'Kelas B',
         },
       })

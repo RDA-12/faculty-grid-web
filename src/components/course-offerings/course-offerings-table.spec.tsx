@@ -114,7 +114,10 @@ describe('CourseOfferingsTable', () => {
       id: `${index}`,
       name: `Kelas ${index}`,
       termId: `term-${index}`,
-      courseId: `course-${index}`,
+      course: {
+        id: `course-${index}`,
+        name: `Mata Kuliah ${index}`,
+      },
     }),
   )
 
@@ -147,6 +150,9 @@ describe('CourseOfferingsTable', () => {
       expect(
         screen.getByRole('columnheader', { name: /nama kelas/i }),
       ).toBeVisible()
+      expect(
+        screen.getByRole('columnheader', { name: /mata kuliah/i }),
+      ).toBeVisible()
     })
 
     it('should shows correct data', () => {
@@ -159,6 +165,9 @@ describe('CourseOfferingsTable', () => {
         expect(row).toBeInTheDocument()
         expect(
           within(row).getByRole('cell', { name: courseOffering.name }),
+        ).toBeInTheDocument()
+        expect(
+          within(row).getByRole('cell', { name: courseOffering.course.name }),
         ).toBeInTheDocument()
       }
     })
