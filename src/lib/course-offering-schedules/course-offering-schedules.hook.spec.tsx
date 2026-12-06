@@ -20,13 +20,24 @@ vi.mock('./course-offering-schedules.action', () => ({
   createCourseOfferingScheduleAction: vi.fn().mockResolvedValue({
     data: {
       id: 'id',
-      courseOfferingId: 'course-offering-1',
+      courseOffering: {
+        id: 'course-offering-1',
+        name: 'Kelas A',
+        courseId: 'course-1',
+        courseName: 'Algoritma dan Pemrograman',
+      },
       weekNumber: 1,
       date: '2026-12-08',
       startTime: '08:30',
       endTime: '10:00',
-      lecturerId: 'lecturer-1',
-      roomId: 'room-1',
+      lecturer: {
+        id: 'lecturer-1',
+        displayName: 'Dr. Budi Santoso, M.T.',
+      },
+      room: {
+        id: 'room-1',
+        name: 'Ruang 101',
+      },
     },
   }),
 }))
@@ -56,6 +67,28 @@ describe('CourseOfferingSchedulesHook', () => {
     roomId: 'room-1',
   }
 
+  const createdScheduleFixture: CourseOfferingSchedule = {
+    id: 'id',
+    courseOffering: {
+      id: createRequest.courseOfferingId,
+      name: 'Kelas A',
+      courseId: 'course-1',
+      courseName: 'Algoritma dan Pemrograman',
+    },
+    weekNumber: createRequest.weekNumber,
+    date: createRequest.date,
+    startTime: createRequest.startTime,
+    endTime: createRequest.endTime,
+    lecturer: {
+      id: createRequest.lecturerId,
+      displayName: 'Dr. Budi Santoso, M.T.',
+    },
+    room: {
+      id: createRequest.roomId,
+      name: 'Ruang 101',
+    },
+  }
+
   afterEach(() => {
     vi.clearAllMocks()
     vi.restoreAllMocks()
@@ -79,10 +112,7 @@ describe('CourseOfferingSchedulesHook', () => {
         CreateCourseOfferingScheduleRequest,
         CourseOfferingSchedule
       > = {
-        data: {
-          id: 'id',
-          ...createRequest,
-        },
+        data: createdScheduleFixture,
       }
       vi.mocked(createCourseOfferingScheduleAction).mockResolvedValueOnce(
         expectedData,
@@ -152,7 +182,7 @@ describe('CourseOfferingSchedulesHook', () => {
       await waitFor(() => expect(result.current.pendingCreation.length).toBe(1))
 
       await act(async () => {
-        resolve({ data: { id: 'id', ...createRequest } })
+        resolve({ data: createdScheduleFixture })
       })
 
       await waitFor(() => expect(result.current.pendingCreation.length).toBe(0))
@@ -221,13 +251,24 @@ describe('CourseOfferingSchedulesHook', () => {
         const spy = vi.spyOn(queryClient, 'invalidateQueries')
         const createdSchedule: CourseOfferingSchedule = {
           id: 'schedule-1',
-          courseOfferingId: createdOffering.id,
+          courseOffering: {
+            id: createdOffering.id,
+            name: createdOffering.name,
+            courseId: createdOffering.course.id,
+            courseName: createdOffering.course.name,
+          },
           weekNumber: 1,
           date: '2026-12-08',
           startTime: '08:30',
           endTime: '10:00',
-          lecturerId: 'lecturer-1',
-          roomId: 'room-1',
+          lecturer: {
+            id: 'lecturer-1',
+            displayName: 'Dr. Budi Santoso, M.T.',
+          },
+          room: {
+            id: 'room-1',
+            name: 'Ruang 101',
+          },
         }
         vi.mocked(createCourseOfferingAction).mockResolvedValueOnce({
           data: createdOffering,

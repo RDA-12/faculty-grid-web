@@ -399,13 +399,24 @@ describe('CourseOfferingScheduleForm', () => {
         resolveAction({
           data: {
             id: 'schedule-1',
-            courseOfferingId: courseOfferings[0].id,
+            courseOffering: {
+              id: courseOfferings[0].id,
+              name: courseOfferings[0].name,
+              courseId: courseOfferings[0].course.id,
+              courseName: courseOfferings[0].course.name,
+            },
             weekNumber: 1,
             date: '2026-12-08',
             startTime: '08:30',
             endTime: '10:00',
-            lecturerId: lecturers[0].id,
-            roomId: rooms[0].id,
+            lecturer: {
+              id: lecturers[0].id,
+              displayName: lecturers[0].displayName,
+            },
+            room: {
+              id: rooms[0].id,
+              name: rooms[0].name,
+            },
           },
         })
       })
@@ -461,13 +472,24 @@ describe('CourseOfferingScheduleForm', () => {
       vi.mocked(createCourseOfferingScheduleAction).mockResolvedValue({
         data: {
           id: 'schedule-1',
-          courseOfferingId: courseOfferings[0].id,
+          courseOffering: {
+            id: courseOfferings[0].id,
+            name: courseOfferings[0].name,
+            courseId: courseOfferings[0].course.id,
+            courseName: courseOfferings[0].course.name,
+          },
           weekNumber: 1,
           date: '2026-12-08',
           startTime: '08:30',
           endTime: '10:00',
-          lecturerId: lecturers[0].id,
-          roomId: rooms[0].id,
+          lecturer: {
+            id: lecturers[0].id,
+            displayName: lecturers[0].displayName,
+          },
+          room: {
+            id: rooms[0].id,
+            name: rooms[0].name,
+          },
         },
       })
 
@@ -498,13 +520,24 @@ describe('CourseOfferingScheduleForm', () => {
       vi.mocked(createCourseOfferingScheduleAction).mockResolvedValue({
         data: {
           id: 'schedule-1',
-          courseOfferingId: courseOfferings[0].id,
+          courseOffering: {
+            id: courseOfferings[0].id,
+            name: courseOfferings[0].name,
+            courseId: courseOfferings[0].course.id,
+            courseName: courseOfferings[0].course.name,
+          },
           weekNumber: 2,
           date: '2026-12-15',
           startTime: '09:00',
           endTime: '11:00',
-          lecturerId: lecturers[0].id,
-          roomId: rooms[0].id,
+          lecturer: {
+            id: lecturers[0].id,
+            displayName: lecturers[0].displayName,
+          },
+          room: {
+            id: rooms[0].id,
+            name: rooms[0].name,
+          },
         },
       })
 
@@ -546,13 +579,24 @@ describe('CourseOfferingScheduleForm', () => {
       vi.mocked(createCourseOfferingScheduleAction).mockResolvedValue({
         data: {
           id: 'schedule-1',
-          courseOfferingId: courseOfferings[0].id,
+          courseOffering: {
+            id: courseOfferings[0].id,
+            name: courseOfferings[0].name,
+            courseId: courseOfferings[0].course.id,
+            courseName: courseOfferings[0].course.name,
+          },
           weekNumber: 1,
           date: '2026-12-08',
           startTime: '08:30',
           endTime: '10:00',
-          lecturerId: lecturers[0].id,
-          roomId: rooms[0].id,
+          lecturer: {
+            id: lecturers[0].id,
+            displayName: lecturers[0].displayName,
+          },
+          room: {
+            id: rooms[0].id,
+            name: rooms[0].name,
+          },
         },
       })
 
@@ -640,13 +684,24 @@ describe('CourseOfferingScheduleForm', () => {
         .mockResolvedValueOnce({
           data: {
             id: 'schedule-1',
-            courseOfferingId: createdOffering.id,
+            courseOffering: {
+              id: createdOffering.id,
+              name: createdOffering.name,
+              courseId: createdOffering.course.id,
+              courseName: createdOffering.course.name,
+            },
             weekNumber: 1,
             date: '2026-12-08',
             startTime: '08:30',
             endTime: '10:00',
-            lecturerId: lecturers[0].id,
-            roomId: rooms[0].id,
+            lecturer: {
+              id: lecturers[0].id,
+              displayName: lecturers[0].displayName,
+            },
+            room: {
+              id: rooms[0].id,
+              name: rooms[0].name,
+            },
           },
         })
 

@@ -20,13 +20,24 @@ const courseOfferingScheduleResponse: HTTPEndpointResponseMock<
         status: 201,
         data: {
           id: '01a2029d-5106-7e9e-9f28-f108b95c930c',
-          courseOfferingId: '01a1f881-5310-76ea-b7b7-56bc21c71aeb',
+          courseOffering: {
+            id: '01a1f881-5310-76ea-b7b7-56bc21c71aeb',
+            name: 'Kelas A',
+            courseId: '01a1f881-5310-76ea-b7b7-56bc21c71aea',
+            courseName: 'Algoritma dan Pemrograman',
+          },
           weekNumber: 1,
           date: '2026-12-08',
           startTime: '08:30',
           endTime: '10:00',
-          lecturerId: '01a1f881-5310-76ea-b7b7-56bc21c71aec',
-          roomId: '01a1f881-5310-76ea-b7b7-56bc21c71aed',
+          lecturer: {
+            id: '01a1f881-5310-76ea-b7b7-56bc21c71aec',
+            displayName: 'Dr. Budi Santoso, M.T.',
+          },
+          room: {
+            id: '01a1f881-5310-76ea-b7b7-56bc21c71aed',
+            name: 'Ruang 101',
+          },
         },
       },
       401: {
