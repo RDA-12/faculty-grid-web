@@ -5,6 +5,8 @@ import httpClient from '../common/http-client/http-client.browser'
 import {
   CreateCourseOfferingScheduleRequest,
   CreateCourseOfferingScheduleSchema,
+  UpdateCourseOfferingScheduleRequest,
+  UpdateCourseOfferingScheduleSchema,
 } from './course-offering-schedules.schema'
 import { CourseOfferingSchedule } from './course-offering-schedule.types'
 
@@ -81,5 +83,52 @@ export async function deleteCourseOfferingScheduleAction(
   })
   return {
     data: true,
+  }
+}
+
+export async function updateCourseOfferingScheduleAction(
+  id: string,
+  args: UpdateCourseOfferingScheduleRequest,
+): Promise<
+  ActionState<UpdateCourseOfferingScheduleRequest, CourseOfferingSchedule>
+> {
+  const logger = getLogger('updateCourseOfferingScheduleAction')
+
+  logger.debug('start parsing data', { id, args })
+  const parsedResult = UpdateCourseOfferingScheduleSchema.safeParse({
+    courseOfferingId: args.courseOfferingId,
+    weekNumber: args.weekNumber,
+    date: args.date,
+    startTime: args.startTime,
+    endTime: args.endTime,
+    lecturerId: args.lecturerId,
+    roomId: args.roomId,
+  })
+  if (!parsedResult.success) {
+    logger.debug('parse failed', { issues: parsedResult.error.issues })
+    return parseZodError(parsedResult.error)
+  }
+  logger.debug('request parsed', { data: parsedResult.data })
+  const data = parsedResult.data
+
+  logger.debug('start updating course offering schedule', { id })
+  const response = await httpClient.put<CourseOfferingSchedule>(
+    `/course-offering-schedules/${id}`,
+    {
+      json: data,
+    },
+  )
+
+  if (response.error) {
+    logger.debug('update course offering schedule failed', {
+      error: response.error,
+    })
+    return {
+      error: { status: response.status, ...response.error },
+    }
+  }
+  logger.debug('course offering schedule updated', { data: response.data })
+  return {
+    data: response.data,
   }
 }

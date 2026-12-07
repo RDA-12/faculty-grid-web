@@ -13,31 +13,33 @@ import {
   ComboboxList,
 } from '../ui/combobox'
 
-type LecturersComboboxProps = {
-  value?: Lecturer | null
+export type LecturerOption = Pick<Lecturer, 'id' | 'displayName'>
+
+type LecturersComboboxProps<T extends LecturerOption = Lecturer> = {
+  value?: T | null
   isLoading?: boolean
   disabled?: boolean
-  onValueChange?: (lecturer?: Lecturer | null) => void
+  onValueChange?: (lecturer?: T | Lecturer | null) => void
 }
 
-export default function LecturersCombobox({
+export default function LecturersCombobox<T extends LecturerOption = Lecturer>({
   value,
   isLoading = false,
   disabled = false,
   onValueChange,
-}: LecturersComboboxProps) {
+}: LecturersComboboxProps<T>) {
   const [search, setSearch] = useState<string | undefined>()
   const [searchQuery] = useDebounce(search, 500)
   const { lecturers } = useLecturers(undefined, { search: searchQuery })
 
   const fetchedItems = lecturers?.data ?? []
-  const items =
+  const items: (T | Lecturer)[] =
     value && !fetchedItems.some((item) => item.id === value.id)
       ? [value, ...fetchedItems]
       : fetchedItems
 
   return (
-    <Combobox<Lecturer>
+    <Combobox<T | Lecturer>
       autoHighlight
       items={items}
       itemToStringLabel={(it) => it.displayName}

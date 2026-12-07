@@ -13,31 +13,33 @@ import {
   ComboboxList,
 } from '../ui/combobox'
 
-type RoomsComboboxProps = {
-  value?: Room | null
+export type RoomOption = Pick<Room, 'id' | 'name'>
+
+type RoomsComboboxProps<T extends RoomOption = Room> = {
+  value?: T | null
   isLoading?: boolean
   disabled?: boolean
-  onValueChange?: (room?: Room | null) => void
+  onValueChange?: (room?: T | Room | null) => void
 }
 
-export default function RoomsCombobox({
+export default function RoomsCombobox<T extends RoomOption = Room>({
   value,
   isLoading = false,
   disabled = false,
   onValueChange,
-}: RoomsComboboxProps) {
+}: RoomsComboboxProps<T>) {
   const [search, setSearch] = useState<string | undefined>()
   const [searchQuery] = useDebounce(search, 500)
   const { rooms } = useRooms(undefined, { search: searchQuery })
 
   const fetchedItems = rooms?.data ?? []
-  const items =
+  const items: (T | Room)[] =
     value && !fetchedItems.some((item) => item.id === value.id)
       ? [value, ...fetchedItems]
       : fetchedItems
 
   return (
-    <Combobox<Room>
+    <Combobox<T | Room>
       autoHighlight
       items={items}
       itemToStringLabel={(it) => it.name}

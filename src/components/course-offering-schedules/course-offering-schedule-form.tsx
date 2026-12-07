@@ -17,34 +17,58 @@ import { Input } from '../ui/input'
 import { Button } from '../ui/button'
 import { Checkbox } from '../ui/checkbox'
 import { Spinner } from '../ui/spinner'
-import { useCreateCourseOfferingSchedule } from '@/lib/course-offering-schedules/course-offering-schedules.hook'
+import {
+  useCreateCourseOfferingSchedule,
+  useUpdateCourseOfferingSchedule,
+} from '@/lib/course-offering-schedules/course-offering-schedules.hook'
 import {
   CreateCourseOfferingScheduleFormSchema,
   type CreateCourseOfferingScheduleFormValues,
 } from '@/lib/course-offering-schedules/course-offering-schedules.schema'
-import type { CourseOffering } from '@/lib/course-offerings/course-offering.types'
+import type { CourseOfferingSchedule } from '@/lib/course-offering-schedules/course-offering-schedule.types'
 import type { Term } from '@/lib/terms/term.types'
 import type { Course } from '@/lib/courses/course.types'
-import type { Lecturer } from '@/lib/lecturers/lecturer.types'
-import type { Room } from '@/lib/rooms/room.types'
-import CourseOfferingsCombobox from '../course-offerings/course-offerings-combobox'
+import CourseOfferingsCombobox, {
+  type CourseOfferingOption,
+} from '../course-offerings/course-offerings-combobox'
 import TermsCombobox from '../terms/terms-combobox'
 import CoursesCombobox from '../courses/courses-combobox'
-import LecturersCombobox from '../lecturers/lecturers-combobox'
-import RoomsCombobox from '../rooms/rooms-combobox'
+import LecturersCombobox, {
+  type LecturerOption,
+} from '../lecturers/lecturers-combobox'
+import RoomsCombobox, { type RoomOption } from '../rooms/rooms-combobox'
+
+type CourseOfferingScheduleFormProps = {
+  initialData?: CourseOfferingSchedule
+}
 
 /**
- * Form to create a new course offering schedule, with optional inline course offering creation
+ * Form to create or update a course offering schedule, with optional inline course offering creation
  */
-export default function CourseOfferingScheduleForm() {
+export default function CourseOfferingScheduleForm({
+  initialData,
+}: CourseOfferingScheduleFormProps) {
+  const isUpdateMode = Boolean(initialData)
   const [selectedCourseOffering, setSelectedCourseOffering] =
-    useState<CourseOffering | null>(null)
+    useState<CourseOfferingOption | null>(
+      initialData
+        ? {
+            id: initialData.courseOffering.id,
+            name: initialData.courseOffering.name,
+            course: {
+              id: initialData.courseOffering.courseId,
+              name: initialData.courseOffering.courseName,
+            },
+          }
+        : null,
+    )
   const [selectedTerm, setSelectedTerm] = useState<Term | null>(null)
   const [selectedCourse, setSelectedCourse] = useState<Course | null>(null)
-  const [selectedLecturer, setSelectedLecturer] = useState<Lecturer | null>(
-    null,
+  const [selectedLecturer, setSelectedLecturer] =
+    useState<LecturerOption | null>(initialData ? initialData.lecturer : null)
+  const [selectedRoom, setSelectedRoom] = useState<RoomOption | null>(
+    initialData ? initialData.room : null,
   )
-  const [selectedRoom, setSelectedRoom] = useState<Room | null>(null)
 
   const {
     register,
@@ -57,18 +81,18 @@ export default function CourseOfferingScheduleForm() {
     resolver: zodResolver(CreateCourseOfferingScheduleFormSchema),
     defaultValues: {
       createNewCourseOffering: false,
-      courseOfferingId: '',
+      courseOfferingId: initialData?.courseOffering.id ?? '',
       newCourseOffering: {
         termId: '',
         courseId: '',
         name: '',
       },
-      weekNumber: undefined,
-      date: '',
-      startTime: '',
-      endTime: '',
-      lecturerId: '',
-      roomId: '',
+      weekNumber: initialData?.weekNumber,
+      date: initialData?.date ?? '',
+      startTime: initialData?.startTime ?? '',
+      endTime: initialData?.endTime ?? '',
+      lecturerId: initialData?.lecturer.id ?? '',
+      roomId: initialData?.room?.id ?? '',
     },
   })
 
@@ -114,9 +138,42 @@ export default function CourseOfferingScheduleForm() {
       }
     })
 
-  const isPending = pendingCreation.length > 0
+  const { updateCourseOfferingSchedule, pendingUpdate } =
+    useUpdateCourseOfferingSchedule((_vars, res) => {
+      if (res.error) {
+        toast.error(res.error.title, {
+          description: res.error.detail,
+          duration: Infinity,
+          position: 'top-center',
+        })
+      }
+
+      if (res.data) {
+        toast.success('Jadwal perkuliahan berhasil diperbarui', {
+          duration: Infinity,
+          position: 'top-center',
+        })
+      }
+    })
+
+  const isPending = isUpdateMode
+    ? pendingUpdate.length > 0
+    : pendingCreation.length > 0
 
   const onSubmit = (data: CreateCourseOfferingScheduleFormValues) => {
+    if (initialData) {
+      updateCourseOfferingSchedule(initialData.id, {
+        courseOfferingId: data.courseOfferingId,
+        weekNumber: data.weekNumber,
+        date: data.date,
+        startTime: data.startTime,
+        endTime: data.endTime,
+        lecturerId: data.lecturerId,
+        roomId: data.roomId,
+      })
+      return
+    }
+
     if (data.createNewCourseOffering) {
       createCourseOfferingSchedule({
         newCourseOffering: data.newCourseOffering,
@@ -150,27 +207,29 @@ export default function CourseOfferingScheduleForm() {
         <FieldSet>
           <FieldLegend>Kelas Perkuliahan</FieldLegend>
           <FieldGroup>
-            <Field orientation="horizontal">
-              <Controller
-                name="createNewCourseOffering"
-                control={control}
-                render={({ field }) => (
-                  <Checkbox
-                    id="createNewCourseOffering"
-                    checked={field.value}
-                    onCheckedChange={(checked) => {
-                      field.onChange(Boolean(checked))
-                      clearErrors(['courseOfferingId', 'newCourseOffering'])
-                    }}
-                  />
-                )}
-              />
-              <FieldLabel htmlFor="createNewCourseOffering">
-                Buat kelas perkuliahan baru
-              </FieldLabel>
-            </Field>
+            {!isUpdateMode && (
+              <Field orientation="horizontal">
+                <Controller
+                  name="createNewCourseOffering"
+                  control={control}
+                  render={({ field }) => (
+                    <Checkbox
+                      id="createNewCourseOffering"
+                      checked={field.value}
+                      onCheckedChange={(checked) => {
+                        field.onChange(Boolean(checked))
+                        clearErrors(['courseOfferingId', 'newCourseOffering'])
+                      }}
+                    />
+                  )}
+                />
+                <FieldLabel htmlFor="createNewCourseOffering">
+                  Buat kelas perkuliahan baru
+                </FieldLabel>
+              </Field>
+            )}
 
-            {!createNewCourseOffering ? (
+            {isUpdateMode || !createNewCourseOffering ? (
               <Field>
                 <FieldLabel htmlFor="Pilih kelas perkuliahan">
                   Kelas Perkuliahan
@@ -358,7 +417,7 @@ export default function CourseOfferingScheduleForm() {
         <Field>
           <Button type="submit" disabled={isPending} icon-data="inline-left">
             {isPending && <Spinner />}
-            Buat jadwal
+            {isUpdateMode ? 'Perbarui jadwal' : 'Buat jadwal'}
           </Button>
         </Field>
       </FieldGroup>

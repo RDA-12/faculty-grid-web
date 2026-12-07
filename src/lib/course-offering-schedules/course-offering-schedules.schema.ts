@@ -43,6 +43,13 @@ export type CreateCourseOfferingScheduleRequest = z.infer<
   typeof CreateCourseOfferingScheduleSchema
 >
 
+export const UpdateCourseOfferingScheduleSchema =
+  CreateCourseOfferingScheduleSchema
+
+export type UpdateCourseOfferingScheduleRequest = z.infer<
+  typeof UpdateCourseOfferingScheduleSchema
+>
+
 const ScheduleFieldsSchema = z
   .object({
     weekNumber: z

@@ -8,7 +8,10 @@ import {
   within,
   type UserEvent,
 } from '../../../test/rtl-helper'
-import { createCourseOfferingScheduleAction } from '@/lib/course-offering-schedules/course-offering-schedules.action'
+import {
+  createCourseOfferingScheduleAction,
+  updateCourseOfferingScheduleAction,
+} from '@/lib/course-offering-schedules/course-offering-schedules.action'
 import { createCourseOfferingAction } from '@/lib/course-offerings/course-offerings.action'
 import type { ActionState } from '@/lib/common/types'
 import type { CourseOfferingSchedule } from '@/lib/course-offering-schedules/course-offering-schedule.types'
@@ -27,6 +30,7 @@ vi.mock(
   '@/lib/course-offering-schedules/course-offering-schedules.action',
   () => ({
     createCourseOfferingScheduleAction: vi.fn(),
+    updateCourseOfferingScheduleAction: vi.fn(),
   }),
 )
 
@@ -744,6 +748,200 @@ describe('CourseOfferingScheduleForm', () => {
         lecturerId: lecturers[0].id,
         roomId: rooms[0].id,
       })
+    })
+  })
+
+  describe('Update mode', () => {
+    const initialSchedule: CourseOfferingSchedule = {
+      id: 'schedule-1',
+      courseOffering: {
+        id: courseOfferings[0].id,
+        name: courseOfferings[0].name,
+        courseId: courseOfferings[0].course.id,
+        courseName: courseOfferings[0].course.name,
+      },
+      weekNumber: 1,
+      date: '2026-12-08',
+      startTime: '08:30',
+      endTime: '10:00',
+      lecturer: {
+        id: lecturers[0].id,
+        displayName: lecturers[0].displayName,
+      },
+      room: {
+        id: rooms[0].id,
+        name: rooms[0].name,
+      },
+    }
+
+    it('should prefill fields, hide create new course offering checkbox, and show update submit label', () => {
+      render(<CourseOfferingScheduleForm initialData={initialSchedule} />)
+
+      expect(
+        screen.queryByRole('checkbox', {
+          name: /buat kelas perkuliahan baru/i,
+        }),
+      ).not.toBeInTheDocument()
+      expect(
+        screen.getByRole('combobox', { name: 'Pilih kelas perkuliahan' }),
+      ).toHaveValue(
+        `${courseOfferings[0].course.name} - ${courseOfferings[0].name}`,
+      )
+      expect(screen.getByLabelText(/pertemuan ke-/i)).toHaveValue(1)
+      expect(screen.getByLabelText(/tanggal/i)).toHaveValue('2026-12-08')
+      expect(screen.getByLabelText(/waktu mulai/i)).toHaveValue('08:30')
+      expect(screen.getByLabelText(/waktu selesai/i)).toHaveValue('10:00')
+      expect(screen.getByRole('combobox', { name: 'Pilih dosen' })).toHaveValue(
+        lecturers[0].displayName,
+      )
+      expect(
+        screen.getByRole('combobox', { name: 'Pilih ruangan' }),
+      ).toHaveValue(rooms[0].name)
+      expect(
+        screen.getByRole('button', { name: /perbarui jadwal/i }),
+      ).toBeVisible()
+    })
+
+    it('should prefill empty room when initialData.room is null and require room on submit', async () => {
+      const { user } = render(
+        <CourseOfferingScheduleForm
+          initialData={{ ...initialSchedule, room: null }}
+        />,
+      )
+
+      expect(
+        screen.getByRole('combobox', { name: 'Pilih ruangan' }),
+      ).toHaveValue('')
+
+      await user.click(screen.getByRole('button', { name: /perbarui jadwal/i }))
+
+      await waitFor(() => expect(screen.getByText('Wajib diisi')).toBeVisible())
+      expect(updateCourseOfferingScheduleAction).not.toHaveBeenCalled()
+    })
+
+    it('should call updateCourseOfferingScheduleAction with edited fields on submit', async () => {
+      vi.mocked(updateCourseOfferingScheduleAction).mockResolvedValueOnce({
+        data: {
+          ...initialSchedule,
+          courseOffering: {
+            id: courseOfferings[1].id,
+            name: courseOfferings[1].name,
+            courseId: courseOfferings[1].course.id,
+            courseName: courseOfferings[1].course.name,
+          },
+          weekNumber: 3,
+          date: '2026-12-22',
+          startTime: '13:00',
+          endTime: '15:00',
+        },
+      })
+
+      const { user } = render(
+        <CourseOfferingScheduleForm initialData={initialSchedule} />,
+      )
+
+      await selectCourseOffering(user, courseOfferings[1])
+      const weekNumberInput = screen.getByLabelText(/pertemuan ke-/i)
+      await user.clear(weekNumberInput)
+      await user.type(weekNumberInput, '3')
+      fireEvent.change(screen.getByLabelText(/tanggal/i), {
+        target: { value: '2026-12-22' },
+      })
+      fireEvent.change(screen.getByLabelText(/waktu mulai/i), {
+        target: { value: '13:00' },
+      })
+      fireEvent.change(screen.getByLabelText(/waktu selesai/i), {
+        target: { value: '15:00' },
+      })
+
+      await user.click(screen.getByRole('button', { name: /perbarui jadwal/i }))
+
+      await waitFor(() =>
+        expect(
+          updateCourseOfferingScheduleAction,
+        ).toHaveBeenCalledExactlyOnceWith(initialSchedule.id, {
+          courseOfferingId: courseOfferings[1].id,
+          weekNumber: 3,
+          date: '2026-12-22',
+          startTime: '13:00',
+          endTime: '15:00',
+          lecturerId: lecturers[0].id,
+          roomId: rooms[0].id,
+        }),
+      )
+      expect(createCourseOfferingScheduleAction).not.toHaveBeenCalled()
+    })
+
+    it('should disable submit button and show spinner when update is pending', async () => {
+      let resolve!: (
+        v: ActionState<
+          Parameters<typeof updateCourseOfferingScheduleAction>[1],
+          CourseOfferingSchedule
+        >,
+      ) => void
+      vi.mocked(updateCourseOfferingScheduleAction).mockImplementationOnce(
+        () =>
+          new Promise((r) => {
+            resolve = r
+          }),
+      )
+
+      const { user } = render(
+        <CourseOfferingScheduleForm initialData={initialSchedule} />,
+      )
+
+      const submitBtn = screen.getByRole('button', { name: /perbarui jadwal/i })
+      await user.click(submitBtn)
+
+      await waitFor(() => expect(submitBtn).toBeDisabled())
+      expect(within(submitBtn).getByRole('status')).toBeVisible()
+
+      await act(async () => {
+        resolve({ data: initialSchedule })
+      })
+
+      await waitFor(() => expect(submitBtn).not.toBeDisabled())
+    })
+
+    it('should show success toast when schedule update succeeds', async () => {
+      vi.mocked(updateCourseOfferingScheduleAction).mockResolvedValueOnce({
+        data: initialSchedule,
+      })
+
+      const { user } = render(
+        <CourseOfferingScheduleForm initialData={initialSchedule} />,
+      )
+
+      await user.click(screen.getByRole('button', { name: /perbarui jadwal/i }))
+
+      const regionEl = screen.getByRole('region', { name: /notifications/i })
+      await waitFor(() =>
+        expect(
+          within(regionEl).getByText('Jadwal perkuliahan berhasil diperbarui'),
+        ).toBeVisible(),
+      )
+    })
+
+    it('should show error toast when schedule update fails', async () => {
+      vi.mocked(updateCourseOfferingScheduleAction).mockResolvedValueOnce({
+        error: {
+          status: 409,
+          title: 'Conflict',
+          detail: 'Bentrok jadwal dosen',
+        },
+      })
+
+      const { user } = render(
+        <CourseOfferingScheduleForm initialData={initialSchedule} />,
+      )
+
+      await user.click(screen.getByRole('button', { name: /perbarui jadwal/i }))
+
+      const regionEl = screen.getByRole('region', { name: /notifications/i })
+      await waitFor(() =>
+        expect(within(regionEl).getByText('Conflict')).toBeVisible(),
+      )
+      expect(within(regionEl).getByText('Bentrok jadwal dosen')).toBeVisible()
     })
   })
 })

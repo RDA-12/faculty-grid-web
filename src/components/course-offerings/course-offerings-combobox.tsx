@@ -13,23 +13,32 @@ import {
   ComboboxList,
 } from '../ui/combobox'
 
-type CourseOfferingsComboboxProps = {
-  value?: CourseOffering | null
+export type CourseOfferingOption = Pick<
+  CourseOffering,
+  'id' | 'name' | 'course'
+>
+
+type CourseOfferingsComboboxProps<
+  T extends CourseOfferingOption = CourseOffering,
+> = {
+  value?: T | null
   isLoading?: boolean
   disabled?: boolean
-  onValueChange?: (courseOffering?: CourseOffering | null) => void
+  onValueChange?: (courseOffering?: T | CourseOffering | null) => void
 }
 
-function formatCourseOfferingLabel(courseOffering: CourseOffering) {
+function formatCourseOfferingLabel(courseOffering: CourseOfferingOption) {
   return `${courseOffering.course.name} - ${courseOffering.name}`
 }
 
-export default function CourseOfferingsCombobox({
+export default function CourseOfferingsCombobox<
+  T extends CourseOfferingOption = CourseOffering,
+>({
   value,
   isLoading = false,
   disabled = false,
   onValueChange,
-}: CourseOfferingsComboboxProps) {
+}: CourseOfferingsComboboxProps<T>) {
   const [search, setSearch] = useState<string | undefined>()
   const [searchQuery] = useDebounce(search, 500)
   const { courseOfferings } = useCourseOfferings(undefined, {
@@ -37,13 +46,13 @@ export default function CourseOfferingsCombobox({
   })
 
   const fetchedItems = courseOfferings?.data ?? []
-  const items =
+  const items: (T | CourseOffering)[] =
     value && !fetchedItems.some((item) => item.id === value.id)
       ? [value, ...fetchedItems]
       : fetchedItems
 
   return (
-    <Combobox<CourseOffering>
+    <Combobox<T | CourseOffering>
       autoHighlight
       items={items}
       itemToStringLabel={formatCourseOfferingLabel}

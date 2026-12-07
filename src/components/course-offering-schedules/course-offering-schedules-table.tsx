@@ -6,8 +6,10 @@ import { useDeleteCourseOfferingSchedule } from '@/lib/course-offering-schedules
 import RowActions from '../common/row-actions'
 import { DataTable, type DefaultTableFeatures } from '../common/data-table'
 import { DeleteDialog, useDeleteDialog } from '../common/delete-dialog'
+import { UpdateDialog, useUpdateDialog } from '../common/update-dialog'
 import { useRef } from 'react'
 import { toast } from 'sonner'
+import CourseOfferingScheduleForm from './course-offering-schedule-form'
 
 const dateFormatter = new Intl.DateTimeFormat('id-ID', {
   day: 'numeric',
@@ -36,9 +38,11 @@ const columnHelper = createColumnHelper<
 
 const createColumns = ({
   isDeleting,
+  onQuickUpdateClicked,
   onDeleteClicked,
 }: {
   isDeleting: (schedule: CourseOfferingSchedule) => boolean
+  onQuickUpdateClicked?: (schedule: CourseOfferingSchedule) => void
   onDeleteClicked?: (schedule: CourseOfferingSchedule) => void
 }) =>
   columnHelper.columns([
@@ -94,6 +98,11 @@ const createColumns = ({
           label={formatScheduleLabel(row.original)}
           detailHref={`/dashboard/course-offering-schedules/${row.original.id}`}
           isDeleting={isDeleting(row.original)}
+          onQuickUpdateClicked={() => {
+            if (onQuickUpdateClicked) {
+              onQuickUpdateClicked(row.original)
+            }
+          }}
           onDeleteClicked={() => {
             if (onDeleteClicked) {
               onDeleteClicked(row.original)
@@ -136,8 +145,14 @@ export default function CourseOfferingSchedulesTable({
       },
     })
 
+  const scheduleUpdateDialogController =
+    useUpdateDialog<CourseOfferingSchedule>()
+
   const columns = createColumns({
     isDeleting: (schedule) => pendingDeletion.includes(schedule),
+    onQuickUpdateClicked: (schedule) => {
+      scheduleUpdateDialogController.open(schedule)
+    },
     onDeleteClicked: (schedule) => {
       scheduleDeleteDialogController.open(schedule)
     },
@@ -151,6 +166,13 @@ export default function CourseOfferingSchedulesTable({
         emptyMessage="Belum ada jadwal perkuliahan yang ditambahkan"
         testId="CourseOfferingSchedulesTable"
       />
+
+      <UpdateDialog
+        controller={scheduleUpdateDialogController}
+        title="Perbarui Jadwal Perkuliahan"
+      >
+        {(schedule) => <CourseOfferingScheduleForm initialData={schedule} />}
+      </UpdateDialog>
 
       <DeleteDialog
         controller={scheduleDeleteDialogController}

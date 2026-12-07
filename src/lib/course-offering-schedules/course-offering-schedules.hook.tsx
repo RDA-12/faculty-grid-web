@@ -20,6 +20,7 @@ import type { CourseOfferingSchedule } from './course-offering-schedule.types'
 import {
   createCourseOfferingScheduleAction,
   deleteCourseOfferingScheduleAction,
+  updateCourseOfferingScheduleAction,
 } from './course-offering-schedules.action'
 import {
   getCourseOfferingSchedulesQuery,
@@ -28,6 +29,7 @@ import {
 import type {
   CourseOfferingSchedulesQueryParams,
   CreateCourseOfferingScheduleRequest,
+  UpdateCourseOfferingScheduleRequest,
 } from './course-offering-schedules.schema'
 
 const COURSE_OFFERING_SCHEDULES_KEY = ['course-offering-schedules'] as const
@@ -181,5 +183,58 @@ export function useDeleteCourseOfferingSchedule(
       mutation.mutate(schedule)
     },
     pendingDeletion,
+  }
+}
+
+export type UpdateCourseOfferingScheduleVariables = {
+  id: string
+  data: UpdateCourseOfferingScheduleRequest
+}
+
+export function useUpdateCourseOfferingSchedule(
+  onSettled?: (
+    vars: UpdateCourseOfferingScheduleVariables,
+    res: ActionState<
+      UpdateCourseOfferingScheduleRequest,
+      CourseOfferingSchedule
+    >,
+  ) => void,
+) {
+  const queryClient = useQueryClient()
+  const mutationKey = ['update-course-offering-schedule']
+
+  const mutation = useMutation({
+    mutationKey,
+    mutationFn: ({ id, data }: UpdateCourseOfferingScheduleVariables) =>
+      updateCourseOfferingScheduleAction(id, data),
+    onSettled: async (data, error, variables) => {
+      if (data && !data.error && !data.errors) {
+        await queryClient.invalidateQueries({
+          queryKey: COURSE_OFFERING_SCHEDULES_KEY,
+        })
+      }
+      if (!onSettled) return
+      if (data) onSettled(variables, data)
+      if (error) {
+        onSettled(variables, {
+          error: { status: 500, title: 'Internal error', detail: `${error}` },
+        })
+      }
+    },
+  })
+
+  const pendingUpdate = useMutationState({
+    filters: { mutationKey, status: 'pending' },
+    select: (m) => m.state.variables as UpdateCourseOfferingScheduleVariables,
+  })
+
+  return {
+    updateCourseOfferingSchedule: (
+      id: string,
+      data: UpdateCourseOfferingScheduleRequest,
+    ) => {
+      mutation.mutate({ id, data })
+    },
+    pendingUpdate,
   }
 }

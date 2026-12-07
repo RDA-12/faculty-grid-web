@@ -9,7 +9,10 @@ import {
 } from '../../../test/rtl-helper'
 import CourseOfferingSchedulesTable from './course-offering-schedules-table'
 import type { CourseOfferingSchedule } from '@/lib/course-offering-schedules/course-offering-schedule.types'
-import { deleteCourseOfferingScheduleAction } from '@/lib/course-offering-schedules/course-offering-schedules.action'
+import {
+  deleteCourseOfferingScheduleAction,
+  updateCourseOfferingScheduleAction,
+} from '@/lib/course-offering-schedules/course-offering-schedules.action'
 import type { ActionState } from '@/lib/common/types'
 import { internalError } from '../../../test/mock/http-response/common.response'
 
@@ -20,8 +23,64 @@ vi.mock(
     deleteCourseOfferingScheduleAction: vi
       .fn()
       .mockResolvedValue({ data: true }),
+    updateCourseOfferingScheduleAction: vi.fn(),
   }),
 )
+
+vi.mock('@/lib/course-offerings/course-offerings.hook', () => ({
+  useCourseOfferings: vi.fn().mockReturnValue({
+    courseOfferings: {
+      data: [
+        {
+          id: 'offering-1',
+          name: 'Kelas A',
+          termId: 'term-1',
+          course: {
+            id: 'course-1',
+            name: 'Algoritma dan Pemrograman',
+          },
+        },
+      ],
+      pagination: { page: 1, pageSize: 5, total: 1 },
+    },
+  }),
+}))
+
+vi.mock('@/lib/lecturers/lecturers.hook', () => ({
+  useLecturers: vi.fn().mockReturnValue({
+    lecturers: {
+      data: [
+        {
+          id: 'lecturer-1',
+          name: 'Budi Santoso',
+          displayName: 'Dr. Budi Santoso, M.T.',
+          programId: 'program-1',
+          employmentStatus: 'asn',
+          rankId: 'rank-1',
+          functionalTitleId: 'ft-1',
+          academicDegree: 'doctorate',
+        },
+      ],
+      pagination: { page: 1, pageSize: 5, total: 1 },
+    },
+  }),
+}))
+
+vi.mock('@/lib/rooms/rooms.hook', () => ({
+  useRooms: vi.fn().mockReturnValue({
+    rooms: {
+      data: [
+        {
+          id: 'room-1',
+          name: 'Ruang 101',
+          buildingId: 'building-1',
+          type: 'classroom',
+        },
+      ],
+      pagination: { page: 1, pageSize: 5, total: 1 },
+    },
+  }),
+}))
 
 describe('CourseOfferingSchedulesTable', () => {
   const schedules: CourseOfferingSchedule[] = [
@@ -221,6 +280,58 @@ describe('CourseOfferingSchedulesTable', () => {
         expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
       )
       expect(deleteCourseOfferingScheduleAction).not.toHaveBeenCalled()
+    })
+
+    it('should open quick update dialog and call updateCourseOfferingScheduleAction keeping dialog open', async () => {
+      vi.mocked(updateCourseOfferingScheduleAction).mockResolvedValueOnce({
+        data: {
+          ...schedules[0],
+          weekNumber: 3,
+        },
+      })
+      const { user } = render(
+        <CourseOfferingSchedulesTable courseOfferingSchedules={schedules} />,
+      )
+      const label = getScheduleLabel(schedules[0])
+
+      await user.click(
+        screen.getByRole('button', {
+          name: `Aksi ${label}`,
+        }),
+      )
+      await user.click(screen.getByRole('menuitem', { name: /update cepat/i }))
+
+      const dialogEl = screen.getByRole('dialog', {
+        name: /perbarui jadwal perkuliahan/i,
+      })
+      expect(dialogEl).toBeVisible()
+      expect(
+        within(dialogEl).getByRole('combobox', {
+          name: 'Pilih kelas perkuliahan',
+        }),
+      ).toHaveValue('Algoritma dan Pemrograman - Kelas A')
+
+      const weekNumberEl = within(dialogEl).getByLabelText(/pertemuan ke-/i)
+      await user.clear(weekNumberEl)
+      await user.type(weekNumberEl, '3')
+      await user.click(
+        within(dialogEl).getByRole('button', { name: /perbarui jadwal/i }),
+      )
+
+      await waitFor(() =>
+        expect(
+          updateCourseOfferingScheduleAction,
+        ).toHaveBeenCalledExactlyOnceWith(schedules[0].id, {
+          courseOfferingId: schedules[0].courseOffering.id,
+          weekNumber: 3,
+          date: schedules[0].date,
+          startTime: schedules[0].startTime,
+          endTime: schedules[0].endTime,
+          lecturerId: schedules[0].lecturer.id,
+          roomId: schedules[0].room!.id,
+        }),
+      )
+      expect(dialogEl).toBeVisible()
     })
   })
 
