@@ -4,11 +4,13 @@ import {
   HTTPStatus,
   conflictError,
   internalError,
+  notFoundError,
   safeGetResponse,
 } from './common.response'
 import type { CourseOfferingSchedule } from '../../../src/lib/course-offering-schedules/course-offering-schedule.types'
 
-type CourseOfferingScheduleEndpoint = '/course-offering-schedules'
+type CourseOfferingScheduleEndpoint =
+  '/course-offering-schedules' | '/course-offering-schedules/id'
 
 const courseOfferingScheduleResponse: HTTPEndpointResponseMock<
   CourseOfferingScheduleEndpoint,
@@ -107,6 +109,23 @@ const courseOfferingScheduleResponse: HTTPEndpointResponseMock<
         },
       },
       409: conflictError,
+      500: internalError,
+    },
+  },
+  '/course-offering-schedules/id': {
+    DELETE: {
+      204: {
+        status: 204,
+        data: undefined,
+      },
+      401: {
+        status: 401,
+        error: {
+          title: 'Provided credential is invalid',
+          detail: 'Email/password/both is invalid. Please check again',
+        },
+      },
+      404: notFoundError,
       500: internalError,
     },
   },

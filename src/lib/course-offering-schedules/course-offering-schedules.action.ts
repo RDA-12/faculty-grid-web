@@ -53,3 +53,33 @@ export async function createCourseOfferingScheduleAction(
     data: response.data,
   }
 }
+
+export async function deleteCourseOfferingScheduleAction(
+  id: string,
+): Promise<ActionState<string, boolean>> {
+  const logger = getLogger('deleteCourseOfferingScheduleAction')
+
+  logger.debug('start deleting a course offering schedule', { id })
+  const response = await httpClient.delete(
+    `/course-offering-schedules/${id}`,
+    {},
+  )
+
+  if (response?.error) {
+    logger.debug('delete course offering schedule failed', {
+      error: response.error,
+    })
+    return {
+      error: {
+        status: response.status,
+        ...response.error,
+      },
+    }
+  }
+  logger.debug('delete course offering schedule success', {
+    data: response.data,
+  })
+  return {
+    data: true,
+  }
+}

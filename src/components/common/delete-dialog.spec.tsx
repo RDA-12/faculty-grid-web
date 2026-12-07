@@ -157,6 +157,22 @@ describe('DeleteDialog', () => {
       ).toBeVisible()
     })
 
+    it('should support function accessKey in default description', () => {
+      render(
+        <DeleteDialog
+          controller={controller}
+          accessKey={(d) => `${d.name} (${d.id})`}
+          entityName="fakultas"
+        />,
+      )
+
+      expect(
+        screen.getByText(
+          `Seluruh data ${item.name} (${item.id}) akan dipindahkan ke sampah, termasuk seluruh data yang berhubungan dengan fakultas ini.`,
+        ),
+      ).toBeVisible()
+    })
+
     it('should show cancel and delete buttons', () => {
       render(
         <DeleteDialog

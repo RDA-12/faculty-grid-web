@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createCourseOfferingScheduleAction } from './course-offering-schedules.action'
+import {
+  createCourseOfferingScheduleAction,
+  deleteCourseOfferingScheduleAction,
+} from './course-offering-schedules.action'
 import { getCourseOfferingScheduleResponse } from '../../../test/mock/http-response/course-offering-schedule.response'
 import httpClient from '../common/http-client/http-client.browser'
 import type { CreateCourseOfferingScheduleRequest } from './course-offering-schedules.schema'
@@ -11,6 +14,13 @@ vi.mock('../common/http-client/http-client.browser', () => ({
         '/course-offering-schedules',
         'POST',
         201,
+      )
+    }),
+    delete: vi.fn().mockImplementation(() => {
+      return getCourseOfferingScheduleResponse(
+        '/course-offering-schedules/id',
+        'DELETE',
+        204,
       )
     }),
   },
@@ -211,6 +221,76 @@ describe('CourseOfferingSchedulesAction', () => {
             roomId: createRequest.roomId,
           },
         },
+      )
+    })
+  })
+
+  describe('deleteCourseOfferingScheduleAction', () => {
+    it('should return error when /course-offering-schedules/id returns 401', async () => {
+      const response = getCourseOfferingScheduleResponse(
+        '/course-offering-schedules/id',
+        'DELETE',
+        401,
+      )
+      vi.mocked(httpClient.delete).mockImplementationOnce(async () => {
+        return response
+      })
+
+      const result = await deleteCourseOfferingScheduleAction('id')
+
+      expect(result).toMatchObject({
+        error: { status: 401, ...response.error },
+      })
+    })
+
+    it('should return error when /course-offering-schedules/id returns 404', async () => {
+      const response = getCourseOfferingScheduleResponse(
+        '/course-offering-schedules/id',
+        'DELETE',
+        404,
+      )
+      vi.mocked(httpClient.delete).mockImplementationOnce(async () => {
+        return response
+      })
+
+      const result = await deleteCourseOfferingScheduleAction('id')
+
+      expect(result).toMatchObject({
+        error: { status: 404, ...response.error },
+      })
+    })
+
+    it('should return error when /course-offering-schedules/id failed', async () => {
+      const response = getCourseOfferingScheduleResponse(
+        '/course-offering-schedules/id',
+        'DELETE',
+        500,
+      )
+      vi.mocked(httpClient.delete).mockImplementationOnce(async () => {
+        return response
+      })
+
+      const result = await deleteCourseOfferingScheduleAction('id')
+
+      expect(result).toMatchObject({
+        error: { status: 500, ...response.error },
+      })
+    })
+
+    it('should return success when /course-offering-schedules/id success', async () => {
+      const result = await deleteCourseOfferingScheduleAction('id')
+
+      expect(result).toMatchObject({
+        data: true,
+      })
+    })
+
+    it('should call correct endpoint', async () => {
+      await deleteCourseOfferingScheduleAction('scheduleId')
+
+      expect(httpClient.delete).toHaveBeenCalledExactlyOnceWith(
+        '/course-offering-schedules/scheduleId',
+        {},
       )
     })
   })

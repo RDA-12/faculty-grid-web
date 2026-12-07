@@ -1,7 +1,27 @@
-import { describe, expect, it } from 'vitest'
-import { render, screen, within } from '../../../test/rtl-helper'
+import { describe, expect, it, vi } from 'vitest'
+import {
+  act,
+  render,
+  screen,
+  waitFor,
+  within,
+  type UserEvent,
+} from '../../../test/rtl-helper'
 import CourseOfferingSchedulesTable from './course-offering-schedules-table'
 import type { CourseOfferingSchedule } from '@/lib/course-offering-schedules/course-offering-schedule.types'
+import { deleteCourseOfferingScheduleAction } from '@/lib/course-offering-schedules/course-offering-schedules.action'
+import type { ActionState } from '@/lib/common/types'
+import { internalError } from '../../../test/mock/http-response/common.response'
+
+vi.mock(
+  '@/lib/course-offering-schedules/course-offering-schedules.action',
+  () => ({
+    createCourseOfferingScheduleAction: vi.fn(),
+    deleteCourseOfferingScheduleAction: vi
+      .fn()
+      .mockResolvedValue({ data: true }),
+  }),
+)
 
 describe('CourseOfferingSchedulesTable', () => {
   const schedules: CourseOfferingSchedule[] = [
@@ -45,6 +65,41 @@ describe('CourseOfferingSchedulesTable', () => {
       room: null,
     },
   ]
+
+  function getScheduleLabel(schedule: CourseOfferingSchedule) {
+    return `${schedule.courseOffering.courseName} - ${schedule.courseOffering.name} (Pertemuan ${schedule.weekNumber})`
+  }
+
+  async function openDeleteDialog(
+    user: UserEvent,
+    schedule: CourseOfferingSchedule,
+  ) {
+    const label = getScheduleLabel(schedule)
+    await user.click(
+      screen.getByRole('button', {
+        name: `Aksi ${label}`,
+      }),
+    )
+    await user.click(screen.getByRole('menuitem', { name: /hapus/i }))
+    const dialogEl = screen.getByRole('alertdialog', {
+      name: /hapus jadwal perkuliahan/i,
+    })
+    await waitFor(() => expect(dialogEl).toBeVisible())
+    expect(
+      within(dialogEl).getByText(
+        `Seluruh data ${label} akan dipindahkan ke sampah, termasuk seluruh data yang berhubungan dengan jadwal perkuliahan ini.`,
+      ),
+    ).toBeVisible()
+    return dialogEl
+  }
+
+  async function deleteSchedule(
+    user: UserEvent,
+    schedule: CourseOfferingSchedule,
+  ) {
+    const dialogEl = await openDeleteDialog(user, schedule)
+    await user.click(within(dialogEl).getByRole('button', { name: /hapus/i }))
+  }
 
   describe('Render', () => {
     it('should shows correct headers', () => {
@@ -135,6 +190,150 @@ describe('CourseOfferingSchedulesTable', () => {
       expect(detailLink).toHaveAttribute(
         'href',
         '/dashboard/course-offering-schedules/schedule-1',
+      )
+    })
+
+    it('should call deleteCourseOfferingScheduleAction when a schedule is deleted', async () => {
+      const { user } = render(
+        <CourseOfferingSchedulesTable courseOfferingSchedules={schedules} />,
+      )
+
+      await deleteSchedule(user, schedules[0])
+
+      await waitFor(() =>
+        expect(
+          deleteCourseOfferingScheduleAction,
+        ).toHaveBeenCalledExactlyOnceWith(schedules[0].id),
+      )
+    })
+
+    it('should close dialog without calling deleteCourseOfferingScheduleAction when cancelled', async () => {
+      const { user } = render(
+        <CourseOfferingSchedulesTable courseOfferingSchedules={schedules} />,
+      )
+
+      const dialogEl = await openDeleteDialog(user, schedules[0])
+      await user.click(
+        within(dialogEl).getByRole('button', { name: /batalkan/i }),
+      )
+
+      await waitFor(() =>
+        expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+      )
+      expect(deleteCourseOfferingScheduleAction).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('Side Effects', () => {
+    it('should show loading toast and disable row action while schedule deletion is pending', async () => {
+      let resolve!: (v: ActionState<string, boolean>) => void
+      vi.mocked(deleteCourseOfferingScheduleAction).mockImplementationOnce(
+        () => new Promise((r) => (resolve = r)),
+      )
+      const { user } = render(
+        <CourseOfferingSchedulesTable courseOfferingSchedules={schedules} />,
+      )
+      const label = getScheduleLabel(schedules[0])
+
+      await deleteSchedule(user, schedules[0])
+
+      await waitFor(() =>
+        expect(
+          within(
+            screen.getByRole('region', { name: /notifications/i }),
+          ).getByText(`Menghapus ${label}...`),
+        ).toBeVisible(),
+      )
+      const actionBtn = screen.getByRole('button', { name: `Aksi ${label}` })
+      expect(actionBtn).toBeDisabled()
+      expect(actionBtn).toHaveTextContent('Menghapus...')
+
+      act(() => {
+        resolve({ data: true })
+      })
+
+      await waitFor(() =>
+        expect(
+          within(
+            screen.getByRole('region', { name: /notifications/i }),
+          ).queryByText(`Menghapus ${label}...`),
+        ).not.toBeInTheDocument(),
+      )
+      await waitFor(() => {
+        const resolvedActionBtn = screen.getByRole('button', {
+          name: `Aksi ${label}`,
+        })
+        expect(resolvedActionBtn).not.toBeDisabled()
+        expect(resolvedActionBtn).not.toHaveTextContent('Menghapus...')
+      })
+    })
+
+    it('should show success toast when schedule deletion succeeds', async () => {
+      let resolve!: (v: ActionState<string, boolean>) => void
+      vi.mocked(deleteCourseOfferingScheduleAction).mockImplementationOnce(
+        () => new Promise((r) => (resolve = r)),
+      )
+      const { user } = render(
+        <CourseOfferingSchedulesTable courseOfferingSchedules={schedules} />,
+      )
+      const label = getScheduleLabel(schedules[0])
+
+      await deleteSchedule(user, schedules[0])
+
+      await waitFor(() =>
+        expect(
+          within(
+            screen.getByRole('region', { name: /notifications/i }),
+          ).getByText(`Menghapus ${label}...`),
+        ).toBeVisible(),
+      )
+
+      act(() => {
+        resolve({ data: true })
+      })
+
+      const toastEl = screen.getByRole('region', { name: /notifications/i })
+      await waitFor(() =>
+        expect(
+          within(toastEl).getByText(`${label} berhasil dihapus`),
+        ).toBeVisible(),
+      )
+    })
+
+    it('should show error toast when schedule deletion fails', async () => {
+      let resolve!: (v: ActionState<string, boolean>) => void
+      vi.mocked(deleteCourseOfferingScheduleAction).mockImplementationOnce(
+        () => new Promise((r) => (resolve = r)),
+      )
+      const { user } = render(
+        <CourseOfferingSchedulesTable courseOfferingSchedules={schedules} />,
+      )
+      const label = getScheduleLabel(schedules[0])
+
+      await deleteSchedule(user, schedules[0])
+
+      await waitFor(() =>
+        expect(
+          within(
+            screen.getByRole('region', { name: /notifications/i }),
+          ).getByText(`Menghapus ${label}...`),
+        ).toBeVisible(),
+      )
+
+      act(() => {
+        resolve({ error: { status: 500, ...internalError.error } })
+      })
+
+      const toastEl = screen.getByRole('region', { name: /notifications/i })
+      await waitFor(() =>
+        expect(
+          within(toastEl).getByText(internalError.error.title),
+        ).toBeVisible(),
+      )
+      await waitFor(() =>
+        expect(
+          within(toastEl).getByText(internalError.error.detail),
+        ).toBeVisible(),
       )
     })
   })

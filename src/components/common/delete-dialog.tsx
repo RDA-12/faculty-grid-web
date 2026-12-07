@@ -50,7 +50,7 @@ export type DeleteDialogController<T> = ReturnType<typeof useDeleteDialog<T>>
 
 type DeleteDialogProps<T> = {
   controller: DeleteDialogController<T>
-  accessKey: keyof T
+  accessKey: keyof T | ((data: T) => string)
   entityName: string
   title?: string
   description?: string | ((data: T) => string)
@@ -70,7 +70,8 @@ export function DeleteDialog<T>({
 
   if (!data) return
 
-  const itemLabel = String(data[accessKey])
+  const itemLabel =
+    typeof accessKey === 'function' ? accessKey(data) : String(data[accessKey])
   const resolvedTitle = title ?? `Hapus ${entityName}?`
   const resolvedDescription =
     typeof description === 'function'
