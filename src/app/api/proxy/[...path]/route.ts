@@ -5,6 +5,8 @@ import { NextResponse, type NextRequest } from 'next/server'
 
 const backendApiUrl = process.env.BACKEND_API_URL ?? 'http://localhost:8000'
 
+const FORWARDED_HEADERS = ['content-type', 'accept', 'accept-language'] as const
+
 const axiosInstance = axios.create({ baseURL: backendApiUrl })
 
 async function handler(
@@ -19,17 +21,18 @@ async function handler(
 
   logger.debug('start getting user session')
   const session = await getSessionData()
-  logger.debug(
-    'user session obtained. convert request headers to plain record',
-    { session },
-  )
-  // Convert Headers object to a plain key-value record
+  logger.debug('user session obtained. prepare forwarded headers', { session })
   const headers: Record<string, string> = {}
-  req.headers.forEach((value, key) => {
-    headers[key] = value
-  })
-  logger.debug('headers converted. attach auth header')
-  headers['Authorization'] = `Bearer ${session.accessToken}`
+  for (const header of FORWARDED_HEADERS) {
+    const value = req.headers.get(header)
+    if (value) {
+      headers[header] = value
+    }
+  }
+  if (session.accessToken) {
+    logger.debug('headers prepared. attach auth header')
+    headers['Authorization'] = `Bearer ${session.accessToken}`
+  }
 
   // Read the body if the method supports one (GET/HEAD cannot have a body)
   logger.debug('auth header attached', { headers })
@@ -41,10 +44,13 @@ async function handler(
     logger.debug('body cloned and in array buffer format')
   }
 
+  const queryString = searchParams.toString()
+  const url = queryString ? `/${endpoint}?${queryString}` : `/${endpoint}`
+
   // Build the AxiosRequestConfig
   logger.debug('construct axios config')
   const config: AxiosRequestConfig = {
-    url: '/' + endpoint + `?${searchParams}`,
+    url,
     method: req.method,
     headers,
     data,
