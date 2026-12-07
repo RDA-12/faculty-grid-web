@@ -3,18 +3,59 @@
 import {
   useMutation,
   useMutationState,
+  useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
+import httpClient from '../common/http-client/http-client.browser'
+import type { PaginatedData } from '../common/pagination'
 import type { ActionState } from '../common/types'
+import {
+  useQueryResultEffect,
+  type QueryHookOptions,
+} from '../common/use-query-result'
 import type { CourseOffering } from '../course-offerings/course-offering.types'
 import { createCourseOfferingAction } from '../course-offerings/course-offerings.action'
 import type { CreateCourseOfferingRequest } from '../course-offerings/course-offerings.schema'
 import type { CourseOfferingSchedule } from './course-offering-schedule.types'
 import { createCourseOfferingScheduleAction } from './course-offering-schedules.action'
-import type { CreateCourseOfferingScheduleRequest } from './course-offering-schedules.schema'
+import {
+  getCourseOfferingSchedulesQuery,
+  type GetCourseOfferingSchedulesQueryResult,
+} from './course-offering-schedules.query'
+import type {
+  CourseOfferingSchedulesQueryParams,
+  CreateCourseOfferingScheduleRequest,
+} from './course-offering-schedules.schema'
 
 const COURSE_OFFERING_SCHEDULES_KEY = ['course-offering-schedules'] as const
 const COURSE_OFFERINGS_KEY = ['course-offerings'] as const
+
+export function useCourseOfferingSchedules(
+  initialState?: GetCourseOfferingSchedulesQueryResult,
+  params?: CourseOfferingSchedulesQueryParams,
+  options?: QueryHookOptions<PaginatedData<CourseOfferingSchedule>>,
+) {
+  const { data, isFetching, refetch } = useQuery({
+    queryKey: params
+      ? [...COURSE_OFFERING_SCHEDULES_KEY, params]
+      : COURSE_OFFERING_SCHEDULES_KEY,
+    queryFn: () => getCourseOfferingSchedulesQuery(httpClient, params),
+    initialData: initialState,
+  })
+
+  const refresh = () => {
+    void refetch()
+  }
+
+  useQueryResultEffect(data, isFetching, refresh, options?.onResult)
+
+  return {
+    courseOfferingSchedules: data?.data ?? null,
+    error: isFetching ? null : (data?.error ?? null),
+    isLoading: isFetching,
+    refresh,
+  }
+}
 
 export type CreateCourseOfferingScheduleVariables =
   | CreateCourseOfferingScheduleRequest

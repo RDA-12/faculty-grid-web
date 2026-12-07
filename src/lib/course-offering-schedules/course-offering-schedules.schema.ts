@@ -1,4 +1,5 @@
 import z from 'zod'
+import { PaginationQuerySchema } from '../common/pagination'
 import { CreateCourseOfferingSchema } from '../course-offerings/course-offerings.schema'
 
 const dateStringSchema = z
@@ -93,4 +94,20 @@ export const CreateCourseOfferingScheduleFormSchema = z
 
 export type CreateCourseOfferingScheduleFormValues = z.infer<
   typeof CreateCourseOfferingScheduleFormSchema
+>
+
+export const CourseOfferingSchedulesQueryScheme = z
+  .object({
+    search: z.string().optional(),
+    courseOfferingId: z.string().optional(),
+    lecturerId: z.string().optional(),
+    roomId: z.string().optional(),
+    termId: z.string().optional(),
+    dateFrom: z.iso.date({ error: 'Format tanggal tidak valid' }).optional(),
+    dateTo: z.iso.date({ error: 'Format tanggal tidak valid' }).optional(),
+  })
+  .and(PaginationQuerySchema)
+
+export type CourseOfferingSchedulesQueryParams = z.input<
+  typeof CourseOfferingSchedulesQueryScheme
 >
