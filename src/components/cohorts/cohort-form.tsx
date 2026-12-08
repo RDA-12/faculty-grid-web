@@ -13,17 +13,24 @@ import {
 import { Input } from '../ui/input'
 import { Button } from '../ui/button'
 import { Spinner } from '../ui/spinner'
-import { useCreateCohort } from '@/lib/cohorts/cohorts.hook'
+import { useCreateCohort, useUpdateCohort } from '@/lib/cohorts/cohorts.hook'
 import {
   CreateCohortSchema,
+  UpdateCohortSchema,
   type CreateCohortRequest,
 } from '@/lib/cohorts/cohorts.schema'
+import type { Cohort } from '@/lib/cohorts/cohort.types'
 import CohortStatusSelector from './cohort-status-selector'
 
+type CohortFormProps = {
+  initialData?: Cohort
+}
+
 /**
- * Creates Fieldset consists of Fields to create cohort
+ * Creates Fieldset consists of Fields to create or update cohort
  */
-export default function CohortForm() {
+export default function CohortForm({ initialData }: CohortFormProps) {
+  const isUpdateMode = Boolean(initialData)
   const { createCohort, pendingCreation } = useCreateCohort((_args, data) => {
     if (data.error) {
       toast.error(data.error.title, {
@@ -40,24 +47,48 @@ export default function CohortForm() {
     }
   })
 
+  const { updateCohort, pendingUpdate } = useUpdateCohort((_args, data) => {
+    if (data.error) {
+      toast.error(data.error.title, {
+        description: data.error.detail,
+        duration: Infinity,
+        position: 'top-center',
+      })
+    }
+    if (data.data) {
+      toast.success(`${data.data.name} berhasil diperbarui`, {
+        duration: Infinity,
+        position: 'top-center',
+      })
+    }
+  })
+
   const {
     register,
     handleSubmit,
     control,
     formState: { errors },
   } = useForm<CreateCohortRequest>({
-    resolver: zodResolver(CreateCohortSchema),
+    resolver: zodResolver(
+      isUpdateMode ? UpdateCohortSchema : CreateCohortSchema,
+    ),
     defaultValues: {
-      name: '',
-      entryYear: undefined,
-      status: undefined,
+      name: initialData?.name ?? '',
+      entryYear: initialData?.entryYear ?? undefined,
+      status: initialData?.status ?? undefined,
     },
   })
 
-  const isPending = pendingCreation.length > 0
+  const isPending = isUpdateMode
+    ? pendingUpdate.length > 0
+    : pendingCreation.length > 0
 
   const onSubmit = (data: CreateCohortRequest) => {
-    createCohort(data)
+    if (initialData) {
+      updateCohort(initialData.id, data)
+    } else {
+      createCohort(data)
+    }
   }
 
   return (
@@ -110,7 +141,7 @@ export default function CohortForm() {
           <Field>
             <Button type="submit" disabled={isPending} icon-data="inline-left">
               {isPending && <Spinner />}
-              Buat angkatan
+              {isUpdateMode ? 'Perbarui angkatan' : 'Buat angkatan'}
             </Button>
           </Field>
         </FieldGroup>

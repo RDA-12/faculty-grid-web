@@ -9,13 +9,17 @@ import {
 } from '../../../test/rtl-helper'
 import CohortsTable from './cohorts-table'
 import { CohortStatus, type Cohort } from '@/lib/cohorts/cohort.types'
-import { deleteCohortAction } from '@/lib/cohorts/cohorts.action'
+import {
+  deleteCohortAction,
+  updateCohortAction,
+} from '@/lib/cohorts/cohorts.action'
 import type { ActionState } from '@/lib/common/types'
 import { internalError } from '../../../test/mock/http-response/common.response'
 
 vi.mock('@/lib/cohorts/cohorts.action', () => ({
   createCohortAction: vi.fn(),
   deleteCohortAction: vi.fn().mockResolvedValue({ data: true }),
+  updateCohortAction: vi.fn(),
 }))
 
 describe('CohortsTable', () => {
@@ -151,6 +155,71 @@ describe('CohortsTable', () => {
         name: /lihat detail/i,
       })
       expect(detailLink).toHaveAttribute('href', '/dashboard/cohorts/cohort-1')
+    })
+
+    it('should open quick update dialog and call updateCohortAction keeping dialog open', async () => {
+      const targetCohort = cohorts[0]!
+      const updatedCohort: Cohort = {
+        ...targetCohort,
+        name: 'Angkatan 2026 Revisi',
+        entryYear: 2025,
+        status: CohortStatus.graduated,
+      }
+      vi.mocked(updateCohortAction).mockResolvedValueOnce({
+        data: updatedCohort,
+      })
+
+      const { user } = render(<CohortsTable cohorts={cohorts} />)
+
+      await user.click(
+        screen.getByRole('button', {
+          name: `Aksi ${targetCohort.name}`,
+        }),
+      )
+      await user.click(screen.getByRole('menuitem', { name: /update cepat/i }))
+
+      const dialogEl = screen.getByRole('dialog', {
+        name: /perbarui angkatan/i,
+      })
+      await waitFor(() => expect(dialogEl).toBeVisible())
+
+      const nameInput = within(dialogEl).getByLabelText(/nama angkatan/i)
+      const entryYearInput = within(dialogEl).getByLabelText(/tahun masuk/i)
+      expect(nameInput).toHaveValue(targetCohort.name)
+      expect(entryYearInput).toHaveValue(targetCohort.entryYear)
+      expect(within(dialogEl).getByLabelText(/status/i)).toHaveTextContent(
+        'Aktif',
+      )
+
+      await user.clear(nameInput)
+      await user.type(nameInput, 'Angkatan 2026 Revisi')
+      await user.clear(entryYearInput)
+      await user.type(entryYearInput, '2025')
+      await user.click(within(dialogEl).getByLabelText(/status/i))
+      await user.click(screen.getByRole('option', { name: 'Lulus' }))
+      await user.click(
+        within(dialogEl).getByRole('button', { name: /perbarui angkatan/i }),
+      )
+
+      await waitFor(() =>
+        expect(updateCohortAction).toHaveBeenCalledExactlyOnceWith(
+          targetCohort.id,
+          {
+            name: 'Angkatan 2026 Revisi',
+            entryYear: 2025,
+            status: CohortStatus.graduated,
+          },
+        ),
+      )
+
+      await waitFor(() =>
+        expect(
+          within(
+            screen.getByRole('region', { name: /notifications/i }),
+          ).getByText('Angkatan 2026 Revisi berhasil diperbarui'),
+        ).toBeVisible(),
+      )
+      expect(dialogEl).toBeVisible()
     })
 
     it('should call deleteCohortAction when an active cohort is deleted', async () => {

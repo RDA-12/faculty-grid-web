@@ -14,9 +14,17 @@ import {
   type QueryHookOptions,
 } from '../common/use-query-result'
 import type { Cohort } from './cohort.types'
-import { createCohortAction, deleteCohortAction } from './cohorts.action'
+import {
+  createCohortAction,
+  deleteCohortAction,
+  updateCohortAction,
+} from './cohorts.action'
 import { getCohortsQuery, type GetCohortsQueryResult } from './cohorts.query'
-import type { CohortsQueryParams, CreateCohortRequest } from './cohorts.schema'
+import type {
+  CohortsQueryParams,
+  CreateCohortRequest,
+  UpdateCohortRequest,
+} from './cohorts.schema'
 
 const COHORTS_KEY = ['cohorts'] as const
 
@@ -117,5 +125,50 @@ export function useDeleteCohort(
       mutation.mutate(cohort)
     },
     pendingDeletion,
+  }
+}
+
+export type UpdateCohortVariables = {
+  id: string
+  data: UpdateCohortRequest
+}
+
+export function useUpdateCohort(
+  onSettled?: (
+    vars: UpdateCohortVariables,
+    res: ActionState<UpdateCohortRequest, Cohort>,
+  ) => void,
+) {
+  const queryClient = useQueryClient()
+  const mutationKey = ['update-cohort']
+
+  const mutation = useMutation({
+    mutationKey,
+    mutationFn: ({ id, data }: UpdateCohortVariables) =>
+      updateCohortAction(id, data),
+    onSettled: async (data, error, variables) => {
+      if (data && !data.error && !data.errors) {
+        await queryClient.invalidateQueries({ queryKey: COHORTS_KEY })
+      }
+      if (!onSettled) return
+      if (data) onSettled(variables, data)
+      if (error) {
+        onSettled(variables, {
+          error: { status: 500, title: 'Internal error', detail: `${error}` },
+        })
+      }
+    },
+  })
+
+  const pendingUpdate = useMutationState({
+    filters: { mutationKey, status: 'pending' },
+    select: (m) => m.state.variables as UpdateCohortVariables,
+  })
+
+  return {
+    updateCohort: (id: string, data: UpdateCohortRequest) => {
+      mutation.mutate({ id, data })
+    },
+    pendingUpdate,
   }
 }

@@ -1,9 +1,19 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { useCohorts, useCreateCohort, useDeleteCohort } from './cohorts.hook'
+import {
+  useCohorts,
+  useCreateCohort,
+  useDeleteCohort,
+  useUpdateCohort,
+  type UpdateCohortVariables,
+} from './cohorts.hook'
 import { CohortStatus, type Cohort } from './cohort.types'
-import { createCohortAction, deleteCohortAction } from './cohorts.action'
+import {
+  createCohortAction,
+  deleteCohortAction,
+  updateCohortAction,
+} from './cohorts.action'
 import { getCohortsQuery, type GetCohortsQueryResult } from './cohorts.query'
-import type { CreateCohortRequest } from './cohorts.schema'
+import type { CreateCohortRequest, UpdateCohortRequest } from './cohorts.schema'
 import type { PaginatedData } from '../common/pagination'
 import type { ActionState } from '../common/types'
 import { queryClient } from '../common/query-client'
@@ -41,6 +51,14 @@ vi.mock('./cohorts.action', () => ({
   }),
   deleteCohortAction: vi.fn().mockResolvedValue({
     data: true,
+  }),
+  updateCohortAction: vi.fn().mockResolvedValue({
+    data: {
+      id: 'id',
+      name: 'Angkatan 2026 Revisi',
+      entryYear: 2026,
+      status: 'graduated',
+    },
   }),
 }))
 
@@ -435,6 +453,154 @@ describe('CohortsHook', () => {
       )
 
       result.current.deleteCohort(cohortToDelete)
+
+      await waitFor(() => expect(settled).toBe(true))
+      expect(spy).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('useUpdateCohort', () => {
+    const updateRequest: UpdateCohortRequest = {
+      name: 'Angkatan 2026 Revisi',
+      entryYear: 2026,
+      status: CohortStatus.graduated,
+    }
+
+    it('should call updateCohortAction once', async () => {
+      const { result } = renderHook(() => useUpdateCohort())
+
+      result.current.updateCohort('id', updateRequest)
+
+      await waitFor(() =>
+        expect(updateCohortAction).toHaveBeenCalledExactlyOnceWith(
+          'id',
+          updateRequest,
+        ),
+      )
+    })
+
+    it('should call onSettled when success', async () => {
+      const expectedData: ActionState<UpdateCohortRequest, Cohort> = {
+        data: {
+          id: 'id',
+          ...updateRequest,
+        },
+      }
+      vi.mocked(updateCohortAction).mockResolvedValueOnce(expectedData)
+      let receivedVars: UpdateCohortVariables
+      let receivedData: ActionState<UpdateCohortRequest, Cohort>
+      const { result } = renderHook(() =>
+        useUpdateCohort((vars, data) => {
+          receivedVars = vars
+          receivedData = data
+        }),
+      )
+
+      result.current.updateCohort('id', updateRequest)
+
+      await waitFor(() =>
+        expect(receivedVars).toStrictEqual({ id: 'id', data: updateRequest }),
+      )
+      await waitFor(() => expect(receivedData).toStrictEqual(expectedData))
+    })
+
+    it('should call onSettled when failed', async () => {
+      const expectedData: ActionState<UpdateCohortRequest, Cohort> = {
+        error: {
+          status: 500,
+          ...internalError.error,
+        },
+      }
+      vi.mocked(updateCohortAction).mockResolvedValueOnce(expectedData)
+      let receivedVars: UpdateCohortVariables
+      let receivedData: ActionState<UpdateCohortRequest, Cohort>
+      const { result } = renderHook(() =>
+        useUpdateCohort((vars, data) => {
+          receivedVars = vars
+          receivedData = data
+        }),
+      )
+
+      result.current.updateCohort('id', updateRequest)
+
+      await waitFor(() =>
+        expect(receivedVars).toStrictEqual({ id: 'id', data: updateRequest }),
+      )
+      await waitFor(() => expect(receivedData).toStrictEqual(expectedData))
+    })
+
+    it('should update pendingUpdate list when called', async () => {
+      let resolve!: (v: ActionState<UpdateCohortRequest, Cohort>) => void
+      vi.mocked(updateCohortAction).mockImplementationOnce(
+        () =>
+          new Promise((r) => {
+            resolve = r
+          }),
+      )
+      const { result } = renderHook(() => useUpdateCohort())
+
+      expect(result.current.pendingUpdate.length).toBe(0)
+
+      result.current.updateCohort('id', updateRequest)
+
+      await waitFor(() => expect(result.current.pendingUpdate.length).toBe(1))
+
+      await act(async () => {
+        resolve({ data: { id: 'id', ...updateRequest } })
+      })
+
+      await waitFor(() => expect(result.current.pendingUpdate.length).toBe(0))
+    })
+
+    it('should invalidate cohorts query when success', async () => {
+      const spy = vi.spyOn(queryClient, 'invalidateQueries')
+      const { result } = renderHook(() => useUpdateCohort())
+
+      result.current.updateCohort('id', updateRequest)
+
+      await waitFor(() =>
+        expect(spy).toHaveBeenCalledWith({
+          queryKey: ['cohorts'],
+        }),
+      )
+    })
+
+    it('should not invalidate cohorts query when failed', async () => {
+      const spy = vi.spyOn(queryClient, 'invalidateQueries')
+      vi.mocked(updateCohortAction).mockResolvedValueOnce({
+        error: {
+          status: 500,
+          ...internalError.error,
+        },
+      })
+      let settled = false
+      const { result } = renderHook(() =>
+        useUpdateCohort(() => {
+          settled = true
+        }),
+      )
+
+      result.current.updateCohort('id', updateRequest)
+
+      await waitFor(() => expect(settled).toBe(true))
+      expect(spy).not.toHaveBeenCalled()
+    })
+
+    it('should not invalidate cohorts query when validation errors returned', async () => {
+      const spy = vi.spyOn(queryClient, 'invalidateQueries')
+      vi.mocked(updateCohortAction).mockResolvedValueOnce({
+        errors: {
+          name: 'Wajib diisi',
+        },
+      })
+      let settled = false
+      const { result } = renderHook(() =>
+        useUpdateCohort(() => {
+          settled = true
+        }),
+      )
+
+      result.current.updateCohort('id', updateRequest)
 
       await waitFor(() => expect(settled).toBe(true))
       expect(spy).not.toHaveBeenCalled()

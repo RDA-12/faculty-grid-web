@@ -16,6 +16,10 @@ export const CreateCohortSchema = z.object({
 
 export type CreateCohortRequest = z.infer<typeof CreateCohortSchema>
 
+export const UpdateCohortSchema = CreateCohortSchema
+
+export type UpdateCohortRequest = z.infer<typeof UpdateCohortSchema>
+
 export const CohortsQueryScheme = z
   .object({
     search: z.string().optional(),

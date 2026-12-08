@@ -7,14 +7,21 @@ import {
   within,
   type UserEvent,
 } from '../../../test/rtl-helper'
-import { createCohortAction } from '@/lib/cohorts/cohorts.action'
+import {
+  createCohortAction,
+  updateCohortAction,
+} from '@/lib/cohorts/cohorts.action'
 import type { ActionState } from '@/lib/common/types'
 import { CohortStatus, type Cohort } from '@/lib/cohorts/cohort.types'
-import type { CreateCohortRequest } from '@/lib/cohorts/cohorts.schema'
+import type {
+  CreateCohortRequest,
+  UpdateCohortRequest,
+} from '@/lib/cohorts/cohorts.schema'
 import CohortForm from './cohort-form'
 
 vi.mock('@/lib/cohorts/cohorts.action', () => ({
   createCohortAction: vi.fn(),
+  updateCohortAction: vi.fn(),
 }))
 
 describe('CohortForm', () => {
@@ -217,6 +224,156 @@ describe('CohortForm', () => {
         expect(createCohortAction).toHaveBeenCalledExactlyOnceWith(
           expectedArgs,
         ),
+      )
+    })
+  })
+
+  describe('Update mode', () => {
+    const initialData: Cohort = {
+      id: 'cohort-1',
+      name: 'Angkatan 2026',
+      entryYear: 2026,
+      status: CohortStatus.active,
+    }
+
+    async function clickUpdateSubmit(user: UserEvent) {
+      await user.click(
+        screen.getByRole('button', { name: /perbarui angkatan/i }),
+      )
+    }
+
+    it('should prefill fields and show update button', () => {
+      render(<CohortForm initialData={initialData} />)
+
+      expect(screen.getByLabelText(/nama angkatan/i)).toHaveValue(
+        initialData.name,
+      )
+      expect(screen.getByLabelText(/tahun masuk/i)).toHaveValue(
+        initialData.entryYear,
+      )
+      expect(screen.getByLabelText(/status/i)).toHaveTextContent('Aktif')
+      expect(
+        screen.getByRole('button', { name: /perbarui angkatan/i }),
+      ).toBeVisible()
+    })
+
+    it('should disable save button and show spinner when update is pending', async () => {
+      let resolveAction!: (v: ActionState<UpdateCohortRequest, Cohort>) => void
+      vi.mocked(updateCohortAction).mockImplementation(
+        () =>
+          new Promise((r) => {
+            resolveAction = r
+          }),
+      )
+
+      const { user } = render(<CohortForm initialData={initialData} />)
+
+      await clickUpdateSubmit(user)
+
+      expect(
+        screen.getByRole('button', { name: /perbarui angkatan/i }),
+      ).toBeDisabled()
+      expect(screen.getByRole('status')).toBeVisible()
+
+      await act(async () => {
+        resolveAction({ data: initialData })
+      })
+
+      await waitFor(() =>
+        expect(
+          screen.getByRole('button', { name: /perbarui angkatan/i }),
+        ).not.toBeDisabled(),
+      )
+      expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    })
+
+    it('should show validation error when name is cleared and submitted', async () => {
+      const { user } = render(<CohortForm initialData={initialData} />)
+
+      const inputEl = screen.getByLabelText(/nama angkatan/i)
+      await user.clear(inputEl)
+      await clickUpdateSubmit(user)
+
+      expect(await screen.findByText('Wajib diisi')).toBeVisible()
+      expect(updateCohortAction).not.toHaveBeenCalled()
+    })
+
+    it('should call updateCohortAction with id and updated data', async () => {
+      const updatedCohort: Cohort = {
+        id: initialData.id,
+        name: 'Angkatan 2025',
+        entryYear: 2025,
+        status: CohortStatus.graduated,
+      }
+      vi.mocked(updateCohortAction).mockResolvedValueOnce({
+        data: updatedCohort,
+      })
+
+      const { user } = render(<CohortForm initialData={initialData} />)
+
+      const nameInputEl = screen.getByLabelText(/nama angkatan/i)
+      await user.clear(nameInputEl)
+      await user.type(nameInputEl, 'Angkatan 2025')
+
+      const entryYearInputEl = screen.getByLabelText(/tahun masuk/i)
+      await user.clear(entryYearInputEl)
+      await user.type(entryYearInputEl, '2025')
+
+      await selectStatus(user, 'Lulus')
+      await clickUpdateSubmit(user)
+
+      await waitFor(() =>
+        expect(updateCohortAction).toHaveBeenCalledExactlyOnceWith(
+          initialData.id,
+          {
+            name: 'Angkatan 2025',
+            entryYear: 2025,
+            status: CohortStatus.graduated,
+          },
+        ),
+      )
+    })
+
+    it('should show success toast when update succeeds', async () => {
+      vi.mocked(updateCohortAction).mockResolvedValueOnce({
+        data: {
+          ...initialData,
+          name: 'Angkatan 2026 Revisi',
+        },
+      })
+
+      const { user } = render(<CohortForm initialData={initialData} />)
+
+      await clickUpdateSubmit(user)
+
+      await waitFor(() =>
+        expect(
+          within(
+            screen.getByRole('region', { name: /notifications/i }),
+          ).getByText('Angkatan 2026 Revisi berhasil diperbarui'),
+        ).toBeVisible(),
+      )
+    })
+
+    it('should show error toast when update fails', async () => {
+      vi.mocked(updateCohortAction).mockResolvedValueOnce({
+        error: {
+          status: 500,
+          title: 'Update error',
+          detail: 'Update error detail',
+        },
+      })
+
+      const { user } = render(<CohortForm initialData={initialData} />)
+
+      await clickUpdateSubmit(user)
+
+      const regionEl = screen.getByRole('region', { name: /notifications/i })
+      await waitFor(() =>
+        expect(within(regionEl).getByText('Update error')).toBeVisible(),
+      )
+      await waitFor(() =>
+        expect(within(regionEl).getByText('Update error detail')).toBeVisible(),
       )
     })
   })

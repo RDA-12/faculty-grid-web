@@ -6,8 +6,10 @@ import { useDeleteCohort } from '@/lib/cohorts/cohorts.hook'
 import RowActions from '../common/row-actions'
 import { DataTable, type DefaultTableFeatures } from '../common/data-table'
 import { DeleteDialog, useDeleteDialog } from '../common/delete-dialog'
+import { UpdateDialog, useUpdateDialog } from '../common/update-dialog'
 import { useRef } from 'react'
 import { toast } from 'sonner'
+import CohortForm from './cohort-form'
 
 const COHORT_STATUS_LABELS: Record<CohortStatus, string> = {
   [CohortStatus.active]: 'Aktif',
@@ -18,9 +20,11 @@ const columnHelper = createColumnHelper<DefaultTableFeatures, Cohort>()
 
 const createColumns = ({
   isDeleting,
+  onQuickUpdateClicked,
   onDeleteClicked,
 }: {
   isDeleting: (cohort: Cohort) => boolean
+  onQuickUpdateClicked?: (cohort: Cohort) => void
   onDeleteClicked?: (cohort: Cohort) => void
 }) =>
   columnHelper.columns([
@@ -52,6 +56,11 @@ const createColumns = ({
           label={row.original.name}
           detailHref={`/dashboard/cohorts/${row.original.id}`}
           isDeleting={isDeleting(row.original)}
+          onQuickUpdateClicked={() => {
+            if (onQuickUpdateClicked) {
+              onQuickUpdateClicked(row.original)
+            }
+          }}
           onDeleteClicked={() => {
             if (onDeleteClicked) {
               onDeleteClicked(row.original)
@@ -88,8 +97,13 @@ export default function CohortsTable({ cohorts }: CohortsTableProps) {
     },
   })
 
+  const cohortUpdateDialogController = useUpdateDialog<Cohort>()
+
   const columns = createColumns({
     isDeleting: (cohort) => pendingDeletion.includes(cohort),
+    onQuickUpdateClicked: (cohort) => {
+      cohortUpdateDialogController.open(cohort)
+    },
     onDeleteClicked: (cohort) => {
       cohortDeleteDialogController.open(cohort)
     },
@@ -103,6 +117,13 @@ export default function CohortsTable({ cohorts }: CohortsTableProps) {
         emptyMessage="Belum ada angkatan yang ditambahkan"
         testId="CohortsTable"
       />
+
+      <UpdateDialog
+        controller={cohortUpdateDialogController}
+        title="Perbarui Angkatan"
+      >
+        {(cohort) => <CohortForm initialData={cohort} />}
+      </UpdateDialog>
 
       <DeleteDialog
         controller={cohortDeleteDialogController}
