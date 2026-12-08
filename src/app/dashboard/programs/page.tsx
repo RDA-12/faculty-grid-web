@@ -2,10 +2,12 @@ export const instant = false
 
 import PageScaffold from '@/components/common/page-scaffold'
 import ProgramsList from '@/components/programs/programs-list'
+import ProgramsListSummary from '@/components/programs/programs-list-summary'
 import ProgramsSearchBar from '@/components/programs/programs-search-bar'
 import httpClient from '@/lib/common/http-client/http-client.server'
 import { ProgramDegreeLevel } from '@/lib/programs/program.types'
 import { getProgramsQuery } from '@/lib/programs/programs.query'
+import { getProgramReportQuery } from '@/lib/reports/reports.query'
 import { connection } from 'next/server'
 
 export default async function ProgramsPage(
@@ -32,6 +34,7 @@ export default async function ProgramsPage(
       : undefined,
   }
   const result = await getProgramsQuery(httpClient, params)
+  const reportResult = await getProgramReportQuery(httpClient)
 
   return (
     <PageScaffold
@@ -49,6 +52,11 @@ export default async function ProgramsPage(
       ]}
     >
       <main className="flex-1 flex flex-col gap-4 min-h-0">
+        <ProgramsListSummary
+          initialData={
+            reportResult.error?.status === 401 ? undefined : reportResult
+          }
+        />
         <ProgramsSearchBar initialParams={params} />
         <ProgramsList
           initial={result.error?.status === 401 ? undefined : result}

@@ -49,7 +49,7 @@ export function TopRankMetricCard({ label, ranks }: TopRankMetricCardProps) {
   }))
 
   return (
-    <Card>
+    <Card size="sm">
       <CardHeader>
         <CardTitle className="text-sm text-muted-foreground">{label}</CardTitle>
       </CardHeader>
@@ -57,15 +57,8 @@ export function TopRankMetricCard({ label, ranks }: TopRankMetricCardProps) {
         {data.length === 0 ? (
           <span className="text-xl font-bold">Tidak ada data</span>
         ) : (
-          <ChartContainer config={{}}>
-            <BarChart
-              accessibilityLayer
-              data={data}
-              layout="vertical"
-              margin={{
-                left: -20,
-              }}
-            >
+          <ChartContainer config={{}} className="max-h-28 w-full -ml-4">
+            <BarChart accessibilityLayer data={data} layout="vertical">
               <XAxis type="number" dataKey="data" hide />
               <YAxis
                 dataKey="label"
@@ -75,10 +68,7 @@ export function TopRankMetricCard({ label, ranks }: TopRankMetricCardProps) {
                 axisLine={false}
                 tickFormatter={(value: string) => value.slice(0, 3)}
               />
-              <ChartTooltip
-                cursor={false}
-                content={<ChartTooltipContent hideLabel nameKey="label" />}
-              />
+              <ChartTooltip cursor={false} content={<ChartTooltipContent />} />
               <Bar dataKey="data" radius={5} />
             </BarChart>
           </ChartContainer>
