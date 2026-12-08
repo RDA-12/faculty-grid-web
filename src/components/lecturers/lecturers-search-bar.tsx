@@ -1,5 +1,8 @@
 'use client'
 
+import type { Route } from 'next'
+import { LecturerType } from '@/lib/lecturers/lecturer.types'
+
 import { Search } from 'lucide-react'
 import {
   InputGroup,
@@ -19,10 +22,12 @@ import AddLecturerButton from './add-lecturer-button'
 
 type LecturersSearchBarProps = {
   initialParams?: LecturersQueryParams
+  lecturerType?: LecturerType
 }
 
 export default function LecturersSearchBar({
   initialParams,
+  lecturerType = LecturerType.internal,
 }: LecturersSearchBarProps) {
   const searchParams = useSearchParams()
   const router = useRouter()
@@ -35,12 +40,17 @@ export default function LecturersSearchBar({
     resolver: zodResolver(LecturersQueryScheme),
     defaultValues: initialParams,
   })
+  const getRoute = (query: string): Route =>
+    lecturerType === LecturerType.guest
+      ? `/dashboard/guest-lecturers?${query}`
+      : `/dashboard/lecturers?${query}`
+
   const onSubmit = (params: LecturersQueryParams) => {
     const newSearchParams = createQueryString(searchParams, [
       { key: 'page', value: '1' },
       { key: 'search', value: params.search ?? '' },
     ])
-    router.push(`/dashboard/lecturers?${newSearchParams}`)
+    router.push(getRoute(newSearchParams))
   }
 
   return (
@@ -64,14 +74,14 @@ export default function LecturersSearchBar({
             onClick={() => {
               reset({ search: '' })
               const pageSize = searchParams.get('pageSize') ?? ''
-              router.push(`/dashboard/lecturers?pageSize=${pageSize}`)
+              router.push(getRoute(`pageSize=${pageSize}`))
             }}
           >
             Hapus
           </InputGroupButton>
         </InputGroupAddon>
       </InputGroup>
-      <AddLecturerButton />
+      <AddLecturerButton lecturerType={lecturerType} />
     </div>
   )
 }

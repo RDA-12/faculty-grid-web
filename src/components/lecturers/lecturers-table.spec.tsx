@@ -8,7 +8,7 @@ import {
   type UserEvent,
 } from '../../../test/rtl-helper'
 import LecturersTable from './lecturers-table'
-import type { Lecturer } from '@/lib/lecturers/lecturer.types'
+import { LecturerType, type Lecturer } from '@/lib/lecturers/lecturer.types'
 import { AcademicDegree, EmploymentStatus } from '@/lib/utils'
 import {
   deleteLecturerAction,
@@ -119,6 +119,7 @@ describe('LecturersTable', () => {
     id: `${index}`,
     name: `Budi ${index}`,
     displayName: `Dr Budi ${index}`,
+    type: LecturerType.internal,
     programId: `program-${index}`,
     employmentStatus: statuses[index % statuses.length],
     rankId:
@@ -176,7 +177,9 @@ describe('LecturersTable', () => {
         ).toBeInTheDocument()
         expect(
           within(row).getByRole('cell', {
-            name: EMPLOYMENT_STATUS_LABELS[l.employmentStatus],
+            name: l.employmentStatus
+              ? EMPLOYMENT_STATUS_LABELS[l.employmentStatus]
+              : '-',
           }),
         ).toBeInTheDocument()
         expect(
@@ -249,6 +252,7 @@ describe('LecturersTable', () => {
           {
             name: 'Updated Lecturer 0',
             displayName: lecturers[0].displayName,
+            type: lecturers[0].type,
             programId: lecturers[0].programId,
             employmentStatus: lecturers[0].employmentStatus,
             rankId: lecturers[0].rankId,
@@ -380,6 +384,66 @@ describe('LecturersTable', () => {
           within(toastEl).getByText(internalError.error.detail),
         ).toBeVisible(),
       )
+    })
+  })
+
+  describe('Guest mode', () => {
+    const guestLecturers: Lecturer[] = [
+      {
+        id: 'guest-1',
+        name: 'Andi Wijaya',
+        displayName: 'Dr. Andi Wijaya, M.Sc.',
+        type: LecturerType.guest,
+        programId: null,
+        employmentStatus: null,
+        rankId: null,
+        functionalTitleId: null,
+        academicDegree: AcademicDegree.doctorate,
+      },
+    ]
+
+    it('should omit Status Kepegawaian column and show guest empty message when lecturerType is guest', () => {
+      render(
+        <LecturersTable lecturers={[]} lecturerType={LecturerType.guest} />,
+      )
+
+      expect(
+        screen.queryByRole('columnheader', { name: 'Status Kepegawaian' }),
+      ).not.toBeInTheDocument()
+      expect(
+        screen.getByText('Belum ada dosen tamu yang ditambahkan'),
+      ).toBeVisible()
+    })
+
+    it('should link detail page to /dashboard/guest-lecturers/[id] and open guest update dialog', async () => {
+      const { user } = render(
+        <LecturersTable
+          lecturers={guestLecturers}
+          lecturerType={LecturerType.guest}
+        />,
+      )
+
+      await user.click(
+        screen.getByRole('button', {
+          name: `Aksi ${guestLecturers[0].displayName}`,
+        }),
+      )
+      expect(
+        screen.getByRole('menuitem', {
+          name: `Lihat detail ${guestLecturers[0].displayName}`,
+        }),
+      ).toHaveAttribute(
+        'href',
+        `/dashboard/guest-lecturers/${guestLecturers[0].id}`,
+      )
+
+      await user.click(screen.getByRole('menuitem', { name: /update cepat/i }))
+
+      const dialogEl = screen.getByRole('dialog')
+      expect(within(dialogEl).getByText('Perbarui Dosen Tamu')).toBeVisible()
+      expect(
+        within(dialogEl).getByRole('button', { name: /perbarui dosen tamu/i }),
+      ).toBeVisible()
     })
   })
 })

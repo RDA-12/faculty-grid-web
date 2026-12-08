@@ -6,7 +6,10 @@ import {
   notFoundError,
   safeGetResponse,
 } from './common.response'
-import type { Lecturer } from '../../../src/lib/lecturers/lecturer.types'
+import {
+  LecturerType,
+  type Lecturer,
+} from '../../../src/lib/lecturers/lecturer.types'
 import { AcademicDegree, EmploymentStatus } from '../../../src/lib/utils'
 
 type LecturerEndpoint = '/lecturers' | '/lecturers/id'
@@ -20,6 +23,7 @@ const lecturerResponse: HTTPEndpointResponseMock<LecturerEndpoint, Lecturer> = {
           id: '01a2029d-5106-7e9e-9f28-f108b95c930c',
           name: 'Budi Santoso',
           displayName: 'Dr. Budi Santoso, M.T.',
+          type: LecturerType.internal,
           programId: '01a1f881-5310-76ea-b7b7-56bc21c71aeb',
           employmentStatus: EmploymentStatus.asn,
           rankId: '01a1f881-5310-76ea-b7b7-56bc21c71aec',
@@ -44,6 +48,7 @@ const lecturerResponse: HTTPEndpointResponseMock<LecturerEndpoint, Lecturer> = {
             id: '01a1f881-5310-76ea-b7b7-56bc21c71aeb',
             name: 'Budi Santoso',
             displayName: 'Dr. Budi Santoso, M.T.',
+            type: LecturerType.internal,
             programId: '01a1f881-5310-76ea-b7b7-56bc21c71aec',
             employmentStatus: EmploymentStatus.asn,
             rankId: '01a1f881-5310-76ea-b7b7-56bc21c71aed',
@@ -75,6 +80,7 @@ const lecturerResponse: HTTPEndpointResponseMock<LecturerEndpoint, Lecturer> = {
           id: '01a2029d-5106-7e9e-9f28-f108b95c930c',
           name: 'Budi Santoso',
           displayName: 'Dr. Budi Santoso, M.T.',
+          type: LecturerType.internal,
           programId: '01a1f881-5310-76ea-b7b7-56bc21c71aeb',
           employmentStatus: EmploymentStatus.asn,
           rankId: '01a1f881-5310-76ea-b7b7-56bc21c71aec',

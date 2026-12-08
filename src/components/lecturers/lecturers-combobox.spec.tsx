@@ -1,5 +1,5 @@
 import { useLecturers } from '@/lib/lecturers/lecturers.hook'
-import type { Lecturer } from '@/lib/lecturers/lecturer.types'
+import { LecturerType, type Lecturer } from '@/lib/lecturers/lecturer.types'
 import { AcademicDegree, EmploymentStatus } from '@/lib/utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor } from '../../../test/rtl-helper'
@@ -14,6 +14,7 @@ describe('LecturersCombobox', () => {
     id: `${index}`,
     name: `Dosen ${index}`,
     displayName: `Dr. Dosen ${index}, M.T.`,
+    type: LecturerType.internal,
     programId: 'program-1',
     employmentStatus: EmploymentStatus.asn,
     rankId: 'rank-1',

@@ -137,20 +137,24 @@ describe('DashboardSidebar', () => {
       }
     })
 
-    it('should show Program Studi group menus with correct hrefs', () => {
+    it('should show Program Studi group menus with correct hrefs and collapsible Dosen button', () => {
       const { container } = renderSidebar()
       const group = getGroupByLabel(container, 'Program Studi')
 
-      const expectedLinks = [
-        { name: 'Dosen', href: '/dashboard/lecturers' },
-        { name: 'Mata Kuliah', href: '/dashboard/courses' },
-      ]
+      const dosenButton = within(group).getByRole('button', { name: 'Dosen' })
+      expect(dosenButton).toBeVisible()
+      expect(
+        within(group).queryByRole('link', { name: 'Dosen Tetap' }),
+      ).not.toBeInTheDocument()
+      expect(
+        within(group).queryByRole('link', { name: 'Dosen Tamu' }),
+      ).not.toBeInTheDocument()
 
-      for (const { name, href } of expectedLinks) {
-        const link = within(group).getByRole('link', { name })
-        expect(link).toBeVisible()
-        expect(link).toHaveAttribute('href', href)
-      }
+      const coursesLink = within(group).getByRole('link', {
+        name: 'Mata Kuliah',
+      })
+      expect(coursesLink).toBeVisible()
+      expect(coursesLink).toHaveAttribute('href', '/dashboard/courses')
     })
 
     it('should show Kalender Akademik group menus with correct hrefs', () => {
@@ -219,9 +223,48 @@ describe('DashboardSidebar', () => {
         )
       },
     )
+    it.each(['/dashboard/lecturers', '/dashboard/guest-lecturers/123'])(
+      'should mark Dosen collapsible button active when pathname matches a sub-item route (%s)',
+      (pathname) => {
+        vi.mocked(usePathname).mockReturnValue(pathname)
+        renderSidebar()
+
+        expect(screen.getByRole('button', { name: 'Dosen' })).toHaveAttribute(
+          'data-active',
+          'true',
+        )
+        expect(
+          screen.getByRole('link', { name: 'Mata Kuliah' }),
+        ).toHaveAttribute('data-active', 'false')
+      },
+    )
   })
 
   describe('Interactions', () => {
+    it('should expand and collapse Dosen sub-menus when clicked', async () => {
+      const { user } = renderSidebar()
+
+      const dosenButton = screen.getByRole('button', { name: 'Dosen' })
+      await user.click(dosenButton)
+
+      const internalLink = screen.getByRole('link', { name: 'Dosen Tetap' })
+      const guestLink = screen.getByRole('link', { name: 'Dosen Tamu' })
+
+      expect(internalLink).toBeVisible()
+      expect(internalLink).toHaveAttribute('href', '/dashboard/lecturers')
+      expect(guestLink).toBeVisible()
+      expect(guestLink).toHaveAttribute('href', '/dashboard/guest-lecturers')
+
+      await user.click(dosenButton)
+
+      expect(
+        screen.queryByRole('link', { name: 'Dosen Tetap' }),
+      ).not.toBeInTheDocument()
+      expect(
+        screen.queryByRole('link', { name: 'Dosen Tamu' }),
+      ).not.toBeInTheDocument()
+    })
+
     it('should expand and collapse Jabatan sub-menus when clicked', async () => {
       const { user } = renderSidebar()
 

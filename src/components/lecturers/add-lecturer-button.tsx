@@ -1,5 +1,7 @@
 'use client'
 
+import { LecturerType } from '@/lib/lecturers/lecturer.types'
+
 import { toast } from 'sonner'
 import { Button } from '../ui/button'
 import {
@@ -13,11 +15,14 @@ import LecturerForm from './lecturer-form'
 
 type AddLecturerButtonProps = {
   label?: string
+  lecturerType?: LecturerType
 }
 
 export default function AddLecturerButton({
   label = 'Tambah baru',
+  lecturerType = LecturerType.internal,
 }: AddLecturerButtonProps) {
+  const isGuest = lecturerType === LecturerType.guest
   return (
     <Dialog
       onOpenChange={() => {
@@ -31,9 +36,11 @@ export default function AddLecturerButton({
       </DialogTrigger>
       <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Tambah Dosen</DialogTitle>
+          <DialogTitle>
+            {isGuest ? 'Tambah Dosen Tamu' : 'Tambah Dosen'}
+          </DialogTitle>
         </DialogHeader>
-        <LecturerForm />
+        <LecturerForm lecturerType={lecturerType} />
       </DialogContent>
     </Dialog>
   )

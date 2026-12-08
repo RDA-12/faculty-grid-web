@@ -125,7 +125,16 @@ const groups: MenuGroup[] = [
       {
         icon: UserRoundGroup,
         label: 'Dosen',
-        href: '/dashboard/lecturers',
+        items: [
+          {
+            label: 'Dosen Tetap',
+            href: '/dashboard/lecturers',
+          },
+          {
+            label: 'Dosen Tamu',
+            href: '/dashboard/guest-lecturers',
+          },
+        ],
       },
       {
         icon: BookText,

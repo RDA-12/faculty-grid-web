@@ -5,6 +5,7 @@ import LecturersList from '@/components/lecturers/lecturers-list'
 import LecturersSearchBar from '@/components/lecturers/lecturers-search-bar'
 import httpClient from '@/lib/common/http-client/http-client.server'
 import { AcademicDegree, EmploymentStatus } from '@/lib/utils'
+import { LecturerType } from '@/lib/lecturers/lecturer.types'
 import { getLecturersQuery } from '@/lib/lecturers/lecturers.query'
 import { connection } from 'next/server'
 
@@ -30,6 +31,7 @@ export default async function LecturersPage(
     : undefined
   const params = {
     search: searchParams['search'] ?? undefined,
+    type: LecturerType.internal,
     programId: searchParams['programId'] ?? undefined,
     employmentStatus,
     academicDegree,
@@ -44,24 +46,28 @@ export default async function LecturersPage(
 
   return (
     <PageScaffold
-      title="Data Dosen"
-      description="Tambah, perbarui, atau hapus data dosen."
+      title="Dosen Tetap"
+      description="Tambah, perbarui, atau hapus data dosen tetap."
       links={[
         {
           label: 'Dashboard',
           href: '/dashboard',
         },
         {
-          label: 'Data Dosen',
+          label: 'Dosen Tetap',
           href: '/dashboard/lecturers',
         },
       ]}
     >
       <main className="flex-1 flex flex-col gap-4 min-h-0">
-        <LecturersSearchBar initialParams={params} />
+        <LecturersSearchBar
+          initialParams={params}
+          lecturerType={LecturerType.internal}
+        />
         <LecturersList
           initial={result.error?.status === 401 ? undefined : result}
           params={params}
+          lecturerType={LecturerType.internal}
         />
       </main>
     </PageScaffold>

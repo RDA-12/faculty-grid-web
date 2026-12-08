@@ -7,7 +7,7 @@ import {
   type UpdateLecturerVariables,
 } from './lecturers.hook'
 import type { PaginatedData } from '../common/pagination'
-import type { Lecturer } from './lecturer.types'
+import { LecturerType, type Lecturer } from './lecturer.types'
 import { AcademicDegree, EmploymentStatus } from '../utils'
 import {
   getLecturersQuery,
@@ -34,6 +34,7 @@ vi.mock('./lecturers.query', () => ({
           id: 'id',
           name: 'Budi Santoso',
           displayName: 'Dr. Budi Santoso, M.T.',
+          type: 'internal',
           programId: 'program-1',
           employmentStatus: 'asn',
           rankId: 'rank-1',
@@ -55,6 +56,7 @@ vi.mock('./lecturers.action', () => ({
       id: 'id',
       name: 'Budi Santoso',
       displayName: 'Dr. Budi Santoso, M.T.',
+      type: 'internal',
       programId: 'program-1',
       employmentStatus: 'asn',
       rankId: 'rank-1',
@@ -67,6 +69,7 @@ vi.mock('./lecturers.action', () => ({
       id: 'id',
       name: 'Budi Santoso Updated',
       displayName: 'Dr. Budi Santoso, M.T.',
+      type: 'internal',
       programId: 'program-1',
       employmentStatus: 'asn',
       rankId: 'rank-1',
@@ -86,6 +89,7 @@ describe('LecturerHook', () => {
         id: 'id',
         name: 'Budi Santoso',
         displayName: 'Dr. Budi Santoso, M.T.',
+        type: LecturerType.internal,
         programId: 'program-1',
         employmentStatus: EmploymentStatus.asn,
         rankId: 'rank-1',
@@ -103,6 +107,7 @@ describe('LecturerHook', () => {
   const request: CreateLecturerRequest = {
     name: 'Budi Santoso',
     displayName: 'Dr. Budi Santoso, M.T.',
+    type: LecturerType.internal,
     programId: 'program-1',
     employmentStatus: EmploymentStatus.asn,
     rankId: 'rank-1',
@@ -149,6 +154,7 @@ describe('LecturerHook', () => {
     it('should run getLecturersQuery when initialState is empty with correct params', async () => {
       const params = {
         search: 'budi',
+        type: LecturerType.guest,
         programId: 'program-1',
         employmentStatus: EmploymentStatus.asn,
         academicDegree: AcademicDegree.doctorate,
@@ -316,6 +322,7 @@ describe('LecturerHook', () => {
         id: 'id',
         name: 'Budi Santoso',
         displayName: 'Dr. Budi Santoso, M.T.',
+        type: LecturerType.internal,
         programId: 'program-1',
         employmentStatus: EmploymentStatus.asn,
         rankId: 'rank-1',
@@ -337,6 +344,7 @@ describe('LecturerHook', () => {
         id: 'id',
         name: 'Budi Santoso',
         displayName: 'Dr. Budi Santoso, M.T.',
+        type: LecturerType.internal,
         programId: 'program-1',
         employmentStatus: EmploymentStatus.asn,
         rankId: 'rank-1',
@@ -370,6 +378,7 @@ describe('LecturerHook', () => {
         id: 'id',
         name: 'Budi Santoso',
         displayName: 'Dr. Budi Santoso, M.T.',
+        type: LecturerType.internal,
         programId: 'program-1',
         employmentStatus: EmploymentStatus.asn,
         rankId: 'rank-1',
@@ -401,6 +410,7 @@ describe('LecturerHook', () => {
         id: 'id',
         name: 'Budi Santoso',
         displayName: 'Dr. Budi Santoso, M.T.',
+        type: LecturerType.internal,
         programId: 'program-1',
         employmentStatus: EmploymentStatus.asn,
         rankId: 'rank-1',
@@ -433,6 +443,7 @@ describe('LecturerHook', () => {
     const updateRequest: UpdateLecturerRequest = {
       name: 'Budi Santoso Updated',
       displayName: 'Dr. Budi Santoso, M.T.',
+      type: LecturerType.internal,
       programId: 'program-1',
       employmentStatus: EmploymentStatus.asn,
       rankId: 'rank-1',

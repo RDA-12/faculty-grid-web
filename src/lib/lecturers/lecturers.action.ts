@@ -7,9 +7,36 @@ import {
   UpdateLecturerRequest,
   UpdateLecturerSchema,
 } from './lecturers.schema'
-import type { Lecturer } from './lecturer.types'
+import { LecturerType, type Lecturer } from './lecturer.types'
 import { EmploymentStatus } from '../utils'
 import httpClient from '../common/http-client/http-client.browser'
+
+function normalizeLecturerPayload(
+  data: CreateLecturerRequest,
+): CreateLecturerRequest {
+  if (data.type === LecturerType.guest) {
+    return {
+      name: data.name,
+      displayName: data.displayName,
+      type: LecturerType.guest,
+      programId: null,
+      employmentStatus: null,
+      rankId: null,
+      functionalTitleId: null,
+      academicDegree: data.academicDegree,
+    }
+  }
+
+  return {
+    ...data,
+    rankId:
+      data.employmentStatus === EmploymentStatus.contract ? null : data.rankId,
+    functionalTitleId:
+      data.functionalTitleId && data.functionalTitleId.trim().length > 0
+        ? data.functionalTitleId
+        : null,
+  }
+}
 
 export async function createLecturerAction(
   args: CreateLecturerRequest,
@@ -20,6 +47,7 @@ export async function createLecturerAction(
   const parsedResult = CreateLecturerSchema.safeParse({
     name: args.name,
     displayName: args.displayName,
+    type: args.type,
     programId: args.programId,
     employmentStatus: args.employmentStatus,
     rankId: args.rankId,
@@ -31,18 +59,7 @@ export async function createLecturerAction(
     return parseZodError(parsedResult.error)
   }
   logger.debug('request parsed', { data: parsedResult.data })
-  const data: CreateLecturerRequest = {
-    ...parsedResult.data,
-    rankId:
-      parsedResult.data.employmentStatus === EmploymentStatus.contract
-        ? null
-        : parsedResult.data.rankId,
-    functionalTitleId:
-      parsedResult.data.functionalTitleId &&
-      parsedResult.data.functionalTitleId.trim().length > 0
-        ? parsedResult.data.functionalTitleId
-        : null,
-  }
+  const data = normalizeLecturerPayload(parsedResult.data)
 
   logger.debug('start creating new lecturer')
   const response = await httpClient.post<Lecturer>('/lecturers', {
@@ -94,6 +111,7 @@ export async function updateLecturerAction(
   const parsedResult = UpdateLecturerSchema.safeParse({
     name: args.name,
     displayName: args.displayName,
+    type: args.type,
     programId: args.programId,
     employmentStatus: args.employmentStatus,
     rankId: args.rankId,
@@ -105,18 +123,7 @@ export async function updateLecturerAction(
     return parseZodError(parsedResult.error)
   }
   logger.debug('request parsed', { data: parsedResult.data })
-  const data: UpdateLecturerRequest = {
-    ...parsedResult.data,
-    rankId:
-      parsedResult.data.employmentStatus === EmploymentStatus.contract
-        ? null
-        : parsedResult.data.rankId,
-    functionalTitleId:
-      parsedResult.data.functionalTitleId &&
-      parsedResult.data.functionalTitleId.trim().length > 0
-        ? parsedResult.data.functionalTitleId
-        : null,
-  }
+  const data = normalizeLecturerPayload(parsedResult.data)
 
   logger.debug('start updating lecturer', { id })
   const response = await httpClient.put<Lecturer>(`/lecturers/${id}`, {

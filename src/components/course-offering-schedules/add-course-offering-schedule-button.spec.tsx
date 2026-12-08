@@ -78,6 +78,7 @@ vi.mock('@/lib/lecturers/lecturers.hook', () => ({
           id: 'lecturer-1',
           name: 'Budi Santoso',
           displayName: 'Dr. Budi Santoso, M.T.',
+          type: 'internal',
           programId: 'program-1',
           employmentStatus: 'asn',
           rankId: 'rank-1',

@@ -1,5 +1,7 @@
 'use client'
 
+import { LecturerType } from '@/lib/lecturers/lecturer.types'
+
 import LecturersTable from './lecturers-table'
 import { Spinner } from '../ui/spinner'
 import {
@@ -36,15 +38,30 @@ import {
 import { createQueryString } from '@/lib/utils'
 import type { Route } from 'next'
 
+function getLecturersRoute(type: LecturerType, query: string): Route {
+  return type === LecturerType.guest
+    ? `/dashboard/guest-lecturers?${query}`
+    : `/dashboard/lecturers?${query}`
+}
+
 type LecturersListProps = {
   initial?: GetLecturersQueryResult
   params?: LecturersQueryParams
+  lecturerType?: LecturerType
 }
 
-export default function LecturersList({ initial, params }: LecturersListProps) {
+export default function LecturersList({
+  initial,
+  params,
+  lecturerType,
+}: LecturersListProps) {
+  const resolvedType = params?.type ?? lecturerType ?? LecturerType.internal
+  const effectiveParams = lecturerType
+    ? { ...params, type: params?.type ?? lecturerType }
+    : params
   const router = useRouter()
   const searchParams = useSearchParams()
-  const { lecturers, error, refresh } = useLecturers(initial, params, {
+  const { lecturers, error, refresh } = useLecturers(initial, effectiveParams, {
     onResult: (res) => {
       if (res.error?.status === 401) {
         router.replace('/api/auth/logout')
@@ -62,8 +79,8 @@ export default function LecturersList({ initial, params }: LecturersListProps) {
     const newParams = createQueryString(searchParams, [
       { key: 'page', value: (lecturers.pagination.page + 1).toString() },
     ])
-    return `/dashboard/lecturers?${newParams}` satisfies Route
-  }, [lecturers, searchParams])
+    return getLecturersRoute(resolvedType, newParams)
+  }, [lecturers, resolvedType, searchParams])
 
   const prevPageLink = useCallback(() => {
     if (!lecturers?.pagination) return null
@@ -71,8 +88,8 @@ export default function LecturersList({ initial, params }: LecturersListProps) {
     const newParams = createQueryString(searchParams, [
       { key: 'page', value: (lecturers.pagination.page - 1).toString() },
     ])
-    return `/dashboard/lecturers?${newParams}` satisfies Route
-  }, [lecturers, searchParams])
+    return getLecturersRoute(resolvedType, newParams)
+  }, [lecturers, resolvedType, searchParams])
 
   if (error) {
     return (
@@ -94,7 +111,10 @@ export default function LecturersList({ initial, params }: LecturersListProps) {
   if (lecturers) {
     return (
       <div className="flex-1 flex flex-col gap-4 min-h-0">
-        <LecturersTable lecturers={lecturers.data} />
+        <LecturersTable
+          lecturers={lecturers.data}
+          lecturerType={resolvedType}
+        />
         <div className="flex flex-row justify-end gap-4 shrink-0">
           <Field orientation="horizontal" className="w-fit">
             <FieldLabel htmlFor="select-rows-per-page">
@@ -114,7 +134,7 @@ export default function LecturersList({ initial, params }: LecturersListProps) {
                     value: v,
                   },
                 ])
-                router.push(`/dashboard/lecturers?${newParams}`)
+                router.push(getLecturersRoute(resolvedType, newParams))
               }}
             >
               <SelectTrigger className="w-20" id="select-rows-per-page">

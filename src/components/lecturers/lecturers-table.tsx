@@ -1,7 +1,7 @@
 'use client'
 
 import { createColumnHelper } from '@tanstack/react-table'
-import type { Lecturer } from '@/lib/lecturers/lecturer.types'
+import { LecturerType, type Lecturer } from '@/lib/lecturers/lecturer.types'
 import { AcademicDegree, EmploymentStatus } from '@/lib/utils'
 import RowActions from '../common/row-actions'
 import { useDeleteLecturer } from '@/lib/lecturers/lecturers.hook'
@@ -27,10 +27,12 @@ const ACADEMIC_DEGREE_LABELS: Record<AcademicDegree, string> = {
 const columnHelper = createColumnHelper<DefaultTableFeatures, Lecturer>()
 
 const createColumns = ({
+  isGuest,
   isDeleting,
   onQuickUpdateClicked,
   onDeleteClicked,
 }: {
+  isGuest: boolean
   isDeleting: (lecturer: Lecturer) => boolean
   onQuickUpdateClicked?: (lecturer: Lecturer) => void
   onDeleteClicked?: (lecturer: Lecturer) => void
@@ -48,11 +50,18 @@ const createColumns = ({
       id: 'displayName',
       header: 'Nama Dosen',
     }),
-    columnHelper.accessor('employmentStatus', {
-      id: 'employmentStatus',
-      header: 'Status Kepegawaian',
-      cell: ({ getValue }) => EMPLOYMENT_STATUS_LABELS[getValue()],
-    }),
+    ...(!isGuest
+      ? [
+          columnHelper.accessor('employmentStatus', {
+            id: 'employmentStatus',
+            header: 'Status Kepegawaian',
+            cell: ({ getValue }) => {
+              const status = getValue()
+              return status ? EMPLOYMENT_STATUS_LABELS[status] : '-'
+            },
+          }),
+        ]
+      : []),
     columnHelper.accessor('academicDegree', {
       id: 'academicDegree',
       header: 'Pendidikan Terakhir',
@@ -63,7 +72,11 @@ const createColumns = ({
       cell: ({ row }) => (
         <RowActions
           label={row.original.displayName}
-          detailHref={`/dashboard/lecturers/${row.original.id}`}
+          detailHref={
+            isGuest
+              ? `/dashboard/guest-lecturers/${row.original.id}`
+              : `/dashboard/lecturers/${row.original.id}`
+          }
           isDeleting={isDeleting(row.original)}
           onQuickUpdateClicked={() => {
             if (onQuickUpdateClicked) {
@@ -82,9 +95,14 @@ const createColumns = ({
 
 type LecturersTableProps = {
   lecturers: Lecturer[]
+  lecturerType?: LecturerType
 }
 
-export default function LecturersTable({ lecturers }: LecturersTableProps) {
+export default function LecturersTable({
+  lecturers,
+  lecturerType = LecturerType.internal,
+}: LecturersTableProps) {
+  const isGuest = lecturerType === LecturerType.guest
   // Track lecturer id to its loading toast id
   const pendingDeletionRecord = useRef<Record<string, string | number>>({})
   const { deleteLecturer, pendingDeletion } = useDeleteLecturer(
@@ -111,6 +129,7 @@ export default function LecturersTable({ lecturers }: LecturersTableProps) {
   const lecturerUpdateDialogController = useUpdateDialog<Lecturer>()
 
   const columns = createColumns({
+    isGuest,
     isDeleting: (l) => pendingDeletion.includes(l),
     onQuickUpdateClicked: (l) => {
       lecturerUpdateDialogController.open(l)
@@ -125,21 +144,25 @@ export default function LecturersTable({ lecturers }: LecturersTableProps) {
       <DataTable
         columns={columns}
         data={lecturers}
-        emptyMessage="Belum ada dosen yang ditambahkan"
+        emptyMessage={
+          isGuest
+            ? 'Belum ada dosen tamu yang ditambahkan'
+            : 'Belum ada dosen yang ditambahkan'
+        }
         testId="LecturersTable"
       />
 
       <UpdateDialog
         controller={lecturerUpdateDialogController}
-        title="Perbarui Dosen"
+        title={isGuest ? 'Perbarui Dosen Tamu' : 'Perbarui Dosen'}
       >
-        {(l) => <LecturerForm initialData={l} />}
+        {(l) => <LecturerForm initialData={l} lecturerType={lecturerType} />}
       </UpdateDialog>
 
       <DeleteDialog
         controller={lecturerDeleteDialogController}
         accessKey="displayName"
-        entityName="dosen"
+        entityName={isGuest ? 'dosen tamu' : 'dosen'}
       />
     </>
   )

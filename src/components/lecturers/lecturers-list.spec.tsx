@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, render, screen, waitFor } from '../../../test/rtl-helper'
 import LecturersList from './lecturers-list'
 import type { PaginatedData } from '@/lib/common/pagination'
-import type { Lecturer } from '@/lib/lecturers/lecturer.types'
+import { LecturerType, type Lecturer } from '@/lib/lecturers/lecturer.types'
 import { AcademicDegree, EmploymentStatus } from '@/lib/utils'
 import {
   getLecturersQuery,
@@ -45,6 +45,7 @@ describe('LecturersList', () => {
         id: 'id',
         name: 'Budi Santoso',
         displayName: 'Dr. Budi Santoso, M.T.',
+        type: LecturerType.internal,
         programId: 'program-1',
         employmentStatus: EmploymentStatus.asn,
         rankId: 'rank-1',
@@ -282,6 +283,57 @@ describe('LecturersList', () => {
       await waitFor(() =>
         expect(pushMock).toHaveBeenCalledExactlyOnceWith(
           `/dashboard/lecturers?page=1&pageSize=25&search=budi`,
+        ),
+      )
+    })
+
+    it('should push to guest lecturers route when changing page size in guest mode', async () => {
+      vi.mocked(useSearchParams).mockReturnValueOnce(
+        new ReadonlyURLSearchParams({
+          page: '1',
+          pageSize: '10',
+          search: 'andi',
+        }),
+      )
+      const { user } = render(
+        <LecturersList
+          lecturerType={LecturerType.guest}
+          initial={{
+            data: {
+              data: [
+                {
+                  id: 'guest-1',
+                  name: 'Andi Wijaya',
+                  displayName: 'Dr. Andi Wijaya, M.Sc.',
+                  type: LecturerType.guest,
+                  programId: null,
+                  employmentStatus: null,
+                  rankId: null,
+                  functionalTitleId: null,
+                  academicDegree: AcademicDegree.doctorate,
+                },
+              ],
+              pagination: {
+                page: 1,
+                pageSize: 10,
+                total: 10,
+              },
+            },
+          }}
+        />,
+      )
+
+      const pageSelectorEl = screen.getByRole('combobox', {
+        name: /data per halaman/i,
+      })
+      await user.click(pageSelectorEl)
+      const optionEl = screen.getByRole('option', { name: '25', hidden: true })
+      await waitFor(() => expect(optionEl).toBeVisible())
+      await user.click(optionEl)
+
+      await waitFor(() =>
+        expect(pushMock).toHaveBeenCalledExactlyOnceWith(
+          '/dashboard/guest-lecturers?page=1&pageSize=25&search=andi',
         ),
       )
     })

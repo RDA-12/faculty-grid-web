@@ -11,6 +11,7 @@ import type {
   UpdateLecturerRequest,
 } from './lecturers.schema'
 import { AcademicDegree, EmploymentStatus } from '../utils'
+import { LecturerType } from './lecturer.types'
 
 vi.mock('../common/http-client/http-client.browser', () => ({
   default: {
@@ -33,6 +34,7 @@ describe('LecturerAction', () => {
     const createRequest: CreateLecturerRequest = {
       name: 'Budi Santoso',
       displayName: 'Dr. Budi Santoso, M.T.',
+      type: LecturerType.internal,
       programId: '01a1f881-5310-76ea-b7b7-56bc21c71aeb',
       employmentStatus: EmploymentStatus.asn,
       rankId: '01a1f881-5310-76ea-b7b7-56bc21c71aec',
@@ -210,6 +212,37 @@ describe('LecturerAction', () => {
         json: createRequest,
       })
     })
+
+    it('should succeed for guest lecturer with null programId, employmentStatus, rankId, and functionalTitleId', async () => {
+      const guestRequest: CreateLecturerRequest = {
+        name: 'Andi Wijaya',
+        displayName: 'Dr. Andi Wijaya, M.Sc.',
+        type: LecturerType.guest,
+        programId: 'stale-program-id',
+        employmentStatus: EmploymentStatus.asn,
+        rankId: 'stale-rank-id',
+        functionalTitleId: 'stale-ft-id',
+        academicDegree: AcademicDegree.doctorate,
+      }
+
+      const result = await createLecturerAction(guestRequest)
+
+      expect(result).toMatchObject({
+        data: getLecturerResponse('/lecturers', 'POST', 201).data,
+      })
+      expect(httpClient.post).toHaveBeenCalledExactlyOnceWith('/lecturers', {
+        json: {
+          name: 'Andi Wijaya',
+          displayName: 'Dr. Andi Wijaya, M.Sc.',
+          type: LecturerType.guest,
+          programId: null,
+          employmentStatus: null,
+          rankId: null,
+          functionalTitleId: null,
+          academicDegree: AcademicDegree.doctorate,
+        },
+      })
+    })
   })
 
   describe('deleteLecturerAction', () => {
@@ -248,6 +281,7 @@ describe('LecturerAction', () => {
     const updateRequest: UpdateLecturerRequest = {
       name: 'Budi Santoso',
       displayName: 'Dr. Budi Santoso, M.T.',
+      type: LecturerType.internal,
       programId: '01a1f881-5310-76ea-b7b7-56bc21c71aeb',
       employmentStatus: EmploymentStatus.asn,
       rankId: '01a1f881-5310-76ea-b7b7-56bc21c71aec',
@@ -342,6 +376,35 @@ describe('LecturerAction', () => {
         '/lecturers/lecturerId',
         {
           json: updateRequest,
+        },
+      )
+    })
+
+    it('should force nullable fields to null when updating guest lecturer', async () => {
+      await updateLecturerAction('lecturerId', {
+        name: 'Andi Wijaya',
+        displayName: 'Dr. Andi Wijaya, M.Sc.',
+        type: LecturerType.guest,
+        programId: 'stale-program-id',
+        employmentStatus: EmploymentStatus.contract,
+        rankId: 'stale-rank-id',
+        functionalTitleId: 'stale-ft-id',
+        academicDegree: AcademicDegree.master,
+      })
+
+      expect(httpClient.put).toHaveBeenCalledExactlyOnceWith(
+        '/lecturers/lecturerId',
+        {
+          json: {
+            name: 'Andi Wijaya',
+            displayName: 'Dr. Andi Wijaya, M.Sc.',
+            type: LecturerType.guest,
+            programId: null,
+            employmentStatus: null,
+            rankId: null,
+            functionalTitleId: null,
+            academicDegree: AcademicDegree.master,
+          },
         },
       )
     })

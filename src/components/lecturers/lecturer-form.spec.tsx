@@ -14,7 +14,7 @@ import {
 } from '@/lib/lecturers/lecturers.action'
 import type { ActionState } from '@/lib/common/types'
 import { useQueryResultEffect } from '@/lib/common/use-query-result'
-import type { Lecturer } from '@/lib/lecturers/lecturer.types'
+import { LecturerType, type Lecturer } from '@/lib/lecturers/lecturer.types'
 import { AcademicDegree, EmploymentStatus } from '@/lib/utils'
 import LecturerForm from './lecturer-form'
 import type {
@@ -275,6 +275,7 @@ describe('LecturerForm', () => {
             id: 'id',
             name: 'Budi Santoso',
             displayName: 'Dr. Budi Santoso, M.T.',
+            type: LecturerType.internal,
             programId: programs[0].id,
             employmentStatus: EmploymentStatus.contract,
             rankId: null,
@@ -334,6 +335,7 @@ describe('LecturerForm', () => {
           id: 'id',
           name: 'Budi Santoso',
           displayName: 'Dr. Budi Santoso, M.T.',
+          type: LecturerType.internal,
           programId: programs[0].id,
           employmentStatus: EmploymentStatus.contract,
           rankId: null,
@@ -377,6 +379,7 @@ describe('LecturerForm', () => {
       const expectedArgs: CreateLecturerRequest = {
         name: 'Budi Santoso',
         displayName: 'Dr. Budi Santoso, M.T.',
+        type: LecturerType.internal,
         programId: programs[0].id,
         employmentStatus: EmploymentStatus.asn,
         rankId: ranks[0].id,
@@ -401,6 +404,7 @@ describe('LecturerForm', () => {
       const expectedArgs: CreateLecturerRequest = {
         name: 'Budi Santoso',
         displayName: 'Dr. Budi Santoso, M.T.',
+        type: LecturerType.internal,
         programId: programs[0].id,
         employmentStatus: EmploymentStatus.contract,
         rankId: null,
@@ -431,6 +435,7 @@ describe('LecturerForm', () => {
       id: 'lecturer-1',
       name: 'Budi Santoso',
       displayName: 'Dr. Budi Santoso, M.T.',
+      type: LecturerType.internal,
       programId: programs[0].id,
       employmentStatus: EmploymentStatus.asn,
       rankId: ranks[0].id,
@@ -665,6 +670,7 @@ describe('LecturerForm', () => {
         {
           name: 'Budi Santoso Updated',
           displayName: initialData.displayName,
+          type: initialData.type,
           programId: initialData.programId,
           employmentStatus: initialData.employmentStatus,
           rankId: initialData.rankId,
@@ -711,6 +717,7 @@ describe('LecturerForm', () => {
         {
           name: initialData.name,
           displayName: initialData.displayName,
+          type: initialData.type,
           programId: initialData.programId,
           employmentStatus: EmploymentStatus.contract,
           rankId: null,
@@ -775,6 +782,118 @@ describe('LecturerForm', () => {
             'Budi Santoso Updated berhasil diperbarui',
           ),
         ).toBeVisible(),
+      )
+    })
+  })
+
+  describe('Guest mode', () => {
+    it('should hide internal-only fields and show guest submit label', () => {
+      render(<LecturerForm lecturerType={LecturerType.guest} />)
+
+      expect(screen.getByLabelText(/nama lengkap/i)).toBeVisible()
+      expect(screen.getByLabelText(/nama dengan gelar/i)).toBeVisible()
+      expect(screen.getByLabelText(/pendidikan terakhir/i)).toBeVisible()
+      expect(
+        screen.queryByRole('combobox', { name: 'Pilih program studi' }),
+      ).not.toBeInTheDocument()
+      expect(
+        screen.queryByLabelText(/status kepegawaian/i),
+      ).not.toBeInTheDocument()
+      expect(
+        screen.queryByRole('combobox', { name: 'Pilih pangkat/golongan' }),
+      ).not.toBeInTheDocument()
+      expect(
+        screen.queryByRole('combobox', { name: 'Pilih jabatan fungsional' }),
+      ).not.toBeInTheDocument()
+      expect(
+        screen.getByRole('button', { name: /buat dosen tamu/i }),
+      ).toBeVisible()
+    })
+
+    it('should show validation errors when submitting empty guest form', async () => {
+      const { user } = render(
+        <LecturerForm lecturerType={LecturerType.guest} />,
+      )
+
+      await user.click(screen.getByRole('button', { name: /buat dosen tamu/i }))
+
+      expect(screen.getAllByText('Wajib diisi').length).toBeGreaterThanOrEqual(
+        3,
+      )
+    })
+
+    it('should call createLecturerAction with guest type and null internal fields', async () => {
+      const { user } = render(
+        <LecturerForm lecturerType={LecturerType.guest} />,
+      )
+
+      await inputName(user, 'Andi Wijaya')
+      await inputDisplayName(user, 'Dr. Andi Wijaya, M.Sc.')
+      await selectDegree(user, 'S3 - Doktor')
+      await user.click(screen.getByRole('button', { name: /buat dosen tamu/i }))
+
+      const expectedArgs: CreateLecturerRequest = {
+        name: 'Andi Wijaya',
+        displayName: 'Dr. Andi Wijaya, M.Sc.',
+        type: LecturerType.guest,
+        programId: null,
+        employmentStatus: null,
+        rankId: null,
+        functionalTitleId: null,
+        academicDegree: AcademicDegree.doctorate,
+      }
+      expect(createLecturerAction).toHaveBeenCalledExactlyOnceWith(expectedArgs)
+    })
+
+    it('should update guest lecturer without blocking on prefill hooks', async () => {
+      vi.mocked(useProgram).mockReturnValue({
+        program: null,
+        error: { status: 500, title: 'Err', detail: 'Err' },
+        isLoading: true,
+        refresh: vi.fn(),
+      })
+      const guestInitialData: Lecturer = {
+        id: 'guest-1',
+        name: 'Andi Wijaya',
+        displayName: 'Dr. Andi Wijaya, M.Sc.',
+        type: LecturerType.guest,
+        programId: null,
+        employmentStatus: null,
+        rankId: null,
+        functionalTitleId: null,
+        academicDegree: AcademicDegree.doctorate,
+      }
+      vi.mocked(updateLecturerAction).mockResolvedValueOnce({
+        data: {
+          ...guestInitialData,
+          name: 'Andi Wijaya Updated',
+        },
+      })
+
+      const { user } = render(<LecturerForm initialData={guestInitialData} />)
+
+      const submitBtn = screen.getByRole('button', {
+        name: /perbarui dosen tamu/i,
+      })
+      expect(submitBtn).not.toBeDisabled()
+
+      const nameEl = screen.getByLabelText(/nama lengkap/i)
+      await user.clear(nameEl)
+      await user.type(nameEl, 'Andi Wijaya Updated')
+      await user.click(submitBtn)
+
+      expect(updateLecturerAction).toHaveBeenCalledExactlyOnceWith(
+        guestInitialData.id,
+        {
+          name: 'Andi Wijaya Updated',
+          displayName: guestInitialData.displayName,
+          type: LecturerType.guest,
+          programId: null,
+          employmentStatus: null,
+          rankId: null,
+          functionalTitleId: null,
+          academicDegree: guestInitialData.academicDegree,
+        },
       )
     })
   })

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { getLecturerResponse } from '../../../test/mock/http-response/lecturer.response'
 import { getLecturersQuery } from './lecturers.query'
 import type { PaginatedData } from '../common/pagination'
-import type { Lecturer } from './lecturer.types'
+import { LecturerType, type Lecturer } from './lecturer.types'
 import { AcademicDegree, EmploymentStatus } from '../utils'
 import httpClient from '../../../test/mock/http-client'
 import type { PaginatedHTTPResponse } from '../common/http-client/common.http-client'
@@ -65,11 +65,26 @@ describe('LecturerQuery', () => {
     it('should call correct endpoint with filter params', async () => {
       const params = {
         search: 'budi',
+        type: LecturerType.internal,
         programId: 'program-1',
         employmentStatus: EmploymentStatus.asn,
         academicDegree: AcademicDegree.doctorate,
         rankId: 'rank-1',
         functionalTitleId: 'ft-1',
+      }
+      await getLecturersQuery(httpClient, params)
+
+      expect(httpClient.get).toHaveBeenCalledExactlyOnceWith(
+        '/lecturers',
+        {},
+        params,
+      )
+    })
+
+    it('should forward guest type filter param', async () => {
+      const params = {
+        type: LecturerType.guest,
+        search: 'andi',
       }
       await getLecturersQuery(httpClient, params)
 

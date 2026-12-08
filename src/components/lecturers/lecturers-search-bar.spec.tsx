@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen } from '../../../test/rtl-helper'
 import LecturersSearchBar from './lecturers-search-bar'
+import { LecturerType } from '@/lib/lecturers/lecturer.types'
 import {
   ReadonlyURLSearchParams,
   useRouter,
@@ -91,6 +92,19 @@ describe('LecturersSearchBar', () => {
       )
     })
 
+    it('should push to guest lecturers destination when lecturerType is guest', async () => {
+      const { user } = render(
+        <LecturersSearchBar lecturerType={LecturerType.guest} />,
+      )
+
+      await user.type(screen.getByLabelText(/search/i), 'andi')
+      await user.keyboard('{Enter}')
+
+      expect(pushMock).toHaveBeenCalledExactlyOnceWith(
+        '/dashboard/guest-lecturers?pageSize=10&page=1&search=andi',
+      )
+    })
+
     it('should clear prefilled search input and push new route when clear search button is pressed', async () => {
       const { user } = render(
         <LecturersSearchBar initialParams={{ search: 'budi' }} />,
@@ -104,6 +118,19 @@ describe('LecturersSearchBar', () => {
 
       expect(pushMock).toHaveBeenCalledExactlyOnceWith(
         '/dashboard/lecturers?pageSize=10',
+      )
+    })
+
+    it('should push to guest lecturers destination when lecturerType is guest', async () => {
+      const { user } = render(
+        <LecturersSearchBar lecturerType={LecturerType.guest} />,
+      )
+
+      await user.type(screen.getByLabelText(/search/i), 'andi')
+      await user.keyboard('{Enter}')
+
+      expect(pushMock).toHaveBeenCalledExactlyOnceWith(
+        '/dashboard/guest-lecturers?pageSize=10&page=1&search=andi',
       )
     })
   })

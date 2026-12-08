@@ -22,7 +22,7 @@ import {
   UpdateLecturerSchema,
   type CreateLecturerRequest,
 } from '@/lib/lecturers/lecturers.schema'
-import type { Lecturer } from '@/lib/lecturers/lecturer.types'
+import { LecturerType, type Lecturer } from '@/lib/lecturers/lecturer.types'
 import { EmploymentStatus } from '@/lib/utils'
 import { useProgram } from '@/lib/programs/programs.hook'
 import type { Program } from '@/lib/programs/program.types'
@@ -39,13 +39,20 @@ import AcademicDegreeSelector from './academic-degree-selector'
 
 type LecturerFormProps = {
   initialData?: Lecturer
+  lecturerType?: LecturerType
 }
 
 /**
  * Creates Fieldset consists of Fields to create or update lecturer
  */
-export default function LecturerForm({ initialData }: LecturerFormProps) {
+export default function LecturerForm({
+  initialData,
+  lecturerType,
+}: LecturerFormProps) {
   const isUpdateMode = Boolean(initialData)
+  const resolvedType =
+    initialData?.type ?? lecturerType ?? LecturerType.internal
+  const isGuest = resolvedType === LecturerType.guest
   const [selectedProgram, setSelectedProgram] = useState<
     Program | null | undefined
   >(undefined)
@@ -60,7 +67,7 @@ export default function LecturerForm({ initialData }: LecturerFormProps) {
     program: initialProgram,
     error: initialProgramError,
     isLoading: isLoadingInitialProgram,
-  } = useProgram(initialData?.programId, {
+  } = useProgram(!isGuest ? initialData?.programId : null, {
     onResult: (res, { refresh }) => {
       if (!res.error) return
       toast.error(res.error.title, {
@@ -80,7 +87,7 @@ export default function LecturerForm({ initialData }: LecturerFormProps) {
     rank: initialRank,
     error: initialRankError,
     isLoading: isLoadingInitialRank,
-  } = useRank(initialData?.rankId, {
+  } = useRank(!isGuest ? initialData?.rankId : null, {
     onResult: (res, { refresh }) => {
       if (!res.error) return
       toast.error(res.error.title, {
@@ -100,7 +107,7 @@ export default function LecturerForm({ initialData }: LecturerFormProps) {
     functionalTitle: initialFunctionalTitle,
     error: initialFunctionalTitleError,
     isLoading: isLoadingInitialFunctionalTitle,
-  } = useFunctionalTitle(initialData?.functionalTitleId, {
+  } = useFunctionalTitle(!isGuest ? initialData?.functionalTitleId : null, {
     onResult: (res, { refresh }) => {
       if (!res.error) return
       toast.error(res.error.title, {
@@ -162,10 +169,15 @@ export default function LecturerForm({ initialData }: LecturerFormProps) {
     defaultValues: {
       name: initialData?.name ?? '',
       displayName: initialData?.displayName ?? '',
-      programId: initialData?.programId ?? '',
-      employmentStatus: initialData?.employmentStatus ?? undefined,
-      rankId: initialData?.rankId ?? null,
-      functionalTitleId: initialData?.functionalTitleId ?? null,
+      type: resolvedType,
+      programId: isGuest ? null : (initialData?.programId ?? ''),
+      employmentStatus: isGuest
+        ? null
+        : (initialData?.employmentStatus ?? null),
+      rankId: isGuest ? null : (initialData?.rankId ?? null),
+      functionalTitleId: isGuest
+        ? null
+        : (initialData?.functionalTitleId ?? null),
       academicDegree: initialData?.academicDegree ?? undefined,
     },
   })
@@ -212,18 +224,33 @@ export default function LecturerForm({ initialData }: LecturerFormProps) {
       (Boolean(initialFunctionalTitleError) &&
         selectedFunctionalTitle === undefined))
   const isPrefillBlocked =
-    isProgramPrefillBlocked ||
-    isRankPrefillBlocked ||
-    isFunctionalTitlePrefillBlocked
+    !isGuest &&
+    (isProgramPrefillBlocked ||
+      isRankPrefillBlocked ||
+      isFunctionalTitlePrefillBlocked)
   const isPending = isUpdateMode
     ? pendingUpdate.length > 0
     : pendingCreation.length > 0
 
   const onSubmit = (data: CreateLecturerRequest) => {
+    const payload: CreateLecturerRequest = isGuest
+      ? {
+          ...data,
+          type: LecturerType.guest,
+          programId: null,
+          employmentStatus: null,
+          rankId: null,
+          functionalTitleId: null,
+        }
+      : {
+          ...data,
+          type: LecturerType.internal,
+        }
+
     if (initialData) {
-      updateLecturer(initialData.id, data)
+      updateLecturer(initialData.id, payload)
     } else {
-      createLecturer(data)
+      createLecturer(payload)
     }
   }
 
@@ -253,26 +280,30 @@ export default function LecturerForm({ initialData }: LecturerFormProps) {
               <FieldError>{errors.displayName?.message}</FieldError>
             )}
           </Field>
-          <Field>
-            <FieldLabel htmlFor="Pilih program studi">Program Studi</FieldLabel>
-            <Controller
-              name="programId"
-              control={control}
-              render={({ field }) => (
-                <ProgramsCombobox
-                  value={comboboxProgram}
-                  isLoading={isUpdateMode && isLoadingInitialProgram}
-                  onValueChange={(program) => {
-                    setSelectedProgram(program ?? null)
-                    field.onChange(program?.id ?? '')
-                  }}
-                />
+          {!isGuest && (
+            <Field>
+              <FieldLabel htmlFor="Pilih program studi">
+                Program Studi
+              </FieldLabel>
+              <Controller
+                name="programId"
+                control={control}
+                render={({ field }) => (
+                  <ProgramsCombobox
+                    value={comboboxProgram}
+                    isLoading={isUpdateMode && isLoadingInitialProgram}
+                    onValueChange={(program) => {
+                      setSelectedProgram(program ?? null)
+                      field.onChange(program?.id ?? '')
+                    }}
+                  />
+                )}
+              />
+              {errors?.programId && (
+                <FieldError>{errors.programId?.message}</FieldError>
               )}
-            />
-            {errors?.programId && (
-              <FieldError>{errors.programId?.message}</FieldError>
-            )}
-          </Field>
+            </Field>
+          )}
           <Field>
             <FieldLabel htmlFor="academicDegree">
               Pendidikan Terakhir
@@ -292,77 +323,83 @@ export default function LecturerForm({ initialData }: LecturerFormProps) {
               <FieldError>{errors.academicDegree?.message}</FieldError>
             )}
           </Field>
-          <Field>
-            <FieldLabel htmlFor="employmentStatus">
-              Status Kepegawaian
-            </FieldLabel>
-            <Controller
-              name="employmentStatus"
-              control={control}
-              render={({ field }) => (
-                <EmploymentStatusSelector
-                  id="employmentStatus"
-                  value={field.value ?? undefined}
-                  onValueChange={(status) => {
-                    field.onChange(status)
-                    setValue('rankId', null)
-                    setSelectedRank(null)
-                  }}
+          {!isGuest && (
+            <>
+              <Field>
+                <FieldLabel htmlFor="employmentStatus">
+                  Status Kepegawaian
+                </FieldLabel>
+                <Controller
+                  name="employmentStatus"
+                  control={control}
+                  render={({ field }) => (
+                    <EmploymentStatusSelector
+                      id="employmentStatus"
+                      value={field.value ?? undefined}
+                      onValueChange={(status) => {
+                        field.onChange(status)
+                        setValue('rankId', null)
+                        setSelectedRank(null)
+                      }}
+                    />
+                  )}
                 />
-              )}
-            />
-            {errors?.employmentStatus && (
-              <FieldError>{errors.employmentStatus?.message}</FieldError>
-            )}
-          </Field>
-          {rankType !== undefined && (
-            <Field>
-              <FieldLabel htmlFor="Pilih pangkat/golongan">
-                Pangkat/Golongan
-              </FieldLabel>
-              <Controller
-                name="rankId"
-                control={control}
-                render={({ field }) => (
-                  <RanksCombobox
-                    key={rankType}
-                    type={rankType}
-                    value={comboboxRank}
-                    isLoading={isUpdateMode && isLoadingInitialRank}
-                    onValueChange={(rank) => {
-                      setSelectedRank(rank ?? null)
-                      field.onChange(rank?.id ?? null)
-                    }}
-                  />
+                {errors?.employmentStatus && (
+                  <FieldError>{errors.employmentStatus?.message}</FieldError>
                 )}
-              />
-              {errors?.rankId && (
-                <FieldError>{errors.rankId?.message}</FieldError>
+              </Field>
+              {rankType !== undefined && (
+                <Field>
+                  <FieldLabel htmlFor="Pilih pangkat/golongan">
+                    Pangkat/Golongan
+                  </FieldLabel>
+                  <Controller
+                    name="rankId"
+                    control={control}
+                    render={({ field }) => (
+                      <RanksCombobox
+                        key={rankType}
+                        type={rankType}
+                        value={comboboxRank}
+                        isLoading={isUpdateMode && isLoadingInitialRank}
+                        onValueChange={(rank) => {
+                          setSelectedRank(rank ?? null)
+                          field.onChange(rank?.id ?? null)
+                        }}
+                      />
+                    )}
+                  />
+                  {errors?.rankId && (
+                    <FieldError>{errors.rankId?.message}</FieldError>
+                  )}
+                </Field>
               )}
-            </Field>
-          )}
-          <Field>
-            <FieldLabel htmlFor="Pilih jabatan fungsional">
-              Jabatan Fungsional (Opsional)
-            </FieldLabel>
-            <Controller
-              name="functionalTitleId"
-              control={control}
-              render={({ field }) => (
-                <FunctionalTitlesCombobox
-                  value={comboboxFunctionalTitle}
-                  isLoading={isUpdateMode && isLoadingInitialFunctionalTitle}
-                  onValueChange={(ft) => {
-                    setSelectedFunctionalTitle(ft ?? null)
-                    field.onChange(ft?.id ?? null)
-                  }}
+              <Field>
+                <FieldLabel htmlFor="Pilih jabatan fungsional">
+                  Jabatan Fungsional (Opsional)
+                </FieldLabel>
+                <Controller
+                  name="functionalTitleId"
+                  control={control}
+                  render={({ field }) => (
+                    <FunctionalTitlesCombobox
+                      value={comboboxFunctionalTitle}
+                      isLoading={
+                        isUpdateMode && isLoadingInitialFunctionalTitle
+                      }
+                      onValueChange={(ft) => {
+                        setSelectedFunctionalTitle(ft ?? null)
+                        field.onChange(ft?.id ?? null)
+                      }}
+                    />
+                  )}
                 />
-              )}
-            />
-            {errors?.functionalTitleId && (
-              <FieldError>{errors.functionalTitleId?.message}</FieldError>
-            )}
-          </Field>
+                {errors?.functionalTitleId && (
+                  <FieldError>{errors.functionalTitleId?.message}</FieldError>
+                )}
+              </Field>
+            </>
+          )}
           <Field>
             <Button
               type="submit"
@@ -370,7 +407,13 @@ export default function LecturerForm({ initialData }: LecturerFormProps) {
               icon-data="inline-left"
             >
               {isPending && <Spinner />}
-              {isUpdateMode ? 'Perbarui dosen' : 'Buat dosen'}
+              {isUpdateMode
+                ? isGuest
+                  ? 'Perbarui dosen tamu'
+                  : 'Perbarui dosen'
+                : isGuest
+                  ? 'Buat dosen tamu'
+                  : 'Buat dosen'}
             </Button>
           </Field>
         </FieldGroup>

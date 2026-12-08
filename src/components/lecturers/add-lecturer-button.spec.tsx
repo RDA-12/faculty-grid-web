@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { render, screen } from '../../../test/rtl-helper'
 import AddLecturerButton from './add-lecturer-button'
+import { LecturerType } from '@/lib/lecturers/lecturer.types'
 
 vi.mock('@/lib/lecturers/lecturers.action', () => ({
   createLecturerAction: vi.fn(),
@@ -82,6 +83,18 @@ describe('AddLecturerButton', () => {
       const nameInputEl = screen.getByLabelText(/nama lengkap/i)
       await user.type(nameInputEl, 'Budi Santoso')
       expect(nameInputEl).toHaveValue('Budi Santoso')
+    })
+
+    it('should show guest dialog title and guest LecturerForm when lecturerType is guest', async () => {
+      const { user } = render(
+        <AddLecturerButton lecturerType={LecturerType.guest} />,
+      )
+
+      await user.click(screen.getByRole('button', { name: label }))
+
+      expect(screen.getByRole('dialog')).toBeVisible()
+      expect(screen.getByText(/tambah dosen tamu/i)).toBeVisible()
+      expect(screen.queryByLabelText(/program studi/i)).not.toBeInTheDocument()
     })
   })
 })
