@@ -1,8 +1,23 @@
-import { describe, expect, it } from 'vitest'
-import { render, screen, within } from '../../../test/rtl-helper'
+import { describe, expect, it, vi } from 'vitest'
+import {
+  act,
+  render,
+  screen,
+  waitFor,
+  within,
+  type UserEvent,
+} from '../../../test/rtl-helper'
 import StaffTable from './staff-table'
 import type { Staff } from '@/lib/staff/staff.types'
+import { deleteStaffAction } from '@/lib/staff/staff.action'
+import type { ActionState } from '@/lib/common/types'
 import { AcademicDegree, EmploymentStatus } from '@/lib/utils'
+import { internalError } from '../../../test/mock/http-response/common.response'
+
+vi.mock('@/lib/staff/staff.action', () => ({
+  createStaffAction: vi.fn(),
+  deleteStaffAction: vi.fn().mockResolvedValue({ data: true }),
+}))
 
 describe('StaffTable', () => {
   const staff: Staff[] = [
@@ -40,6 +55,30 @@ describe('StaffTable', () => {
       academicDegree: AcademicDegree.doctorate,
     },
   ]
+
+  async function openDeleteDialog(user: UserEvent, staffMember: Staff) {
+    await user.click(
+      screen.getByRole('button', {
+        name: `Aksi ${staffMember.displayName}`,
+      }),
+    )
+    await user.click(screen.getByRole('menuitem', { name: /hapus/i }))
+    const dialogEl = screen.getByRole('alertdialog', {
+      name: /hapus tenaga kependidikan/i,
+    })
+    await waitFor(() => expect(dialogEl).toBeVisible())
+    expect(
+      within(dialogEl).getByText(
+        `Seluruh data ${staffMember.displayName} akan dipindahkan ke sampah, termasuk seluruh data yang berhubungan dengan tenaga kependidikan ini.`,
+      ),
+    ).toBeVisible()
+    return dialogEl
+  }
+
+  async function deleteStaff(user: UserEvent, staffMember: Staff) {
+    const dialogEl = await openDeleteDialog(user, staffMember)
+    await user.click(within(dialogEl).getByRole('button', { name: /hapus/i }))
+  }
 
   describe('Render', () => {
     it('should show correct headers', () => {
@@ -135,6 +174,140 @@ describe('StaffTable', () => {
         name: /lihat detail/i,
       })
       expect(detailLink).toHaveAttribute('href', '/dashboard/staff/staff-1')
+    })
+
+    it('should call deleteStaffAction when a staff member is deleted', async () => {
+      const { user } = render(<StaffTable staff={staff} />)
+
+      await deleteStaff(user, staff[0]!)
+
+      await waitFor(() =>
+        expect(deleteStaffAction).toHaveBeenCalledExactlyOnceWith(staff[0]!.id),
+      )
+    })
+
+    it('should close dialog without calling deleteStaffAction when cancelled', async () => {
+      const { user } = render(<StaffTable staff={staff} />)
+
+      const dialogEl = await openDeleteDialog(user, staff[0]!)
+      await user.click(
+        within(dialogEl).getByRole('button', { name: /batalkan/i }),
+      )
+
+      await waitFor(() =>
+        expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+      )
+      expect(deleteStaffAction).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('Side Effects', () => {
+    it('should show loading toast and disable row action while staff deletion is pending', async () => {
+      let resolve!: (v: ActionState<string, boolean>) => void
+      vi.mocked(deleteStaffAction).mockImplementationOnce(
+        () => new Promise((r) => (resolve = r)),
+      )
+      const { user } = render(<StaffTable staff={staff} />)
+      const target = staff[0]!
+
+      await deleteStaff(user, target)
+
+      await waitFor(() =>
+        expect(
+          within(
+            screen.getByRole('region', { name: /notifications/i }),
+          ).getByText(`Menghapus ${target.displayName}...`),
+        ).toBeVisible(),
+      )
+      const actionBtn = screen.getByRole('button', {
+        name: `Aksi ${target.displayName}`,
+      })
+      expect(actionBtn).toBeDisabled()
+      expect(actionBtn).toHaveTextContent('Menghapus...')
+
+      act(() => {
+        resolve({ data: true })
+      })
+
+      await waitFor(() =>
+        expect(
+          within(
+            screen.getByRole('region', { name: /notifications/i }),
+          ).queryByText(`Menghapus ${target.displayName}...`),
+        ).not.toBeInTheDocument(),
+      )
+      await waitFor(() => {
+        const resolvedActionBtn = screen.getByRole('button', {
+          name: `Aksi ${target.displayName}`,
+        })
+        expect(resolvedActionBtn).not.toBeDisabled()
+        expect(resolvedActionBtn).not.toHaveTextContent('Menghapus...')
+      })
+    })
+
+    it('should show success toast when staff deletion succeeds', async () => {
+      let resolve!: (v: ActionState<string, boolean>) => void
+      vi.mocked(deleteStaffAction).mockImplementationOnce(
+        () => new Promise((r) => (resolve = r)),
+      )
+      const { user } = render(<StaffTable staff={staff} />)
+      const target = staff[0]!
+
+      await deleteStaff(user, target)
+
+      await waitFor(() =>
+        expect(
+          within(
+            screen.getByRole('region', { name: /notifications/i }),
+          ).getByText(`Menghapus ${target.displayName}...`),
+        ).toBeVisible(),
+      )
+
+      act(() => {
+        resolve({ data: true })
+      })
+
+      const toastEl = screen.getByRole('region', { name: /notifications/i })
+      await waitFor(() =>
+        expect(
+          within(toastEl).getByText(`${target.displayName} berhasil dihapus`),
+        ).toBeVisible(),
+      )
+    })
+
+    it('should show error toast when staff deletion fails', async () => {
+      let resolve!: (v: ActionState<string, boolean>) => void
+      vi.mocked(deleteStaffAction).mockImplementationOnce(
+        () => new Promise((r) => (resolve = r)),
+      )
+      const { user } = render(<StaffTable staff={staff} />)
+      const target = staff[0]!
+
+      await deleteStaff(user, target)
+
+      await waitFor(() =>
+        expect(
+          within(
+            screen.getByRole('region', { name: /notifications/i }),
+          ).getByText(`Menghapus ${target.displayName}...`),
+        ).toBeVisible(),
+      )
+
+      act(() => {
+        resolve({ error: { status: 500, ...internalError.error } })
+      })
+
+      const toastEl = screen.getByRole('region', { name: /notifications/i })
+      await waitFor(() =>
+        expect(
+          within(toastEl).getByText(internalError.error.title),
+        ).toBeVisible(),
+      )
+      await waitFor(() =>
+        expect(
+          within(toastEl).getByText(internalError.error.detail),
+        ).toBeVisible(),
+      )
     })
   })
 })

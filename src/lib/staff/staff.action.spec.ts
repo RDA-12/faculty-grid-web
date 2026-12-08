@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createStaffAction } from './staff.action'
+import { createStaffAction, deleteStaffAction } from './staff.action'
 import type { CreateStaffRequest } from './staff.schema'
 import { AcademicDegree, EmploymentStatus } from '../utils'
 import { getStaffResponse } from '../../../test/mock/http-response/staff.response'
@@ -9,6 +9,9 @@ vi.mock('../common/http-client/http-client.browser', () => ({
   default: {
     post: vi.fn().mockImplementation(() => {
       return getStaffResponse('/staff', 'POST', 201)
+    }),
+    delete: vi.fn().mockImplementation(() => {
+      return getStaffResponse('/staff/id', 'DELETE', 204)
     }),
   },
 }))
@@ -180,6 +183,64 @@ describe('StaffAction', () => {
           academicDegree: createRequest.academicDegree,
         },
       })
+    })
+  })
+
+  describe('deleteStaffAction', () => {
+    it('should return error when /staff/id returns 401', async () => {
+      const response = getStaffResponse('/staff/id', 'DELETE', 401)
+      vi.mocked(httpClient.delete).mockImplementationOnce(async () => {
+        return response
+      })
+
+      const result = await deleteStaffAction('id')
+
+      expect(result).toMatchObject({
+        error: { status: 401, ...response.error },
+      })
+    })
+
+    it('should return error when /staff/id returns 404', async () => {
+      const response = getStaffResponse('/staff/id', 'DELETE', 404)
+      vi.mocked(httpClient.delete).mockImplementationOnce(async () => {
+        return response
+      })
+
+      const result = await deleteStaffAction('id')
+
+      expect(result).toMatchObject({
+        error: { status: 404, ...response.error },
+      })
+    })
+
+    it('should return error when /staff/id failed', async () => {
+      const response = getStaffResponse('/staff/id', 'DELETE', 500)
+      vi.mocked(httpClient.delete).mockImplementationOnce(async () => {
+        return response
+      })
+
+      const result = await deleteStaffAction('id')
+
+      expect(result).toMatchObject({
+        error: { status: 500, ...response.error },
+      })
+    })
+
+    it('should return success when /staff/id success', async () => {
+      const result = await deleteStaffAction('id')
+
+      expect(result).toMatchObject({
+        data: true,
+      })
+    })
+
+    it('should call correct endpoint', async () => {
+      await deleteStaffAction('staffId')
+
+      expect(httpClient.delete).toHaveBeenCalledExactlyOnceWith(
+        '/staff/staffId',
+        {},
+      )
     })
   })
 })

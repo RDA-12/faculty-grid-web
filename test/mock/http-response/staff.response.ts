@@ -4,12 +4,13 @@ import {
   HTTPStatus,
   conflictError,
   internalError,
+  notFoundError,
   safeGetResponse,
 } from './common.response'
 import type { Staff } from '../../../src/lib/staff/staff.types'
 import { AcademicDegree, EmploymentStatus } from '../../../src/lib/utils'
 
-type StaffEndpoint = '/staff'
+type StaffEndpoint = '/staff' | '/staff/id'
 
 const staffResponse: HTTPEndpointResponseMock<StaffEndpoint, Staff> = {
   '/staff': {
@@ -89,6 +90,23 @@ const staffResponse: HTTPEndpointResponseMock<StaffEndpoint, Staff> = {
         },
       },
       409: conflictError,
+      500: internalError,
+    },
+  },
+  '/staff/id': {
+    DELETE: {
+      204: {
+        status: 204,
+        data: undefined,
+      },
+      401: {
+        status: 401,
+        error: {
+          title: 'Provided credential is invalid',
+          detail: 'Email/password/both is invalid. Please check again',
+        },
+      },
+      404: notFoundError,
       500: internalError,
     },
   },

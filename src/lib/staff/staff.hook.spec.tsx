@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { useCreateStaff, useStaff } from './staff.hook'
+import { useCreateStaff, useDeleteStaff, useStaff } from './staff.hook'
 import type { Staff } from './staff.types'
-import { createStaffAction } from './staff.action'
+import { createStaffAction, deleteStaffAction } from './staff.action'
 import { getStaffQuery, type GetStaffQueryResult } from './staff.query'
 import type { CreateStaffRequest } from './staff.schema'
 import type { PaginatedData } from '../common/pagination'
@@ -49,6 +49,9 @@ vi.mock('./staff.action', () => ({
       functionalTitleId: null,
       academicDegree: 'bachelor',
     },
+  }),
+  deleteStaffAction: vi.fn().mockResolvedValue({
+    data: true,
   }),
 }))
 
@@ -340,6 +343,120 @@ describe('StaffHook', () => {
       )
 
       result.current.createStaff(createRequest)
+
+      await waitFor(() => expect(settled).toBe(true))
+      expect(spy).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('useDeleteStaff', () => {
+    const staffToDelete: Staff = staffData.data[0]!
+
+    it('should call deleteStaffAction once with staff id', async () => {
+      const { result } = renderHook(() => useDeleteStaff())
+
+      result.current.deleteStaff(staffToDelete)
+
+      await waitFor(() =>
+        expect(deleteStaffAction).toHaveBeenCalledExactlyOnceWith(
+          staffToDelete.id,
+        ),
+      )
+    })
+
+    it('should call onSettled when success', async () => {
+      const expectedData: ActionState<string, boolean> = { data: true }
+      vi.mocked(deleteStaffAction).mockResolvedValueOnce(expectedData)
+      let receivedStaff: Staff
+      let receivedData: ActionState<string, boolean>
+      const { result } = renderHook(() =>
+        useDeleteStaff((staffMember, data) => {
+          receivedStaff = staffMember
+          receivedData = data
+        }),
+      )
+
+      result.current.deleteStaff(staffToDelete)
+
+      await waitFor(() => expect(receivedStaff).toStrictEqual(staffToDelete))
+      await waitFor(() => expect(receivedData).toStrictEqual(expectedData))
+    })
+
+    it('should call onSettled when failed', async () => {
+      const expectedData: ActionState<string, boolean> = {
+        error: {
+          status: 500,
+          ...internalError.error,
+        },
+      }
+      vi.mocked(deleteStaffAction).mockResolvedValueOnce(expectedData)
+      let receivedStaff: Staff
+      let receivedData: ActionState<string, boolean>
+      const { result } = renderHook(() =>
+        useDeleteStaff((staffMember, data) => {
+          receivedStaff = staffMember
+          receivedData = data
+        }),
+      )
+
+      result.current.deleteStaff(staffToDelete)
+
+      await waitFor(() => expect(receivedStaff).toStrictEqual(staffToDelete))
+      await waitFor(() => expect(receivedData).toStrictEqual(expectedData))
+    })
+
+    it('should update pendingDeletion list when called', async () => {
+      let resolve!: (v: ActionState<string, boolean>) => void
+      vi.mocked(deleteStaffAction).mockImplementationOnce(
+        () =>
+          new Promise((r) => {
+            resolve = r
+          }),
+      )
+      const { result } = renderHook(() => useDeleteStaff())
+
+      expect(result.current.pendingDeletion.length).toBe(0)
+
+      result.current.deleteStaff(staffToDelete)
+
+      await waitFor(() => expect(result.current.pendingDeletion.length).toBe(1))
+
+      await act(async () => {
+        resolve({ data: true })
+      })
+
+      await waitFor(() => expect(result.current.pendingDeletion.length).toBe(0))
+    })
+
+    it('should invalidate staff query when success', async () => {
+      const spy = vi.spyOn(queryClient, 'invalidateQueries')
+      const { result } = renderHook(() => useDeleteStaff())
+
+      result.current.deleteStaff(staffToDelete)
+
+      await waitFor(() =>
+        expect(spy).toHaveBeenCalledWith({
+          queryKey: ['staff'],
+        }),
+      )
+    })
+
+    it('should not invalidate staff query when failed', async () => {
+      const spy = vi.spyOn(queryClient, 'invalidateQueries')
+      vi.mocked(deleteStaffAction).mockResolvedValueOnce({
+        error: {
+          status: 500,
+          ...internalError.error,
+        },
+      })
+      let settled = false
+      const { result } = renderHook(() =>
+        useDeleteStaff(() => {
+          settled = true
+        }),
+      )
+
+      result.current.deleteStaff(staffToDelete)
 
       await waitFor(() => expect(settled).toBe(true))
       expect(spy).not.toHaveBeenCalled()

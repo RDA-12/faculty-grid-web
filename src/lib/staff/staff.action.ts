@@ -58,3 +58,26 @@ export async function createStaffAction(
     data: response.data,
   }
 }
+
+export async function deleteStaffAction(
+  id: string,
+): Promise<ActionState<string, boolean>> {
+  const logger = getLogger('deleteStaffAction')
+
+  logger.debug('start deleting a staff', { id })
+  const response = await httpClient.delete(`/staff/${id}`, {})
+
+  if (response?.error) {
+    logger.debug('delete staff failed', { error: response.error })
+    return {
+      error: {
+        status: response.status,
+        ...response.error,
+      },
+    }
+  }
+  logger.debug('delete staff success', { data: response.data })
+  return {
+    data: true,
+  }
+}

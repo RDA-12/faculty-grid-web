@@ -14,7 +14,7 @@ import {
   type QueryHookOptions,
 } from '../common/use-query-result'
 import type { Staff } from './staff.types'
-import { createStaffAction } from './staff.action'
+import { createStaffAction, deleteStaffAction } from './staff.action'
 import { getStaffQuery, type GetStaffQueryResult } from './staff.query'
 import type { CreateStaffRequest, StaffQueryParams } from './staff.schema'
 
@@ -81,5 +81,41 @@ export function useCreateStaff(
       mutation.mutate(args)
     },
     pendingCreation,
+  }
+}
+
+export function useDeleteStaff(
+  onSettled?: (vars: Staff, res: ActionState<string, boolean>) => void,
+) {
+  const queryClient = useQueryClient()
+  const mutationKey = ['delete-staff']
+
+  const mutation = useMutation({
+    mutationKey,
+    mutationFn: (staffMember: Staff) => deleteStaffAction(staffMember.id),
+    onSettled: async (data, error, variables) => {
+      if (data && !data.error) {
+        await queryClient.invalidateQueries({ queryKey: STAFF_KEY })
+      }
+      if (!onSettled) return
+      if (data) onSettled(variables, data)
+      if (error) {
+        onSettled(variables, {
+          error: { status: 500, title: 'Internal error', detail: `${error}` },
+        })
+      }
+    },
+  })
+
+  const pendingDeletion = useMutationState({
+    filters: { mutationKey, status: 'pending' },
+    select: (m) => m.state.variables as Staff,
+  })
+
+  return {
+    deleteStaff: (staffMember: Staff) => {
+      mutation.mutate(staffMember)
+    },
+    pendingDeletion,
   }
 }
