@@ -101,6 +101,7 @@ describe('DashboardSidebar', () => {
         { name: 'Fakultas', href: '/dashboard/faculties' },
         { name: 'Program Studi', href: '/dashboard/programs' },
         { name: 'Pangkat/Golongan', href: '/dashboard/ranks' },
+        { name: 'Tenaga Kependidikan', href: '/dashboard/staff' },
       ]
 
       for (const { name, href } of expectedLinks) {

@@ -22,7 +22,8 @@ import {
   UpdateLecturerSchema,
   type CreateLecturerRequest,
 } from '@/lib/lecturers/lecturers.schema'
-import { EmploymentStatus, type Lecturer } from '@/lib/lecturers/lecturer.types'
+import type { Lecturer } from '@/lib/lecturers/lecturer.types'
+import { EmploymentStatus } from '@/lib/utils'
 import { useProgram } from '@/lib/programs/programs.hook'
 import type { Program } from '@/lib/programs/program.types'
 import { useRank } from '@/lib/rank/rank.hook'

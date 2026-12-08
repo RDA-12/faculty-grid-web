@@ -7,7 +7,8 @@ import {
   UpdateLecturerRequest,
   UpdateLecturerSchema,
 } from './lecturers.schema'
-import { EmploymentStatus, Lecturer } from './lecturer.types'
+import type { Lecturer } from './lecturer.types'
+import { EmploymentStatus } from '../utils'
 import httpClient from '../common/http-client/http-client.browser'
 
 export async function createLecturerAction(

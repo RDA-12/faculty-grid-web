@@ -2,11 +2,8 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { getLecturerResponse } from '../../../test/mock/http-response/lecturer.response'
 import { getLecturersQuery } from './lecturers.query'
 import type { PaginatedData } from '../common/pagination'
-import {
-  AcademicDegree,
-  EmploymentStatus,
-  type Lecturer,
-} from './lecturer.types'
+import type { Lecturer } from './lecturer.types'
+import { AcademicDegree, EmploymentStatus } from '../utils'
 import httpClient from '../../../test/mock/http-client'
 import type { PaginatedHTTPResponse } from '../common/http-client/common.http-client'
 

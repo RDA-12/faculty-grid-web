@@ -1,4 +1,4 @@
-import { EmploymentStatus } from '@/lib/lecturers/lecturer.types'
+import { EmploymentStatus } from '@/lib/utils'
 import {
   Select,
   SelectContent,

@@ -22,11 +22,8 @@ import {
   CourseType,
   type Course,
 } from '@/lib/courses/course.types'
-import {
-  AcademicDegree,
-  EmploymentStatus,
-  type Lecturer,
-} from '@/lib/lecturers/lecturer.types'
+import { type Lecturer } from '@/lib/lecturers/lecturer.types'
+import { AcademicDegree, EmploymentStatus } from '@/lib/utils'
 import { RoomType, type Room } from '@/lib/rooms/room.types'
 import CourseOfferingScheduleForm from './course-offering-schedule-form'
 

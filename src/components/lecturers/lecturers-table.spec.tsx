@@ -8,11 +8,8 @@ import {
   type UserEvent,
 } from '../../../test/rtl-helper'
 import LecturersTable from './lecturers-table'
-import {
-  AcademicDegree,
-  EmploymentStatus,
-  type Lecturer,
-} from '@/lib/lecturers/lecturer.types'
+import type { Lecturer } from '@/lib/lecturers/lecturer.types'
+import { AcademicDegree, EmploymentStatus } from '@/lib/utils'
 import {
   deleteLecturerAction,
   updateLecturerAction,

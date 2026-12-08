@@ -6,11 +6,8 @@ import {
   notFoundError,
   safeGetResponse,
 } from './common.response'
-import {
-  AcademicDegree,
-  EmploymentStatus,
-  type Lecturer,
-} from '../../../src/lib/lecturers/lecturer.types'
+import type { Lecturer } from '../../../src/lib/lecturers/lecturer.types'
+import { AcademicDegree, EmploymentStatus } from '../../../src/lib/utils'
 
 type LecturerEndpoint = '/lecturers' | '/lecturers/id'
 

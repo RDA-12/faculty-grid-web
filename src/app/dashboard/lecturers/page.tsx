@@ -4,10 +4,7 @@ import PageScaffold from '@/components/common/page-scaffold'
 import LecturersList from '@/components/lecturers/lecturers-list'
 import LecturersSearchBar from '@/components/lecturers/lecturers-search-bar'
 import httpClient from '@/lib/common/http-client/http-client.server'
-import {
-  AcademicDegree,
-  EmploymentStatus,
-} from '@/lib/lecturers/lecturer.types'
+import { AcademicDegree, EmploymentStatus } from '@/lib/utils'
 import { getLecturersQuery } from '@/lib/lecturers/lecturers.query'
 import { connection } from 'next/server'
 

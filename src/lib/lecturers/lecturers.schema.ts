@@ -1,6 +1,6 @@
 import z from 'zod'
 import { PaginationQuerySchema } from '../common/pagination'
-import { AcademicDegree, EmploymentStatus } from './lecturer.types'
+import { AcademicDegree, EmploymentStatus } from '../utils'
 
 export const CreateLecturerSchema = z
   .object({

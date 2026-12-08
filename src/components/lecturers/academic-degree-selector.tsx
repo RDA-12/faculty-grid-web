@@ -1,4 +1,4 @@
-import { AcademicDegree } from '@/lib/lecturers/lecturer.types'
+import { AcademicDegree } from '@/lib/utils'
 import {
   Select,
   SelectContent,

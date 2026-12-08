@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { render, screen } from '../../../test/rtl-helper'
 import EmploymentStatusSelector from './employment-status-selector'
-import { EmploymentStatus } from '@/lib/lecturers/lecturer.types'
+import { EmploymentStatus } from '@/lib/utils'
 
 describe('EmploymentStatusSelector', () => {
   const labels = ['ASN', 'Militer', 'Kontrak']

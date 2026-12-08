@@ -1,14 +1,4 @@
-export enum EmploymentStatus {
-  asn = 'asn',
-  military = 'military',
-  contract = 'contract',
-}
-
-export enum AcademicDegree {
-  bachelor = 'bachelor',
-  master = 'master',
-  doctorate = 'doctorate',
-}
+import type { AcademicDegree, EmploymentStatus } from '../utils'
 
 export type Lecturer = {
   id: string

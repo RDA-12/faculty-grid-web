@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { render, screen } from '../../../test/rtl-helper'
 import AcademicDegreeSelector from './academic-degree-selector'
-import { AcademicDegree } from '@/lib/lecturers/lecturer.types'
+import { AcademicDegree } from '@/lib/utils'
 
 describe('AcademicDegreeSelector', () => {
   const labels = ['S1 - Sarjana', 'S2 - Magister', 'S3 - Doktor']

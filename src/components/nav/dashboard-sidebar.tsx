@@ -27,6 +27,7 @@ import {
   CalendarDays,
   ChevronDown,
   GraduationCap,
+  IdCard,
   Layers,
   LayoutPanelLeft,
   Rocket,
@@ -81,6 +82,11 @@ const groups: MenuGroup[] = [
         icon: BadgeCheck,
         label: 'Pangkat/Golongan',
         href: '/dashboard/ranks',
+      },
+      {
+        icon: IdCard,
+        label: 'Tenaga Kependidikan',
+        href: '/dashboard/staff',
       },
       {
         icon: Layers,

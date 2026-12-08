@@ -1,11 +1,8 @@
 'use client'
 
 import { createColumnHelper } from '@tanstack/react-table'
-import {
-  AcademicDegree,
-  EmploymentStatus,
-  type Lecturer,
-} from '@/lib/lecturers/lecturer.types'
+import type { Lecturer } from '@/lib/lecturers/lecturer.types'
+import { AcademicDegree, EmploymentStatus } from '@/lib/utils'
 import RowActions from '../common/row-actions'
 import { useDeleteLecturer } from '@/lib/lecturers/lecturers.hook'
 import { toast } from 'sonner'

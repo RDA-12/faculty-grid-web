@@ -1,9 +1,6 @@
 import { useLecturers } from '@/lib/lecturers/lecturers.hook'
-import {
-  AcademicDegree,
-  EmploymentStatus,
-  type Lecturer,
-} from '@/lib/lecturers/lecturer.types'
+import type { Lecturer } from '@/lib/lecturers/lecturer.types'
+import { AcademicDegree, EmploymentStatus } from '@/lib/utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor } from '../../../test/rtl-helper'
 import LecturersCombobox from './lecturers-combobox'

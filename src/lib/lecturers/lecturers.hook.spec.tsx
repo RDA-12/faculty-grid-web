@@ -7,11 +7,8 @@ import {
   type UpdateLecturerVariables,
 } from './lecturers.hook'
 import type { PaginatedData } from '../common/pagination'
-import {
-  AcademicDegree,
-  EmploymentStatus,
-  type Lecturer,
-} from './lecturer.types'
+import type { Lecturer } from './lecturer.types'
+import { AcademicDegree, EmploymentStatus } from '../utils'
 import {
   getLecturersQuery,
   type GetLecturersQueryResult,

@@ -10,7 +10,7 @@ import type {
   CreateLecturerRequest,
   UpdateLecturerRequest,
 } from './lecturers.schema'
-import { AcademicDegree, EmploymentStatus } from './lecturer.types'
+import { AcademicDegree, EmploymentStatus } from '../utils'
 
 vi.mock('../common/http-client/http-client.browser', () => ({
   default: {

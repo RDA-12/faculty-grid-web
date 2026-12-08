@@ -14,11 +14,8 @@ import {
 } from '@/lib/lecturers/lecturers.action'
 import type { ActionState } from '@/lib/common/types'
 import { useQueryResultEffect } from '@/lib/common/use-query-result'
-import {
-  AcademicDegree,
-  EmploymentStatus,
-  type Lecturer,
-} from '@/lib/lecturers/lecturer.types'
+import type { Lecturer } from '@/lib/lecturers/lecturer.types'
+import { AcademicDegree, EmploymentStatus } from '@/lib/utils'
 import LecturerForm from './lecturer-form'
 import type {
   CreateLecturerRequest,

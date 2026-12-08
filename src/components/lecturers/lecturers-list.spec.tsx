@@ -2,11 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, render, screen, waitFor } from '../../../test/rtl-helper'
 import LecturersList from './lecturers-list'
 import type { PaginatedData } from '@/lib/common/pagination'
-import {
-  AcademicDegree,
-  EmploymentStatus,
-  type Lecturer,
-} from '@/lib/lecturers/lecturer.types'
+import type { Lecturer } from '@/lib/lecturers/lecturer.types'
+import { AcademicDegree, EmploymentStatus } from '@/lib/utils'
 import {
   getLecturersQuery,
   type GetLecturersQueryResult,
