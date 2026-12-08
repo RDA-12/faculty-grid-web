@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { toast } from 'sonner'
@@ -28,6 +28,8 @@ import {
 import type { CourseOfferingSchedule } from '@/lib/course-offering-schedules/course-offering-schedule.types'
 import type { Term } from '@/lib/terms/term.types'
 import type { Course } from '@/lib/courses/course.types'
+import { useCourse } from '@/lib/courses/courses.hook'
+import { calculateCourseEndTime } from '@/lib/utils'
 import CourseOfferingsCombobox, {
   type CourseOfferingOption,
 } from '../course-offerings/course-offerings-combobox'
@@ -100,6 +102,68 @@ export default function CourseOfferingScheduleForm({
     control,
     name: 'createNewCourseOffering',
   })
+  const startTime = useWatch({
+    control,
+    name: 'startTime',
+  })
+
+  const fetchedCourseId =
+    isUpdateMode || !createNewCourseOffering
+      ? (selectedCourseOffering?.course.id ?? null)
+      : null
+
+  const {
+    course: fetchedCourse,
+    error: fetchedCourseError,
+    isLoading: isLoadingCourse,
+  } = useCourse(fetchedCourseId, {
+    onResult: (res, { refresh }) => {
+      if (!res.error) return
+      toast.error(res.error.title, {
+        description: res.error.detail,
+        duration: Infinity,
+        position: 'top-center',
+        action: {
+          label: 'Coba lagi',
+          onClick: () => {
+            refresh()
+          },
+        },
+      })
+    },
+  })
+
+  const activeCourse =
+    !isUpdateMode && createNewCourseOffering ? selectedCourse : fetchedCourse
+  const isValidStartTime = /^([01]\d|2[0-3]):[0-5]\d$/.test(startTime ?? '')
+  const calculatedEndTime =
+    activeCourse && isValidStartTime
+      ? calculateCourseEndTime(
+          startTime,
+          activeCourse.credits,
+          activeCourse.deliveryType,
+        )
+      : undefined
+  const isEndTimeOverflowing = calculatedEndTime === null
+  const isCourseBlocked =
+    Boolean(fetchedCourseId) && (isLoadingCourse || Boolean(fetchedCourseError))
+
+  useEffect(() => {
+    if (calculatedEndTime) {
+      setValue('endTime', calculatedEndTime)
+      clearErrors('endTime')
+      return
+    }
+
+    if (calculatedEndTime === null) {
+      setValue('endTime', '')
+      return
+    }
+
+    if (!isLoadingCourse) {
+      setValue('endTime', '')
+    }
+  }, [calculatedEndTime, clearErrors, isLoadingCourse, setValue])
 
   const { createCourseOfferingSchedule, pendingCreation } =
     useCreateCourseOfferingSchedule((_vars, res) => {
@@ -365,11 +429,19 @@ export default function CourseOfferingScheduleForm({
                 <Input
                   id="endTime"
                   type="time"
-                  aria-invalid={!!errors?.endTime}
+                  readOnly
+                  className="bg-muted cursor-not-allowed"
+                  aria-invalid={isEndTimeOverflowing || !!errors?.endTime}
                   {...register('endTime')}
                 />
-                {errors?.endTime && (
-                  <FieldError>{errors.endTime?.message}</FieldError>
+                {isEndTimeOverflowing ? (
+                  <FieldError>
+                    Waktu selesai tidak boleh melewati 23:59
+                  </FieldError>
+                ) : (
+                  errors?.endTime && (
+                    <FieldError>{errors.endTime?.message}</FieldError>
+                  )
                 )}
               </Field>
             </div>
@@ -415,7 +487,11 @@ export default function CourseOfferingScheduleForm({
         </FieldSet>
 
         <Field>
-          <Button type="submit" disabled={isPending} icon-data="inline-left">
+          <Button
+            type="submit"
+            disabled={isPending || isCourseBlocked || isEndTimeOverflowing}
+            icon-data="inline-left"
+          >
             {isPending && <Spinner />}
             {isUpdateMode ? 'Perbarui jadwal' : 'Buat jadwal'}
           </Button>

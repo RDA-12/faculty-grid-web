@@ -83,6 +83,30 @@ vi.mock('@/lib/rooms/rooms.hook', () => ({
   }),
 }))
 
+vi.mock('@/lib/courses/courses.hook', () => ({
+  useCourses: vi.fn().mockReturnValue({
+    courses: {
+      data: [],
+      pagination: { page: 1, pageSize: 5, total: 0 },
+    },
+  }),
+  useCourse: vi.fn().mockReturnValue({
+    course: {
+      id: 'course-1',
+      code: 'IF101',
+      name: 'Algoritma dan Pemrograman',
+      credits: 3,
+      semester: 1,
+      courseType: 'mandatory',
+      deliveryType: 'theory',
+      programId: 'program-1',
+    },
+    error: null,
+    isLoading: false,
+    refresh: vi.fn(),
+  }),
+}))
+
 describe('CourseOfferingSchedulesTable', () => {
   const schedules: CourseOfferingSchedule[] = [
     {
@@ -327,7 +351,7 @@ describe('CourseOfferingSchedulesTable', () => {
           weekNumber: 3,
           date: schedules[0].date,
           startTime: schedules[0].startTime,
-          endTime: schedules[0].endTime,
+          endTime: '11:00',
           lecturerId: schedules[0].lecturer.id,
           roomId: schedules[0].room!.id,
         }),

@@ -68,6 +68,12 @@ vi.mock('@/lib/courses/courses.hook', () => ({
       pagination: { page: 1, pageSize: 5, total: 1 },
     },
   }),
+  useCourse: vi.fn().mockReturnValue({
+    course: null,
+    error: null,
+    isLoading: false,
+    refresh: vi.fn(),
+  }),
 }))
 
 vi.mock('@/lib/lecturers/lecturers.hook', () => ({

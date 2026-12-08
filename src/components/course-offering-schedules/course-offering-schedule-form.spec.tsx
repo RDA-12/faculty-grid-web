@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   act,
   fireEvent,
@@ -14,6 +14,8 @@ import {
 } from '@/lib/course-offering-schedules/course-offering-schedules.action'
 import { createCourseOfferingAction } from '@/lib/course-offerings/course-offerings.action'
 import type { ActionState } from '@/lib/common/types'
+import { useQueryResultEffect } from '@/lib/common/use-query-result'
+import { useCourse } from '@/lib/courses/courses.hook'
 import type { CourseOfferingSchedule } from '@/lib/course-offering-schedules/course-offering-schedule.types'
 import type { CourseOffering } from '@/lib/course-offerings/course-offering.types'
 import { TermStatus, type Term } from '@/lib/terms/term.types'
@@ -80,6 +82,16 @@ const courses: Course[] = [
     semester: 1,
     courseType: CourseType.mandatory,
     deliveryType: CourseDeliveryType.theory,
+    programId: 'program-1',
+  },
+  {
+    id: 'course-2',
+    code: 'IF102',
+    name: 'Praktikum Struktur Data',
+    credits: 2,
+    semester: 2,
+    courseType: CourseType.mandatory,
+    deliveryType: CourseDeliveryType.labwork,
     programId: 'program-1',
   },
 ]
@@ -167,9 +179,25 @@ vi.mock('@/lib/courses/courses.hook', () => ({
           deliveryType: 'theory',
           programId: 'program-1',
         },
+        {
+          id: 'course-2',
+          code: 'IF102',
+          name: 'Praktikum Struktur Data',
+          credits: 2,
+          semester: 2,
+          courseType: 'mandatory',
+          deliveryType: 'labwork',
+          programId: 'program-1',
+        },
       ],
-      pagination: { page: 1, pageSize: 5, total: 1 },
+      pagination: { page: 1, pageSize: 5, total: 2 },
     },
+  }),
+  useCourse: vi.fn().mockReturnValue({
+    course: null,
+    error: null,
+    isLoading: false,
+    refresh: vi.fn(),
   }),
 }))
 
@@ -211,6 +239,15 @@ vi.mock('@/lib/rooms/rooms.hook', () => ({
 }))
 
 describe('CourseOfferingScheduleForm', () => {
+  beforeEach(() => {
+    vi.mocked(useCourse).mockImplementation((id) => ({
+      course: courses.find((c) => c.id === id) ?? null,
+      error: null,
+      isLoading: false,
+      refresh: vi.fn(),
+    }))
+  })
+
   async function clickSubmit(user: UserEvent) {
     await user.click(screen.getByRole('button', { name: /buat jadwal/i }))
   }
@@ -257,7 +294,6 @@ describe('CourseOfferingScheduleForm', () => {
       weekNumber?: string
       date?: string
       startTime?: string
-      endTime?: string
     },
   ) {
     const weekNumberInput = screen.getByLabelText(/pertemuan ke-/i)
@@ -269,9 +305,6 @@ describe('CourseOfferingScheduleForm', () => {
     })
     fireEvent.change(screen.getByLabelText(/waktu mulai/i), {
       target: { value: overrides?.startTime ?? '08:30' },
-    })
-    fireEvent.change(screen.getByLabelText(/waktu selesai/i), {
-      target: { value: overrides?.endTime ?? '10:00' },
     })
 
     await user.click(screen.getByRole('combobox', { name: 'Pilih dosen' }))
@@ -315,6 +348,7 @@ describe('CourseOfferingScheduleForm', () => {
       expect(dateEl).toBeVisible()
       expect(startTimeEl).toBeVisible()
       expect(endTimeEl).toBeVisible()
+      expect(endTimeEl).toHaveAttribute('readonly')
       expect(lecturerEl).toBeVisible()
       expect(roomEl).toBeVisible()
       expect(submitBtn).toBeVisible()
@@ -459,20 +493,119 @@ describe('CourseOfferingScheduleForm', () => {
       expect(createCourseOfferingAction).not.toHaveBeenCalled()
     })
 
-    it('should show validation error when endTime is not after startTime', async () => {
+    it('should auto-calculate endTime for theory and labwork courses in select and create-new-offering modes', async () => {
+      const { user } = render(<CourseOfferingScheduleForm />)
+
+      // Select mode: offering-1 -> course-1 (3 credits, theory = 150 min)
+      await selectCourseOffering(user, courseOfferings[0])
+      fireEvent.change(screen.getByLabelText(/waktu mulai/i), {
+        target: { value: '08:30' },
+      })
+      await waitFor(() =>
+        expect(screen.getByLabelText(/waktu selesai/i)).toHaveValue('11:00'),
+      )
+
+      // Switch to offering-2 -> course-2 (2 credits, labwork = 300 min)
+      await selectCourseOffering(user, courseOfferings[1])
+      await waitFor(() =>
+        expect(screen.getByLabelText(/waktu selesai/i)).toHaveValue('13:30'),
+      )
+
+      // Create-new-offering mode: select course-2 (labwork) and update startTime
+      await toggleCreateNewOffering(user)
+      await user.click(
+        screen.getByRole('combobox', { name: 'Pilih mata kuliah' }),
+      )
+      await user.click(
+        screen.getByRole('option', {
+          name: `${courses[1].code} - ${courses[1].name}`,
+        }),
+      )
+      fireEvent.change(screen.getByLabelText(/waktu mulai/i), {
+        target: { value: '10:00' },
+      })
+      await waitFor(() =>
+        expect(screen.getByLabelText(/waktu selesai/i)).toHaveValue('15:00'),
+      )
+    })
+
+    it('should show overflow error and disable submit when calculated endTime exceeds 23:59', async () => {
       const { user } = render(<CourseOfferingScheduleForm />)
 
       await selectCourseOffering(user, courseOfferings[0])
-      await fillScheduleDetails(user, {
-        startTime: '10:00',
-        endTime: '08:30',
+      fireEvent.change(screen.getByLabelText(/waktu mulai/i), {
+        target: { value: '22:00' },
       })
-      await clickSubmit(user)
+
+      await waitFor(() =>
+        expect(
+          screen.getByText('Waktu selesai tidak boleh melewati 23:59'),
+        ).toBeVisible(),
+      )
+      expect(screen.getByLabelText(/waktu selesai/i)).toHaveValue('')
+      expect(
+        screen.getByRole('button', { name: /buat jadwal/i }),
+      ).toBeDisabled()
+      expect(createCourseOfferingScheduleAction).not.toHaveBeenCalled()
+    })
+
+    it('should disable submit button while course metadata is loading', async () => {
+      vi.mocked(useCourse).mockReturnValue({
+        course: null,
+        error: null,
+        isLoading: true,
+        refresh: vi.fn(),
+      })
+
+      const { user } = render(<CourseOfferingScheduleForm />)
+      await selectCourseOffering(user, courseOfferings[0])
 
       expect(
-        screen.getByText('Waktu selesai harus setelah waktu mulai'),
-      ).toBeVisible()
-      expect(createCourseOfferingScheduleAction).not.toHaveBeenCalled()
+        screen.getByRole('button', { name: /buat jadwal/i }),
+      ).toBeDisabled()
+    })
+
+    it('should show retryable error toast and disable submit when loading course fails', async () => {
+      const refreshMock = vi.fn()
+      const courseErrorResult: ActionState<null, Course> = {
+        error: {
+          status: 500,
+          title: 'Internal error',
+          detail: 'Failed to load course',
+        },
+      }
+      vi.mocked(useCourse).mockImplementation((id, options) => {
+        useQueryResultEffect(
+          id ? courseErrorResult : undefined,
+          false,
+          refreshMock,
+          options?.onResult,
+        )
+        return {
+          course: null,
+          error: id ? courseErrorResult.error! : null,
+          isLoading: false,
+          refresh: refreshMock,
+        }
+      })
+
+      const { user } = render(<CourseOfferingScheduleForm />)
+      await selectCourseOffering(user, courseOfferings[0])
+
+      expect(
+        screen.getByRole('button', { name: /buat jadwal/i }),
+      ).toBeDisabled()
+
+      const regionEl = screen.getByRole('region', { name: /notifications/i })
+      await waitFor(() =>
+        expect(within(regionEl).getByText('Internal error')).toBeVisible(),
+      )
+      expect(within(regionEl).getByText('Failed to load course')).toBeVisible()
+
+      fireEvent.click(
+        within(regionEl).getByRole('button', { name: /coba lagi/i }),
+      )
+      expect(refreshMock).toHaveBeenCalledOnce()
     })
   })
 
@@ -516,7 +649,7 @@ describe('CourseOfferingScheduleForm', () => {
         weekNumber: 1,
         date: '2026-12-08',
         startTime: '08:30',
-        endTime: '10:00',
+        endTime: '11:00',
         lecturerId: lecturers[0].id,
         roomId: rooms[0].id,
       })
@@ -538,7 +671,7 @@ describe('CourseOfferingScheduleForm', () => {
           weekNumber: 2,
           date: '2026-12-15',
           startTime: '09:00',
-          endTime: '11:00',
+          endTime: '11:30',
           lecturer: {
             id: lecturers[0].id,
             displayName: lecturers[0].displayName,
@@ -558,7 +691,6 @@ describe('CourseOfferingScheduleForm', () => {
         weekNumber: '2',
         date: '2026-12-15',
         startTime: '09:00',
-        endTime: '11:00',
       })
       await clickSubmit(user)
 
@@ -576,7 +708,7 @@ describe('CourseOfferingScheduleForm', () => {
         weekNumber: 2,
         date: '2026-12-15',
         startTime: '09:00',
-        endTime: '11:00',
+        endTime: '11:30',
         lecturerId: lecturers[0].id,
         roomId: rooms[0].id,
       })
@@ -749,7 +881,7 @@ describe('CourseOfferingScheduleForm', () => {
         weekNumber: 1,
         date: '2026-12-08',
         startTime: '08:30',
-        endTime: '10:00',
+        endTime: '11:00',
         lecturerId: lecturers[0].id,
         roomId: rooms[0].id,
       })
@@ -795,7 +927,10 @@ describe('CourseOfferingScheduleForm', () => {
       expect(screen.getByLabelText(/pertemuan ke-/i)).toHaveValue(1)
       expect(screen.getByLabelText(/tanggal/i)).toHaveValue('2026-12-08')
       expect(screen.getByLabelText(/waktu mulai/i)).toHaveValue('08:30')
-      expect(screen.getByLabelText(/waktu selesai/i)).toHaveValue('10:00')
+      expect(screen.getByLabelText(/waktu selesai/i)).toHaveValue('11:00')
+      expect(screen.getByLabelText(/waktu selesai/i)).toHaveAttribute(
+        'readonly',
+      )
       expect(screen.getByRole('combobox', { name: 'Pilih dosen' })).toHaveValue(
         lecturers[0].displayName,
       )
@@ -855,9 +990,10 @@ describe('CourseOfferingScheduleForm', () => {
       fireEvent.change(screen.getByLabelText(/waktu mulai/i), {
         target: { value: '13:00' },
       })
-      fireEvent.change(screen.getByLabelText(/waktu selesai/i), {
-        target: { value: '15:00' },
-      })
+
+      await waitFor(() =>
+        expect(screen.getByLabelText(/waktu selesai/i)).toHaveValue('18:00'),
+      )
 
       await user.click(screen.getByRole('button', { name: /perbarui jadwal/i }))
 
@@ -869,7 +1005,7 @@ describe('CourseOfferingScheduleForm', () => {
           weekNumber: 3,
           date: '2026-12-22',
           startTime: '13:00',
-          endTime: '15:00',
+          endTime: '18:00',
           lecturerId: lecturers[0].id,
           roomId: rooms[0].id,
         }),
