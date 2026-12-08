@@ -29,6 +29,7 @@ import {
   GraduationCap,
   Layers,
   LayoutPanelLeft,
+  Rocket,
   UserRoundGroup,
   Users,
   type LucideIcon,
@@ -41,6 +42,8 @@ import {
 import type { Route } from 'next'
 import { usePathname } from 'next/navigation'
 import SidebarUser from './sidebar-user'
+import { Badge } from '../ui/badge'
+import { APP_VERSION } from '@/lib/constants'
 
 type MenuItem = {
   icon: LucideIcon
@@ -168,6 +171,10 @@ export function DashboardSidebar() {
         <SidebarMenu>
           <SidebarMenuItem>
             <div className="flex flex-col p-2">
+              <Badge>
+                <Rocket className="inline-start" />
+                {APP_VERSION}
+              </Badge>
               <p className="text-base font-bold">Faculty Grid</p>
               <p className="text-sm text-muted-foreground">
                 Sistem administrasi kampus
