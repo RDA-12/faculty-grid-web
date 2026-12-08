@@ -32,6 +32,7 @@ import {
   Rocket,
   UserRoundGroup,
   Users,
+  UsersRound,
   type LucideIcon,
 } from 'lucide-react'
 import {
@@ -149,6 +150,11 @@ const groups: MenuGroup[] = [
         icon: CalendarClock,
         label: 'Jadwal Perkuliahan',
         href: '/dashboard/course-offering-schedules',
+      },
+      {
+        icon: UsersRound,
+        label: 'Angkatan',
+        href: '/dashboard/cohorts',
       },
     ],
   },

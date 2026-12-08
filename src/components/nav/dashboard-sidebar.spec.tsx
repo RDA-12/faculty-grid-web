@@ -164,6 +164,10 @@ describe('DashboardSidebar', () => {
           name: 'Jadwal Perkuliahan',
           href: '/dashboard/course-offering-schedules',
         },
+        {
+          name: 'Angkatan',
+          href: '/dashboard/cohorts',
+        },
       ]
 
       for (const { name, href } of expectedLinks) {
