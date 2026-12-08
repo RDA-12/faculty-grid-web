@@ -14,9 +14,17 @@ import {
   type QueryHookOptions,
 } from '../common/use-query-result'
 import type { Staff } from './staff.types'
-import { createStaffAction, deleteStaffAction } from './staff.action'
+import {
+  createStaffAction,
+  deleteStaffAction,
+  updateStaffAction,
+} from './staff.action'
 import { getStaffQuery, type GetStaffQueryResult } from './staff.query'
-import type { CreateStaffRequest, StaffQueryParams } from './staff.schema'
+import type {
+  CreateStaffRequest,
+  StaffQueryParams,
+  UpdateStaffRequest,
+} from './staff.schema'
 
 const STAFF_KEY = ['staff'] as const
 
@@ -117,5 +125,50 @@ export function useDeleteStaff(
       mutation.mutate(staffMember)
     },
     pendingDeletion,
+  }
+}
+
+export type UpdateStaffVariables = {
+  id: string
+  data: UpdateStaffRequest
+}
+
+export function useUpdateStaff(
+  onSettled?: (
+    vars: UpdateStaffVariables,
+    res: ActionState<UpdateStaffRequest, Staff>,
+  ) => void,
+) {
+  const queryClient = useQueryClient()
+  const mutationKey = ['update-staff']
+
+  const mutation = useMutation({
+    mutationKey,
+    mutationFn: ({ id, data }: UpdateStaffVariables) =>
+      updateStaffAction(id, data),
+    onSettled: async (data, error, variables) => {
+      if (data && !data.error && !data.errors) {
+        await queryClient.invalidateQueries({ queryKey: STAFF_KEY })
+      }
+      if (!onSettled) return
+      if (data) onSettled(variables, data)
+      if (error) {
+        onSettled(variables, {
+          error: { status: 500, title: 'Internal error', detail: `${error}` },
+        })
+      }
+    },
+  })
+
+  const pendingUpdate = useMutationState({
+    filters: { mutationKey, status: 'pending' },
+    select: (m) => m.state.variables as UpdateStaffVariables,
+  })
+
+  return {
+    updateStaff: (id: string, data: UpdateStaffRequest) => {
+      mutation.mutate({ id, data })
+    },
+    pendingUpdate,
   }
 }

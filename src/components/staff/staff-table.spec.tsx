@@ -9,7 +9,7 @@ import {
 } from '../../../test/rtl-helper'
 import StaffTable from './staff-table'
 import type { Staff } from '@/lib/staff/staff.types'
-import { deleteStaffAction } from '@/lib/staff/staff.action'
+import { deleteStaffAction, updateStaffAction } from '@/lib/staff/staff.action'
 import type { ActionState } from '@/lib/common/types'
 import { AcademicDegree, EmploymentStatus } from '@/lib/utils'
 import { internalError } from '../../../test/mock/http-response/common.response'
@@ -17,6 +17,81 @@ import { internalError } from '../../../test/mock/http-response/common.response'
 vi.mock('@/lib/staff/staff.action', () => ({
   createStaffAction: vi.fn(),
   deleteStaffAction: vi.fn().mockResolvedValue({ data: true }),
+  updateStaffAction: vi.fn(),
+}))
+
+vi.mock('@/lib/faculties/faculties.hook', () => ({
+  useFaculties: vi.fn().mockReturnValue({
+    faculties: {
+      data: [{ id: 'faculty-1', name: 'Fakultas Teknik' }],
+      pagination: { page: 1, pageSize: 5, total: 1 },
+    },
+  }),
+  useFaculty: vi.fn().mockReturnValue({
+    faculty: null,
+    error: null,
+    isLoading: false,
+    refresh: vi.fn(),
+  }),
+}))
+
+vi.mock('@/lib/programs/programs.hook', () => ({
+  usePrograms: vi.fn().mockReturnValue({
+    programs: {
+      data: [
+        {
+          id: 'program-1',
+          name: 'Sistem Informasi',
+          facultyId: 'faculty-1',
+          degreeLevel: 'bachelor',
+        },
+      ],
+      pagination: { page: 1, pageSize: 5, total: 1 },
+    },
+  }),
+  useProgram: vi.fn().mockReturnValue({
+    program: null,
+    error: null,
+    isLoading: false,
+    refresh: vi.fn(),
+  }),
+}))
+
+vi.mock('@/lib/rank/rank.hook', () => ({
+  useRanks: vi.fn().mockReturnValue({
+    ranks: {
+      data: [
+        { id: 'rank-1', name: 'Penata Muda', shortName: 'III/a', type: 'asn' },
+      ],
+      pagination: { page: 1, pageSize: 5, total: 1 },
+    },
+  }),
+  useRank: vi.fn().mockReturnValue({
+    rank: {
+      id: 'rank-1',
+      name: 'Penata Muda',
+      shortName: 'III/a',
+      type: 'asn',
+    },
+    error: null,
+    isLoading: false,
+    refresh: vi.fn(),
+  }),
+}))
+
+vi.mock('@/lib/functional-titles/functional-titles.hook', () => ({
+  useFunctionalTitles: vi.fn().mockReturnValue({
+    functionalTitles: {
+      data: [{ id: 'ft-1', name: 'Pranata Komputer' }],
+      pagination: { page: 1, pageSize: 5, total: 1 },
+    },
+  }),
+  useFunctionalTitle: vi.fn().mockReturnValue({
+    functionalTitle: null,
+    error: null,
+    isLoading: false,
+    refresh: vi.fn(),
+  }),
 }))
 
 describe('StaffTable', () => {
@@ -174,6 +249,73 @@ describe('StaffTable', () => {
         name: /lihat detail/i,
       })
       expect(detailLink).toHaveAttribute('href', '/dashboard/staff/staff-1')
+    })
+
+    it('should open quick update dialog and call updateStaffAction keeping dialog open', async () => {
+      const targetStaff = staff[0]!
+      const updatedStaff: Staff = {
+        ...targetStaff,
+        name: 'Siti Rahayu Revisi',
+      }
+      vi.mocked(updateStaffAction).mockResolvedValueOnce({
+        data: updatedStaff,
+      })
+
+      const { user } = render(<StaffTable staff={staff} />)
+
+      await user.click(
+        screen.getByRole('button', {
+          name: `Aksi ${targetStaff.displayName}`,
+        }),
+      )
+      await user.click(screen.getByRole('menuitem', { name: /update cepat/i }))
+
+      const dialogEl = screen.getByRole('dialog', {
+        name: /perbarui tenaga kependidikan/i,
+      })
+      await waitFor(() => expect(dialogEl).toBeVisible())
+
+      const nameInput = within(dialogEl).getByLabelText(/nama lengkap/i)
+      expect(nameInput).toHaveValue(targetStaff.name)
+      expect(within(dialogEl).getByLabelText(/nama dengan gelar/i)).toHaveValue(
+        targetStaff.displayName,
+      )
+      expect(
+        within(dialogEl).getByRole('combobox', { name: /unit kerja/i }),
+      ).toHaveTextContent('Universitas')
+
+      await user.clear(nameInput)
+      await user.type(nameInput, 'Siti Rahayu Revisi')
+      await user.click(
+        within(dialogEl).getByRole('button', {
+          name: /perbarui tenaga kependidikan/i,
+        }),
+      )
+
+      await waitFor(() =>
+        expect(updateStaffAction).toHaveBeenCalledExactlyOnceWith(
+          targetStaff.id,
+          {
+            name: 'Siti Rahayu Revisi',
+            displayName: targetStaff.displayName,
+            facultyId: targetStaff.facultyId,
+            programId: targetStaff.programId,
+            employmentStatus: targetStaff.employmentStatus,
+            rankId: targetStaff.rankId,
+            functionalTitleId: targetStaff.functionalTitleId,
+            academicDegree: targetStaff.academicDegree,
+          },
+        ),
+      )
+
+      await waitFor(() =>
+        expect(
+          within(
+            screen.getByRole('region', { name: /notifications/i }),
+          ).getByText('Siti Rahayu Revisi berhasil diperbarui'),
+        ).toBeVisible(),
+      )
+      expect(dialogEl).toBeVisible()
     })
 
     it('should call deleteStaffAction when a staff member is deleted', async () => {

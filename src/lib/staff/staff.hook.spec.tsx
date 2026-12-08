@@ -1,9 +1,19 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { useCreateStaff, useDeleteStaff, useStaff } from './staff.hook'
+import {
+  useCreateStaff,
+  useDeleteStaff,
+  useStaff,
+  useUpdateStaff,
+  type UpdateStaffVariables,
+} from './staff.hook'
 import type { Staff } from './staff.types'
-import { createStaffAction, deleteStaffAction } from './staff.action'
+import {
+  createStaffAction,
+  deleteStaffAction,
+  updateStaffAction,
+} from './staff.action'
 import { getStaffQuery, type GetStaffQueryResult } from './staff.query'
-import type { CreateStaffRequest } from './staff.schema'
+import type { CreateStaffRequest, UpdateStaffRequest } from './staff.schema'
 import type { PaginatedData } from '../common/pagination'
 import type { ActionState } from '../common/types'
 import { AcademicDegree, EmploymentStatus } from '../utils'
@@ -52,6 +62,19 @@ vi.mock('./staff.action', () => ({
   }),
   deleteStaffAction: vi.fn().mockResolvedValue({
     data: true,
+  }),
+  updateStaffAction: vi.fn().mockResolvedValue({
+    data: {
+      id: 'id',
+      name: 'Siti Rahayu Revisi',
+      displayName: 'Siti Rahayu, M.Kom.',
+      facultyId: 'faculty-1',
+      programId: null,
+      employmentStatus: 'asn',
+      rankId: 'rank-1',
+      functionalTitleId: 'ft-1',
+      academicDegree: 'master',
+    },
   }),
 }))
 
@@ -457,6 +480,159 @@ describe('StaffHook', () => {
       )
 
       result.current.deleteStaff(staffToDelete)
+
+      await waitFor(() => expect(settled).toBe(true))
+      expect(spy).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('useUpdateStaff', () => {
+    const updateRequest: UpdateStaffRequest = {
+      name: 'Siti Rahayu Revisi',
+      displayName: 'Siti Rahayu, M.Kom.',
+      facultyId: 'faculty-1',
+      programId: null,
+      employmentStatus: EmploymentStatus.asn,
+      rankId: 'rank-1',
+      functionalTitleId: 'ft-1',
+      academicDegree: AcademicDegree.master,
+    }
+
+    it('should call updateStaffAction once', async () => {
+      const { result } = renderHook(() => useUpdateStaff())
+
+      result.current.updateStaff('id', updateRequest)
+
+      await waitFor(() =>
+        expect(updateStaffAction).toHaveBeenCalledExactlyOnceWith(
+          'id',
+          updateRequest,
+        ),
+      )
+    })
+
+    it('should call onSettled when success', async () => {
+      const expectedData: ActionState<UpdateStaffRequest, Staff> = {
+        data: {
+          id: 'id',
+          ...updateRequest,
+        },
+      }
+      vi.mocked(updateStaffAction).mockResolvedValueOnce(expectedData)
+      let receivedVars: UpdateStaffVariables
+      let receivedData: ActionState<UpdateStaffRequest, Staff>
+      const { result } = renderHook(() =>
+        useUpdateStaff((vars, data) => {
+          receivedVars = vars
+          receivedData = data
+        }),
+      )
+
+      result.current.updateStaff('id', updateRequest)
+
+      await waitFor(() =>
+        expect(receivedVars).toStrictEqual({ id: 'id', data: updateRequest }),
+      )
+      await waitFor(() => expect(receivedData).toStrictEqual(expectedData))
+    })
+
+    it('should call onSettled when failed', async () => {
+      const expectedData: ActionState<UpdateStaffRequest, Staff> = {
+        error: {
+          status: 500,
+          ...internalError.error,
+        },
+      }
+      vi.mocked(updateStaffAction).mockResolvedValueOnce(expectedData)
+      let receivedVars: UpdateStaffVariables
+      let receivedData: ActionState<UpdateStaffRequest, Staff>
+      const { result } = renderHook(() =>
+        useUpdateStaff((vars, data) => {
+          receivedVars = vars
+          receivedData = data
+        }),
+      )
+
+      result.current.updateStaff('id', updateRequest)
+
+      await waitFor(() =>
+        expect(receivedVars).toStrictEqual({ id: 'id', data: updateRequest }),
+      )
+      await waitFor(() => expect(receivedData).toStrictEqual(expectedData))
+    })
+
+    it('should update pendingUpdate list when called', async () => {
+      let resolve!: (v: ActionState<UpdateStaffRequest, Staff>) => void
+      vi.mocked(updateStaffAction).mockImplementationOnce(
+        () =>
+          new Promise((r) => {
+            resolve = r
+          }),
+      )
+      const { result } = renderHook(() => useUpdateStaff())
+
+      expect(result.current.pendingUpdate.length).toBe(0)
+
+      result.current.updateStaff('id', updateRequest)
+
+      await waitFor(() => expect(result.current.pendingUpdate.length).toBe(1))
+
+      await act(async () => {
+        resolve({ data: { id: 'id', ...updateRequest } })
+      })
+
+      await waitFor(() => expect(result.current.pendingUpdate.length).toBe(0))
+    })
+
+    it('should invalidate staff query when success', async () => {
+      const spy = vi.spyOn(queryClient, 'invalidateQueries')
+      const { result } = renderHook(() => useUpdateStaff())
+
+      result.current.updateStaff('id', updateRequest)
+
+      await waitFor(() =>
+        expect(spy).toHaveBeenCalledWith({
+          queryKey: ['staff'],
+        }),
+      )
+    })
+
+    it('should not invalidate staff query when failed', async () => {
+      const spy = vi.spyOn(queryClient, 'invalidateQueries')
+      vi.mocked(updateStaffAction).mockResolvedValueOnce({
+        error: {
+          status: 500,
+          ...internalError.error,
+        },
+      })
+      let settled = false
+      const { result } = renderHook(() =>
+        useUpdateStaff(() => {
+          settled = true
+        }),
+      )
+
+      result.current.updateStaff('id', updateRequest)
+
+      await waitFor(() => expect(settled).toBe(true))
+      expect(spy).not.toHaveBeenCalled()
+    })
+
+    it('should not invalidate staff query when validation errors returned', async () => {
+      const spy = vi.spyOn(queryClient, 'invalidateQueries')
+      vi.mocked(updateStaffAction).mockResolvedValueOnce({
+        errors: {
+          name: 'Wajib diisi',
+        },
+      })
+      let settled = false
+      const { result } = renderHook(() =>
+        useUpdateStaff(() => {
+          settled = true
+        }),
+      )
+
+      result.current.updateStaff('id', updateRequest)
 
       await waitFor(() => expect(settled).toBe(true))
       expect(spy).not.toHaveBeenCalled()

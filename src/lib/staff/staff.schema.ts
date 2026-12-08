@@ -68,6 +68,10 @@ export const CreateStaffSchema = z
 
 export type CreateStaffRequest = z.infer<typeof CreateStaffSchema>
 
+export const UpdateStaffSchema = CreateStaffSchema
+
+export type UpdateStaffRequest = z.infer<typeof UpdateStaffSchema>
+
 export const CreateStaffFormSchema = z
   .object({
     ...staffBaseFields,
@@ -100,6 +104,10 @@ export const CreateStaffFormSchema = z
   })
 
 export type CreateStaffFormValues = z.infer<typeof CreateStaffFormSchema>
+
+export const UpdateStaffFormSchema = CreateStaffFormSchema
+
+export type UpdateStaffFormValues = z.infer<typeof UpdateStaffFormSchema>
 
 export const StaffQueryScheme = z
   .object({

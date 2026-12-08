@@ -1,24 +1,47 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   act,
+  fireEvent,
   render,
   screen,
   waitFor,
   within,
   type UserEvent,
 } from '../../../test/rtl-helper'
-import { createStaffAction } from '@/lib/staff/staff.action'
+import { createStaffAction, updateStaffAction } from '@/lib/staff/staff.action'
 import type { ActionState } from '@/lib/common/types'
+import { useQueryResultEffect } from '@/lib/common/use-query-result'
 import type { Staff } from '@/lib/staff/staff.types'
-import type { CreateStaffRequest } from '@/lib/staff/staff.schema'
+import type {
+  CreateStaffRequest,
+  UpdateStaffRequest,
+} from '@/lib/staff/staff.schema'
 import { AcademicDegree, EmploymentStatus } from '@/lib/utils'
+import type { Faculty } from '@/lib/faculties/faculty.types'
+import { ProgramDegreeLevel, type Program } from '@/lib/programs/program.types'
 import { RankType, type Rank } from '@/lib/rank/rank.types'
-import { useRanks } from '@/lib/rank/rank.hook'
+import type { FunctionalTitle } from '@/lib/functional-titles/functional-titles.types'
+import { useFaculty } from '@/lib/faculties/faculties.hook'
+import { useProgram } from '@/lib/programs/programs.hook'
+import { useRank, useRanks } from '@/lib/rank/rank.hook'
+import { useFunctionalTitle } from '@/lib/functional-titles/functional-titles.hook'
 import StaffForm from './staff-form'
 
 vi.mock('@/lib/staff/staff.action', () => ({
   createStaffAction: vi.fn(),
+  updateStaffAction: vi.fn(),
 }))
+
+const faculties: Faculty[] = [{ id: 'faculty-1', name: 'Fakultas Teknik' }]
+
+const programs: Program[] = [
+  {
+    id: 'program-1',
+    name: 'Sistem Informasi',
+    facultyId: 'faculty-1',
+    degreeLevel: ProgramDegreeLevel.bachelor,
+  },
+]
 
 const ranks: Rank[] = [
   {
@@ -35,6 +58,10 @@ const ranks: Rank[] = [
   },
 ]
 
+const functionalTitles: FunctionalTitle[] = [
+  { id: 'ft-1', name: 'Pranata Komputer' },
+]
+
 vi.mock('@/lib/faculties/faculties.hook', () => ({
   useFaculties: vi.fn().mockReturnValue({
     faculties: {
@@ -47,6 +74,7 @@ vi.mock('@/lib/faculties/faculties.hook', () => ({
       pagination: { page: 1, pageSize: 5, total: 1 },
     },
   }),
+  useFaculty: vi.fn(),
 }))
 
 vi.mock('@/lib/programs/programs.hook', () => ({
@@ -63,10 +91,12 @@ vi.mock('@/lib/programs/programs.hook', () => ({
       pagination: { page: 1, pageSize: 5, total: 1 },
     },
   }),
+  useProgram: vi.fn(),
 }))
 
 vi.mock('@/lib/rank/rank.hook', () => ({
   useRanks: vi.fn(),
+  useRank: vi.fn(),
 }))
 
 vi.mock('@/lib/functional-titles/functional-titles.hook', () => ({
@@ -76,10 +106,35 @@ vi.mock('@/lib/functional-titles/functional-titles.hook', () => ({
       pagination: { page: 1, pageSize: 5, total: 1 },
     },
   }),
+  useFunctionalTitle: vi.fn(),
 }))
 
 describe('StaffForm', () => {
   beforeEach(() => {
+    vi.mocked(useFaculty).mockReturnValue({
+      faculty: null,
+      error: null,
+      isLoading: false,
+      refresh: vi.fn(),
+    })
+    vi.mocked(useProgram).mockReturnValue({
+      program: null,
+      error: null,
+      isLoading: false,
+      refresh: vi.fn(),
+    })
+    vi.mocked(useRank).mockReturnValue({
+      rank: null,
+      error: null,
+      isLoading: false,
+      refresh: vi.fn(),
+    })
+    vi.mocked(useFunctionalTitle).mockReturnValue({
+      functionalTitle: null,
+      error: null,
+      isLoading: false,
+      refresh: vi.fn(),
+    })
     vi.mocked(useRanks).mockImplementation((_initial, params) => {
       const filtered = params?.type
         ? ranks.filter((r) => r.type === params.type)
@@ -463,6 +518,286 @@ describe('StaffForm', () => {
           functionalTitleId: null,
           academicDegree: AcademicDegree.master,
         }),
+      )
+    })
+  })
+
+  describe('Update mode', () => {
+    const initialData: Staff = {
+      id: 'staff-1',
+      name: 'Siti Rahayu',
+      displayName: 'Siti Rahayu, S.Kom.',
+      facultyId: faculties[0]!.id,
+      programId: null,
+      employmentStatus: EmploymentStatus.asn,
+      rankId: ranks[0]!.id,
+      functionalTitleId: functionalTitles[0]!.id,
+      academicDegree: AcademicDegree.bachelor,
+    }
+
+    async function clickUpdateSubmit(user: UserEvent) {
+      await user.click(
+        screen.getByRole('button', { name: /perbarui tenaga kependidikan/i }),
+      )
+    }
+
+    function mockPrefillLoaded() {
+      vi.mocked(useFaculty).mockReturnValue({
+        faculty: faculties[0]!,
+        error: null,
+        isLoading: false,
+        refresh: vi.fn(),
+      })
+      vi.mocked(useRank).mockReturnValue({
+        rank: ranks[0]!,
+        error: null,
+        isLoading: false,
+        refresh: vi.fn(),
+      })
+      vi.mocked(useFunctionalTitle).mockReturnValue({
+        functionalTitle: functionalTitles[0]!,
+        error: null,
+        isLoading: false,
+        refresh: vi.fn(),
+      })
+    }
+
+    it('should prefill fields and comboboxes and show update button', () => {
+      mockPrefillLoaded()
+
+      render(<StaffForm initialData={initialData} />)
+
+      expect(screen.getByLabelText(/nama lengkap/i)).toHaveValue(
+        initialData.name,
+      )
+      expect(screen.getByLabelText(/nama dengan gelar/i)).toHaveValue(
+        initialData.displayName,
+      )
+      expect(
+        screen.getByRole('combobox', { name: /unit kerja/i }),
+      ).toHaveTextContent('Fakultas')
+      expect(
+        screen.getByRole('combobox', { name: 'Pilih fakultas' }),
+      ).toHaveValue(faculties[0]!.name)
+      expect(
+        screen.getByRole('combobox', { name: /pendidikan terakhir/i }),
+      ).toHaveTextContent('S1 - Sarjana')
+      expect(
+        screen.getByRole('combobox', { name: /status kepegawaian/i }),
+      ).toHaveTextContent('ASN')
+      expect(
+        screen.getByRole('combobox', { name: 'Pilih pangkat/golongan' }),
+      ).toHaveValue(ranks[0]!.name)
+      expect(
+        screen.getByRole('combobox', { name: 'Pilih jabatan fungsional' }),
+      ).toHaveValue(functionalTitles[0]!.name)
+      expect(
+        screen.getByRole('button', { name: /perbarui tenaga kependidikan/i }),
+      ).toBeVisible()
+    })
+
+    it('should disable submit button while initial prefill is loading', () => {
+      vi.mocked(useFaculty).mockReturnValue({
+        faculty: null,
+        error: null,
+        isLoading: true,
+        refresh: vi.fn(),
+      })
+
+      render(<StaffForm initialData={initialData} />)
+
+      expect(
+        screen.getByRole('button', { name: /perbarui tenaga kependidikan/i }),
+      ).toBeDisabled()
+    })
+
+    it('should show error toast with retry and disable submit button when prefill fails', async () => {
+      const refreshMock = vi.fn()
+      const facultyErrorResult: ActionState<null, Faculty> = {
+        error: {
+          status: 500,
+          title: 'Internal error',
+          detail: 'Failed to load faculty',
+        },
+      }
+      vi.mocked(useFaculty).mockImplementation((_id, options) => {
+        useQueryResultEffect(
+          facultyErrorResult,
+          false,
+          refreshMock,
+          options?.onResult,
+        )
+        return {
+          faculty: null,
+          error: facultyErrorResult.error!,
+          isLoading: false,
+          refresh: refreshMock,
+        }
+      })
+
+      render(<StaffForm initialData={initialData} />)
+
+      expect(
+        screen.getByRole('button', { name: /perbarui tenaga kependidikan/i }),
+      ).toBeDisabled()
+
+      const regionEl = screen.getByRole('region', { name: /notifications/i })
+      await waitFor(() =>
+        expect(within(regionEl).getByText('Internal error')).toBeVisible(),
+      )
+      expect(within(regionEl).getByText('Failed to load faculty')).toBeVisible()
+
+      fireEvent.click(
+        within(regionEl).getByRole('button', { name: /coba lagi/i }),
+      )
+      expect(refreshMock).toHaveBeenCalledOnce()
+    })
+
+    it('should disable save button and show spinner when update is pending', async () => {
+      mockPrefillLoaded()
+      let resolveAction!: (v: ActionState<UpdateStaffRequest, Staff>) => void
+      vi.mocked(updateStaffAction).mockImplementation(
+        () =>
+          new Promise((r) => {
+            resolveAction = r
+          }),
+      )
+
+      const { user } = render(<StaffForm initialData={initialData} />)
+
+      await clickUpdateSubmit(user)
+
+      expect(
+        screen.getByRole('button', { name: /perbarui tenaga kependidikan/i }),
+      ).toBeDisabled()
+      expect(screen.getByRole('status')).toBeVisible()
+
+      await act(async () => {
+        resolveAction({ data: initialData })
+      })
+
+      await waitFor(() =>
+        expect(
+          screen.getByRole('button', { name: /perbarui tenaga kependidikan/i }),
+        ).not.toBeDisabled(),
+      )
+      expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    })
+
+    it('should show validation error when name is cleared and submitted', async () => {
+      mockPrefillLoaded()
+
+      const { user } = render(<StaffForm initialData={initialData} />)
+
+      const inputEl = screen.getByLabelText(/nama lengkap/i)
+      await user.clear(inputEl)
+      await clickUpdateSubmit(user)
+
+      expect(await screen.findByText('Wajib diisi')).toBeVisible()
+      expect(updateStaffAction).not.toHaveBeenCalled()
+    })
+
+    it('should send unchanged fields along with updated fields on PUT', async () => {
+      mockPrefillLoaded()
+      vi.mocked(updateStaffAction).mockResolvedValueOnce({
+        data: {
+          ...initialData,
+          name: 'Siti Rahayu Revisi',
+        },
+      })
+
+      const { user } = render(<StaffForm initialData={initialData} />)
+
+      const nameInputEl = screen.getByLabelText(/nama lengkap/i)
+      await user.clear(nameInputEl)
+      await user.type(nameInputEl, 'Siti Rahayu Revisi')
+      await clickUpdateSubmit(user)
+
+      await waitFor(() =>
+        expect(updateStaffAction).toHaveBeenCalledExactlyOnceWith(
+          initialData.id,
+          {
+            name: 'Siti Rahayu Revisi',
+            displayName: initialData.displayName,
+            facultyId: initialData.facultyId,
+            programId: initialData.programId,
+            employmentStatus: initialData.employmentStatus,
+            rankId: initialData.rankId,
+            functionalTitleId: initialData.functionalTitleId,
+            academicDegree: initialData.academicDegree,
+          },
+        ),
+      )
+    })
+
+    it('should show success toast and error toast on update', async () => {
+      mockPrefillLoaded()
+      vi.mocked(updateStaffAction)
+        .mockResolvedValueOnce({
+          error: {
+            status: 500,
+            title: 'Update error',
+            detail: 'Update error detail',
+          },
+        })
+        .mockResolvedValueOnce({
+          data: {
+            ...initialData,
+            name: 'Siti Rahayu Revisi',
+          },
+        })
+
+      const { user } = render(<StaffForm initialData={initialData} />)
+
+      await clickUpdateSubmit(user)
+
+      const regionEl = screen.getByRole('region', { name: /notifications/i })
+      await waitFor(() =>
+        expect(within(regionEl).getByText('Update error')).toBeVisible(),
+      )
+      await waitFor(() =>
+        expect(within(regionEl).getByText('Update error detail')).toBeVisible(),
+      )
+
+      await clickUpdateSubmit(user)
+
+      await waitFor(() =>
+        expect(
+          within(regionEl).getByText('Siti Rahayu Revisi berhasil diperbarui'),
+        ).toBeVisible(),
+      )
+    })
+
+    it('should allow switching unit scope from faculty to program in update mode', async () => {
+      mockPrefillLoaded()
+      vi.mocked(updateStaffAction).mockResolvedValueOnce({
+        data: {
+          ...initialData,
+          facultyId: null,
+          programId: programs[0]!.id,
+        },
+      })
+
+      const { user } = render(<StaffForm initialData={initialData} />)
+
+      await selectUnitScope(user, 'Program Studi')
+      await selectProgram(user, programs[0]!.name)
+      await clickUpdateSubmit(user)
+
+      await waitFor(() =>
+        expect(updateStaffAction).toHaveBeenCalledExactlyOnceWith(
+          initialData.id,
+          {
+            name: initialData.name,
+            displayName: initialData.displayName,
+            facultyId: null,
+            programId: programs[0]!.id,
+            employmentStatus: initialData.employmentStatus,
+            rankId: initialData.rankId,
+            functionalTitleId: initialData.functionalTitleId,
+            academicDegree: initialData.academicDegree,
+          },
+        ),
       )
     })
   })

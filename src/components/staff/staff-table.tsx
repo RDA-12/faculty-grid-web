@@ -7,8 +7,10 @@ import { AcademicDegree, EmploymentStatus } from '@/lib/utils'
 import RowActions from '../common/row-actions'
 import { DataTable, type DefaultTableFeatures } from '../common/data-table'
 import { DeleteDialog, useDeleteDialog } from '../common/delete-dialog'
+import { UpdateDialog, useUpdateDialog } from '../common/update-dialog'
 import { useRef } from 'react'
 import { toast } from 'sonner'
+import StaffForm from './staff-form'
 
 const EMPLOYMENT_STATUS_LABELS: Record<EmploymentStatus, string> = {
   [EmploymentStatus.asn]: 'ASN',
@@ -32,9 +34,11 @@ const columnHelper = createColumnHelper<DefaultTableFeatures, Staff>()
 
 const createColumns = ({
   isDeleting,
+  onQuickUpdateClicked,
   onDeleteClicked,
 }: {
   isDeleting: (staffMember: Staff) => boolean
+  onQuickUpdateClicked?: (staffMember: Staff) => void
   onDeleteClicked?: (staffMember: Staff) => void
 }) =>
   columnHelper.columns([
@@ -71,6 +75,11 @@ const createColumns = ({
           label={row.original.displayName}
           detailHref={`/dashboard/staff/${row.original.id}`}
           isDeleting={isDeleting(row.original)}
+          onQuickUpdateClicked={() => {
+            if (onQuickUpdateClicked) {
+              onQuickUpdateClicked(row.original)
+            }
+          }}
           onDeleteClicked={() => {
             if (onDeleteClicked) {
               onDeleteClicked(row.original)
@@ -109,8 +118,13 @@ export default function StaffTable({ staff }: StaffTableProps) {
     },
   })
 
+  const staffUpdateDialogController = useUpdateDialog<Staff>()
+
   const columns = createColumns({
     isDeleting: (staffMember) => pendingDeletion.includes(staffMember),
+    onQuickUpdateClicked: (staffMember) => {
+      staffUpdateDialogController.open(staffMember)
+    },
     onDeleteClicked: (staffMember) => {
       staffDeleteDialogController.open(staffMember)
     },
@@ -124,6 +138,13 @@ export default function StaffTable({ staff }: StaffTableProps) {
         emptyMessage="Belum ada tenaga kependidikan yang ditambahkan"
         testId="StaffTable"
       />
+
+      <UpdateDialog
+        controller={staffUpdateDialogController}
+        title="Perbarui Tenaga Kependidikan"
+      >
+        {(staffMember) => <StaffForm initialData={staffMember} />}
+      </UpdateDialog>
 
       <DeleteDialog
         controller={staffDeleteDialogController}

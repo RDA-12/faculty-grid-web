@@ -14,16 +14,24 @@ import {
 import { Input } from '../ui/input'
 import { Button } from '../ui/button'
 import { Spinner } from '../ui/spinner'
-import { useCreateStaff } from '@/lib/staff/staff.hook'
+import type { ActionState } from '@/lib/common/types'
+import type { QueryResultHelpers } from '@/lib/common/use-query-result'
+import { useCreateStaff, useUpdateStaff } from '@/lib/staff/staff.hook'
 import {
   CreateStaffFormSchema,
   StaffUnitScope,
+  UpdateStaffFormSchema,
   type CreateStaffFormValues,
 } from '@/lib/staff/staff.schema'
+import type { Staff } from '@/lib/staff/staff.types'
 import { EmploymentStatus } from '@/lib/utils'
+import { useFaculty } from '@/lib/faculties/faculties.hook'
 import type { Faculty } from '@/lib/faculties/faculty.types'
+import { useProgram } from '@/lib/programs/programs.hook'
 import type { Program } from '@/lib/programs/program.types'
+import { useRank } from '@/lib/rank/rank.hook'
 import { RankType, type Rank } from '@/lib/rank/rank.types'
+import { useFunctionalTitle } from '@/lib/functional-titles/functional-titles.hook'
 import type { FunctionalTitle } from '@/lib/functional-titles/functional-titles.types'
 import FacultiesCombobox from '../faculties/faculties-combobox'
 import ProgramsCombobox from '../programs/programs-combobox'
@@ -33,15 +41,80 @@ import AcademicDegreeSelector from '../lecturers/academic-degree-selector'
 import EmploymentStatusSelector from '../lecturers/employment-status-selector'
 import StaffUnitSelector from './staff-unit-selector'
 
+type StaffFormProps = {
+  initialData?: Staff
+}
+
+function showPrefillErrorToast<T>(
+  res: ActionState<null, T>,
+  { refresh }: QueryResultHelpers,
+) {
+  if (!res.error) return
+  toast.error(res.error.title, {
+    description: res.error.detail,
+    duration: Infinity,
+    position: 'top-center',
+    action: {
+      label: 'Coba lagi',
+      onClick: () => {
+        refresh()
+      },
+    },
+  })
+}
+
+function getInitialUnitScope(initialData?: Staff): StaffUnitScope {
+  if (initialData?.facultyId) return StaffUnitScope.faculty
+  if (initialData?.programId) return StaffUnitScope.program
+  return StaffUnitScope.university
+}
+
 /**
- * Creates Fieldset consists of Fields to create staff
+ * Creates Fieldset consists of Fields to create or update staff
  */
-export default function StaffForm() {
-  const [selectedFaculty, setSelectedFaculty] = useState<Faculty | null>(null)
-  const [selectedProgram, setSelectedProgram] = useState<Program | null>(null)
-  const [selectedRank, setSelectedRank] = useState<Rank | null>(null)
-  const [selectedFunctionalTitle, setSelectedFunctionalTitle] =
-    useState<FunctionalTitle | null>(null)
+export default function StaffForm({ initialData }: StaffFormProps) {
+  const isUpdateMode = Boolean(initialData)
+  const [selectedFaculty, setSelectedFaculty] = useState<
+    Faculty | null | undefined
+  >(undefined)
+  const [selectedProgram, setSelectedProgram] = useState<
+    Program | null | undefined
+  >(undefined)
+  const [selectedRank, setSelectedRank] = useState<Rank | null | undefined>(
+    undefined,
+  )
+  const [selectedFunctionalTitle, setSelectedFunctionalTitle] = useState<
+    FunctionalTitle | null | undefined
+  >(undefined)
+
+  const {
+    faculty: initialFaculty,
+    error: initialFacultyError,
+    isLoading: isLoadingInitialFaculty,
+  } = useFaculty(initialData?.facultyId, {
+    onResult: showPrefillErrorToast,
+  })
+  const {
+    program: initialProgram,
+    error: initialProgramError,
+    isLoading: isLoadingInitialProgram,
+  } = useProgram(initialData?.programId, {
+    onResult: showPrefillErrorToast,
+  })
+  const {
+    rank: initialRank,
+    error: initialRankError,
+    isLoading: isLoadingInitialRank,
+  } = useRank(initialData?.rankId, {
+    onResult: showPrefillErrorToast,
+  })
+  const {
+    functionalTitle: initialFunctionalTitle,
+    error: initialFunctionalTitleError,
+    isLoading: isLoadingInitialFunctionalTitle,
+  } = useFunctionalTitle(initialData?.functionalTitleId, {
+    onResult: showPrefillErrorToast,
+  })
 
   const { createStaff, pendingCreation } = useCreateStaff((_args, data) => {
     if (data.error) {
@@ -59,6 +132,22 @@ export default function StaffForm() {
     }
   })
 
+  const { updateStaff, pendingUpdate } = useUpdateStaff((_args, data) => {
+    if (data.error) {
+      toast.error(data.error.title, {
+        description: data.error.detail,
+        duration: Infinity,
+        position: 'top-center',
+      })
+    }
+    if (data.data) {
+      toast.success(`${data.data.name} berhasil diperbarui`, {
+        duration: Infinity,
+        position: 'top-center',
+      })
+    }
+  })
+
   const {
     register,
     handleSubmit,
@@ -66,17 +155,19 @@ export default function StaffForm() {
     setValue,
     formState: { errors },
   } = useForm<CreateStaffFormValues>({
-    resolver: zodResolver(CreateStaffFormSchema),
+    resolver: zodResolver(
+      isUpdateMode ? UpdateStaffFormSchema : CreateStaffFormSchema,
+    ),
     defaultValues: {
-      name: '',
-      displayName: '',
-      unitScope: StaffUnitScope.university,
-      facultyId: null,
-      programId: null,
-      employmentStatus: undefined,
-      rankId: null,
-      functionalTitleId: null,
-      academicDegree: undefined,
+      name: initialData?.name ?? '',
+      displayName: initialData?.displayName ?? '',
+      unitScope: getInitialUnitScope(initialData),
+      facultyId: initialData?.facultyId ?? null,
+      programId: initialData?.programId ?? null,
+      employmentStatus: initialData?.employmentStatus ?? undefined,
+      rankId: initialData?.rankId ?? null,
+      functionalTitleId: initialData?.functionalTitleId ?? null,
+      academicDegree: initialData?.academicDegree ?? undefined,
     },
   })
 
@@ -89,17 +180,74 @@ export default function StaffForm() {
         ? RankType.military
         : undefined
 
-  const isPending = pendingCreation.length > 0
+  const comboboxFaculty =
+    selectedFaculty !== undefined
+      ? selectedFaculty
+      : isUpdateMode
+        ? initialFaculty
+        : null
+  const comboboxProgram =
+    selectedProgram !== undefined
+      ? selectedProgram
+      : isUpdateMode
+        ? initialProgram
+        : null
+  const comboboxRank =
+    selectedRank !== undefined
+      ? selectedRank
+      : isUpdateMode
+        ? initialRank
+        : null
+  const comboboxFunctionalTitle =
+    selectedFunctionalTitle !== undefined
+      ? selectedFunctionalTitle
+      : isUpdateMode
+        ? initialFunctionalTitle
+        : null
+
+  const isFacultyPrefillBlocked =
+    isUpdateMode &&
+    unitScope === StaffUnitScope.faculty &&
+    (isLoadingInitialFaculty ||
+      (Boolean(initialFacultyError) && selectedFaculty === undefined))
+  const isProgramPrefillBlocked =
+    isUpdateMode &&
+    unitScope === StaffUnitScope.program &&
+    (isLoadingInitialProgram ||
+      (Boolean(initialProgramError) && selectedProgram === undefined))
+  const isRankPrefillBlocked =
+    isUpdateMode &&
+    rankType !== undefined &&
+    (isLoadingInitialRank ||
+      (Boolean(initialRankError) && selectedRank === undefined))
+  const isFunctionalTitlePrefillBlocked =
+    isUpdateMode &&
+    (isLoadingInitialFunctionalTitle ||
+      (Boolean(initialFunctionalTitleError) &&
+        selectedFunctionalTitle === undefined))
+  const isPrefillBlocked =
+    isFacultyPrefillBlocked ||
+    isProgramPrefillBlocked ||
+    isRankPrefillBlocked ||
+    isFunctionalTitlePrefillBlocked
+  const isPending = isUpdateMode
+    ? pendingUpdate.length > 0
+    : pendingCreation.length > 0
 
   const onSubmit = (values: CreateStaffFormValues) => {
     const { unitScope: selectedScope, ...rest } = values
-    createStaff({
+    const payload = {
       ...rest,
       facultyId:
         selectedScope === StaffUnitScope.faculty ? rest.facultyId : null,
       programId:
         selectedScope === StaffUnitScope.program ? rest.programId : null,
-    })
+    }
+    if (initialData) {
+      updateStaff(initialData.id, payload)
+    } else {
+      createStaff(payload)
+    }
   }
 
   return (
@@ -160,7 +308,8 @@ export default function StaffForm() {
                 control={control}
                 render={({ field }) => (
                   <FacultiesCombobox
-                    value={selectedFaculty}
+                    value={comboboxFaculty}
+                    isLoading={isUpdateMode && isLoadingInitialFaculty}
                     onValueChange={(faculty) => {
                       setSelectedFaculty(faculty ?? null)
                       field.onChange(faculty?.id ?? null)
@@ -183,7 +332,8 @@ export default function StaffForm() {
                 control={control}
                 render={({ field }) => (
                   <ProgramsCombobox
-                    value={selectedProgram}
+                    value={comboboxProgram}
+                    isLoading={isUpdateMode && isLoadingInitialProgram}
                     onValueChange={(program) => {
                       setSelectedProgram(program ?? null)
                       field.onChange(program?.id ?? null)
@@ -250,7 +400,8 @@ export default function StaffForm() {
                   <RanksCombobox
                     key={rankType}
                     type={rankType}
-                    value={selectedRank}
+                    value={comboboxRank}
+                    isLoading={isUpdateMode && isLoadingInitialRank}
                     onValueChange={(rank) => {
                       setSelectedRank(rank ?? null)
                       field.onChange(rank?.id ?? null)
@@ -272,7 +423,8 @@ export default function StaffForm() {
               control={control}
               render={({ field }) => (
                 <FunctionalTitlesCombobox
-                  value={selectedFunctionalTitle}
+                  value={comboboxFunctionalTitle}
+                  isLoading={isUpdateMode && isLoadingInitialFunctionalTitle}
                   onValueChange={(ft) => {
                     setSelectedFunctionalTitle(ft ?? null)
                     field.onChange(ft?.id ?? null)
@@ -285,9 +437,15 @@ export default function StaffForm() {
             )}
           </Field>
           <Field>
-            <Button type="submit" disabled={isPending} icon-data="inline-left">
+            <Button
+              type="submit"
+              disabled={isPending || isPrefillBlocked}
+              icon-data="inline-left"
+            >
               {isPending && <Spinner />}
-              Buat tenaga kependidikan
+              {isUpdateMode
+                ? 'Perbarui tenaga kependidikan'
+                : 'Buat tenaga kependidikan'}
             </Button>
           </Field>
         </FieldGroup>
