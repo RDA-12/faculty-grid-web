@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { useCohorts, useCreateCohort } from './cohorts.hook'
+import { useCohorts, useCreateCohort, useDeleteCohort } from './cohorts.hook'
 import { CohortStatus, type Cohort } from './cohort.types'
-import { createCohortAction } from './cohorts.action'
+import { createCohortAction, deleteCohortAction } from './cohorts.action'
 import { getCohortsQuery, type GetCohortsQueryResult } from './cohorts.query'
 import type { CreateCohortRequest } from './cohorts.schema'
 import type { PaginatedData } from '../common/pagination'
@@ -38,6 +38,9 @@ vi.mock('./cohorts.action', () => ({
       entryYear: 2026,
       status: 'active',
     },
+  }),
+  deleteCohortAction: vi.fn().mockResolvedValue({
+    data: true,
   }),
 }))
 
@@ -318,6 +321,120 @@ describe('CohortsHook', () => {
       )
 
       result.current.createCohort(createRequest)
+
+      await waitFor(() => expect(settled).toBe(true))
+      expect(spy).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('useDeleteCohort', () => {
+    const cohortToDelete: Cohort = cohorts.data[0]!
+
+    it('should call deleteCohortAction once with cohort id', async () => {
+      const { result } = renderHook(() => useDeleteCohort())
+
+      result.current.deleteCohort(cohortToDelete)
+
+      await waitFor(() =>
+        expect(deleteCohortAction).toHaveBeenCalledExactlyOnceWith(
+          cohortToDelete.id,
+        ),
+      )
+    })
+
+    it('should call onSettled when success', async () => {
+      const expectedData: ActionState<string, boolean> = { data: true }
+      vi.mocked(deleteCohortAction).mockResolvedValueOnce(expectedData)
+      let receivedCohort: Cohort
+      let receivedData: ActionState<string, boolean>
+      const { result } = renderHook(() =>
+        useDeleteCohort((cohort, data) => {
+          receivedCohort = cohort
+          receivedData = data
+        }),
+      )
+
+      result.current.deleteCohort(cohortToDelete)
+
+      await waitFor(() => expect(receivedCohort).toStrictEqual(cohortToDelete))
+      await waitFor(() => expect(receivedData).toStrictEqual(expectedData))
+    })
+
+    it('should call onSettled when failed', async () => {
+      const expectedData: ActionState<string, boolean> = {
+        error: {
+          status: 500,
+          ...internalError.error,
+        },
+      }
+      vi.mocked(deleteCohortAction).mockResolvedValueOnce(expectedData)
+      let receivedCohort: Cohort
+      let receivedData: ActionState<string, boolean>
+      const { result } = renderHook(() =>
+        useDeleteCohort((cohort, data) => {
+          receivedCohort = cohort
+          receivedData = data
+        }),
+      )
+
+      result.current.deleteCohort(cohortToDelete)
+
+      await waitFor(() => expect(receivedCohort).toStrictEqual(cohortToDelete))
+      await waitFor(() => expect(receivedData).toStrictEqual(expectedData))
+    })
+
+    it('should update pendingDeletion list when called', async () => {
+      let resolve!: (v: ActionState<string, boolean>) => void
+      vi.mocked(deleteCohortAction).mockImplementationOnce(
+        () =>
+          new Promise((r) => {
+            resolve = r
+          }),
+      )
+      const { result } = renderHook(() => useDeleteCohort())
+
+      expect(result.current.pendingDeletion.length).toBe(0)
+
+      result.current.deleteCohort(cohortToDelete)
+
+      await waitFor(() => expect(result.current.pendingDeletion.length).toBe(1))
+
+      await act(async () => {
+        resolve({ data: true })
+      })
+
+      await waitFor(() => expect(result.current.pendingDeletion.length).toBe(0))
+    })
+
+    it('should invalidate cohorts query when success', async () => {
+      const spy = vi.spyOn(queryClient, 'invalidateQueries')
+      const { result } = renderHook(() => useDeleteCohort())
+
+      result.current.deleteCohort(cohortToDelete)
+
+      await waitFor(() =>
+        expect(spy).toHaveBeenCalledWith({
+          queryKey: ['cohorts'],
+        }),
+      )
+    })
+
+    it('should not invalidate cohorts query when failed', async () => {
+      const spy = vi.spyOn(queryClient, 'invalidateQueries')
+      vi.mocked(deleteCohortAction).mockResolvedValueOnce({
+        error: {
+          status: 500,
+          ...internalError.error,
+        },
+      })
+      let settled = false
+      const { result } = renderHook(() =>
+        useDeleteCohort(() => {
+          settled = true
+        }),
+      )
+
+      result.current.deleteCohort(cohortToDelete)
 
       await waitFor(() => expect(settled).toBe(true))
       expect(spy).not.toHaveBeenCalled()

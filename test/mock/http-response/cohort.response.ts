@@ -4,6 +4,7 @@ import {
   HTTPStatus,
   conflictError,
   internalError,
+  notFoundError,
   safeGetResponse,
 } from './common.response'
 import {
@@ -11,7 +12,7 @@ import {
   type Cohort,
 } from '../../../src/lib/cohorts/cohort.types'
 
-type CohortEndpoint = '/cohorts'
+type CohortEndpoint = '/cohorts' | '/cohorts/id'
 
 const cohortResponse: HTTPEndpointResponseMock<CohortEndpoint, Cohort> = {
   '/cohorts': {
@@ -65,6 +66,23 @@ const cohortResponse: HTTPEndpointResponseMock<CohortEndpoint, Cohort> = {
         },
       },
       409: conflictError,
+      500: internalError,
+    },
+  },
+  '/cohorts/id': {
+    DELETE: {
+      204: {
+        status: 204,
+        data: undefined,
+      },
+      401: {
+        status: 401,
+        error: {
+          title: 'Provided credential is invalid',
+          detail: 'Email/password/both is invalid. Please check again',
+        },
+      },
+      404: notFoundError,
       500: internalError,
     },
   },

@@ -14,7 +14,7 @@ import {
   type QueryHookOptions,
 } from '../common/use-query-result'
 import type { Cohort } from './cohort.types'
-import { createCohortAction } from './cohorts.action'
+import { createCohortAction, deleteCohortAction } from './cohorts.action'
 import { getCohortsQuery, type GetCohortsQueryResult } from './cohorts.query'
 import type { CohortsQueryParams, CreateCohortRequest } from './cohorts.schema'
 
@@ -81,5 +81,41 @@ export function useCreateCohort(
       mutation.mutate(args)
     },
     pendingCreation,
+  }
+}
+
+export function useDeleteCohort(
+  onSettled?: (vars: Cohort, res: ActionState<string, boolean>) => void,
+) {
+  const queryClient = useQueryClient()
+  const mutationKey = ['delete-cohort']
+
+  const mutation = useMutation({
+    mutationKey,
+    mutationFn: (cohort: Cohort) => deleteCohortAction(cohort.id),
+    onSettled: async (data, error, variables) => {
+      if (data && !data.error) {
+        await queryClient.invalidateQueries({ queryKey: COHORTS_KEY })
+      }
+      if (!onSettled) return
+      if (data) onSettled(variables, data)
+      if (error) {
+        onSettled(variables, {
+          error: { status: 500, title: 'Internal error', detail: `${error}` },
+        })
+      }
+    },
+  })
+
+  const pendingDeletion = useMutationState({
+    filters: { mutationKey, status: 'pending' },
+    select: (m) => m.state.variables as Cohort,
+  })
+
+  return {
+    deleteCohort: (cohort: Cohort) => {
+      mutation.mutate(cohort)
+    },
+    pendingDeletion,
   }
 }

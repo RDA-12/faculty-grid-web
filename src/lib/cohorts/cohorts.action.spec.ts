@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createCohortAction } from './cohorts.action'
+import { createCohortAction, deleteCohortAction } from './cohorts.action'
 import { CohortStatus } from './cohort.types'
 import type { CreateCohortRequest } from './cohorts.schema'
 import { getCohortResponse } from '../../../test/mock/http-response/cohort.response'
@@ -9,6 +9,9 @@ vi.mock('../common/http-client/http-client.browser', () => ({
   default: {
     post: vi.fn().mockImplementation(() => {
       return getCohortResponse('/cohorts', 'POST', 201)
+    }),
+    delete: vi.fn().mockImplementation(() => {
+      return getCohortResponse('/cohorts/id', 'DELETE', 204)
     }),
   },
 }))
@@ -133,6 +136,64 @@ describe('CohortsAction', () => {
           status: createRequest.status,
         },
       })
+    })
+  })
+
+  describe('deleteCohortAction', () => {
+    it('should return error when /cohorts/id returns 401', async () => {
+      const response = getCohortResponse('/cohorts/id', 'DELETE', 401)
+      vi.mocked(httpClient.delete).mockImplementationOnce(async () => {
+        return response
+      })
+
+      const result = await deleteCohortAction('id')
+
+      expect(result).toMatchObject({
+        error: { status: 401, ...response.error },
+      })
+    })
+
+    it('should return error when /cohorts/id returns 404', async () => {
+      const response = getCohortResponse('/cohorts/id', 'DELETE', 404)
+      vi.mocked(httpClient.delete).mockImplementationOnce(async () => {
+        return response
+      })
+
+      const result = await deleteCohortAction('id')
+
+      expect(result).toMatchObject({
+        error: { status: 404, ...response.error },
+      })
+    })
+
+    it('should return error when /cohorts/id failed', async () => {
+      const response = getCohortResponse('/cohorts/id', 'DELETE', 500)
+      vi.mocked(httpClient.delete).mockImplementationOnce(async () => {
+        return response
+      })
+
+      const result = await deleteCohortAction('id')
+
+      expect(result).toMatchObject({
+        error: { status: 500, ...response.error },
+      })
+    })
+
+    it('should return success when /cohorts/id success', async () => {
+      const result = await deleteCohortAction('id')
+
+      expect(result).toMatchObject({
+        data: true,
+      })
+    })
+
+    it('should call correct endpoint', async () => {
+      await deleteCohortAction('cohortId')
+
+      expect(httpClient.delete).toHaveBeenCalledExactlyOnceWith(
+        '/cohorts/cohortId',
+        {},
+      )
     })
   })
 })

@@ -39,3 +39,26 @@ export async function createCohortAction(
     data: response.data,
   }
 }
+
+export async function deleteCohortAction(
+  id: string,
+): Promise<ActionState<string, boolean>> {
+  const logger = getLogger('deleteCohortAction')
+
+  logger.debug('start deleting a cohort', { id })
+  const response = await httpClient.delete(`/cohorts/${id}`, {})
+
+  if (response?.error) {
+    logger.debug('delete cohort failed', { error: response.error })
+    return {
+      error: {
+        status: response.status,
+        ...response.error,
+      },
+    }
+  }
+  logger.debug('delete cohort success', { data: response.data })
+  return {
+    data: true,
+  }
+}
