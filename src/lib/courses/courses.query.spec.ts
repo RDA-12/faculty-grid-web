@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { getCourseResponse } from '../../../test/mock/http-response/course.response'
 import { getCourseByIdQuery, getCoursesQuery } from './courses.query'
 import type { PaginatedData } from '../common/pagination'
-import { CourseType, type Course } from './course.types'
+import { CourseDeliveryType, CourseType, type Course } from './course.types'
 import httpClient from '../../../test/mock/http-client'
 import type {
   HTTPResponse,
@@ -66,6 +66,7 @@ describe('CourseQuery', () => {
         programId: 'program-1',
         semester: 1,
         courseType: CourseType.mandatory,
+        deliveryType: CourseDeliveryType.theory,
       }
       await getCoursesQuery(httpClient, params)
 

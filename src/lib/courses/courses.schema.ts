@@ -1,6 +1,6 @@
 import z from 'zod'
 import { PaginationQuerySchema } from '../common/pagination'
-import { CourseType } from './course.types'
+import { CourseDeliveryType, CourseType } from './course.types'
 
 export const CreateCourseSchema = z.object({
   programId: z
@@ -24,6 +24,9 @@ export const CreateCourseSchema = z.object({
   courseType: z.enum(CourseType, {
     error: 'Wajib diisi',
   }),
+  deliveryType: z.enum(CourseDeliveryType, {
+    error: 'Wajib diisi',
+  }),
 })
 
 export type CreateCourseRequest = z.infer<typeof CreateCourseSchema>
@@ -38,6 +41,7 @@ export const CoursesQueryScheme = z
     programId: z.string().optional(),
     semester: z.number().int().min(1).max(16).optional(),
     courseType: z.enum(CourseType).optional(),
+    deliveryType: z.enum(CourseDeliveryType).optional(),
   })
   .and(PaginationQuerySchema)
 

@@ -4,7 +4,7 @@ import PageScaffold from '@/components/common/page-scaffold'
 import CoursesList from '@/components/courses/courses-list'
 import CoursesSearchBar from '@/components/courses/courses-search-bar'
 import httpClient from '@/lib/common/http-client/http-client.server'
-import { CourseType } from '@/lib/courses/course.types'
+import { CourseDeliveryType, CourseType } from '@/lib/courses/course.types'
 import { getCoursesQuery } from '@/lib/courses/courses.query'
 import { connection } from 'next/server'
 
@@ -22,6 +22,12 @@ export default async function CoursesPage(
   )
     ? (courseTypeParam as CourseType)
     : undefined
+  const deliveryTypeParam = searchParams['deliveryType']
+  const deliveryType = Object.values(CourseDeliveryType).includes(
+    deliveryTypeParam as CourseDeliveryType,
+  )
+    ? (deliveryTypeParam as CourseDeliveryType)
+    : undefined
   const semesterNum = searchParams['semester']
     ? Number(searchParams['semester'])
     : undefined
@@ -37,6 +43,7 @@ export default async function CoursesPage(
     programId: searchParams['programId'] ?? undefined,
     semester,
     courseType,
+    deliveryType,
     page: searchParams['page'] ? Number(searchParams['page']) : undefined,
     pageSize: searchParams['pageSize']
       ? Number(searchParams['pageSize'])

@@ -8,7 +8,11 @@ import {
   type UserEvent,
 } from '../../../test/rtl-helper'
 import CoursesTable from './courses-table'
-import { CourseType, type Course } from '@/lib/courses/course.types'
+import {
+  CourseDeliveryType,
+  CourseType,
+  type Course,
+} from '@/lib/courses/course.types'
 import {
   deleteCourseAction,
   updateCourseAction,
@@ -54,8 +58,14 @@ const COURSE_TYPE_LABELS: Record<CourseType, string> = {
   [CourseType.elective]: 'Pilihan',
 }
 
+const COURSE_DELIVERY_TYPE_LABELS: Record<CourseDeliveryType, string> = {
+  [CourseDeliveryType.theory]: 'Teori',
+  [CourseDeliveryType.labwork]: 'Praktikum',
+}
+
 describe('CoursesTable', () => {
   const types = [CourseType.mandatory, CourseType.elective]
+  const deliveryTypes = [CourseDeliveryType.theory, CourseDeliveryType.labwork]
   const courses: Course[] = Array.from({ length: 10 }, (_, index) => ({
     id: `${index}`,
     code: `IF10${index}`,
@@ -63,6 +73,7 @@ describe('CoursesTable', () => {
     credits: (index % 4) + 1,
     semester: (index % 8) + 1,
     courseType: types[index % types.length],
+    deliveryType: deliveryTypes[Math.floor(index / 2) % deliveryTypes.length],
     programId: `program-${index}`,
   }))
 
@@ -126,7 +137,7 @@ describe('CoursesTable', () => {
         ).toBeInTheDocument()
         expect(
           within(row).getByRole('cell', {
-            name: COURSE_TYPE_LABELS[c.courseType],
+            name: `${COURSE_TYPE_LABELS[c.courseType]} (${COURSE_DELIVERY_TYPE_LABELS[c.deliveryType]})`,
           }),
         ).toBeInTheDocument()
         expect(
@@ -211,6 +222,7 @@ describe('CoursesTable', () => {
             credits: courses[0].credits,
             semester: courses[0].semester,
             courseType: courses[0].courseType,
+            deliveryType: courses[0].deliveryType,
           },
         ),
       )

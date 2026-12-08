@@ -14,7 +14,11 @@ import {
 } from '@/lib/courses/courses.action'
 import type { ActionState } from '@/lib/common/types'
 import { useQueryResultEffect } from '@/lib/common/use-query-result'
-import { CourseType, type Course } from '@/lib/courses/course.types'
+import {
+  CourseDeliveryType,
+  CourseType,
+  type Course,
+} from '@/lib/courses/course.types'
 import CourseForm from './course-form'
 import type {
   CreateCourseRequest,
@@ -110,6 +114,13 @@ describe('CourseForm', () => {
     await user.click(screen.getByRole('option', { name: typeName }))
   }
 
+  async function selectDeliveryType(user: UserEvent, deliveryName: string) {
+    await user.click(
+      screen.getByRole('combobox', { name: /metode perkuliahan/i }),
+    )
+    await user.click(screen.getByRole('option', { name: deliveryName }))
+  }
+
   describe('Render', () => {
     it('should show all fields with ProgramsCombobox first', () => {
       render(<CourseForm />)
@@ -124,6 +135,9 @@ describe('CourseForm', () => {
       const typeEl = screen.getByRole('combobox', {
         name: /jenis mata kuliah/i,
       })
+      const deliveryEl = screen.getByRole('combobox', {
+        name: /metode perkuliahan/i,
+      })
 
       expect(programEl).toBeVisible()
       expect(codeEl).toBeVisible()
@@ -137,6 +151,7 @@ describe('CourseForm', () => {
       expect(semesterEl).toBeVisible()
       expect(screen.getByPlaceholderText('1')).toBeVisible()
       expect(typeEl).toBeVisible()
+      expect(deliveryEl).toBeVisible()
       expect(
         screen.getByRole('button', { name: /buat mata kuliah/i }),
       ).toBeVisible()
@@ -164,6 +179,7 @@ describe('CourseForm', () => {
       await inputCredits(user, '3')
       await inputSemester(user, '1')
       await selectCourseType(user, 'Wajib')
+      await selectDeliveryType(user, 'Teori')
       await clickSubmit(user)
 
       expect(
@@ -181,6 +197,7 @@ describe('CourseForm', () => {
             credits: 3,
             semester: 1,
             courseType: CourseType.mandatory,
+            deliveryType: CourseDeliveryType.theory,
           },
         })
       })
@@ -211,6 +228,7 @@ describe('CourseForm', () => {
       await inputCredits(user, '0')
       await inputSemester(user, '17')
       await selectCourseType(user, 'Wajib')
+      await selectDeliveryType(user, 'Teori')
       await clickSubmit(user)
 
       expect(screen.getByText('Minimal 1')).toBeVisible()
@@ -234,6 +252,7 @@ describe('CourseForm', () => {
       await inputCredits(user, '3')
       await inputSemester(user, '1')
       await selectCourseType(user, 'Wajib')
+      await selectDeliveryType(user, 'Teori')
       await clickSubmit(user)
 
       const regionEl = screen.getByRole('region', { name: /notifications/i })
@@ -255,6 +274,7 @@ describe('CourseForm', () => {
           credits: 3,
           semester: 1,
           courseType: CourseType.mandatory,
+          deliveryType: CourseDeliveryType.theory,
         },
       })
 
@@ -266,6 +286,7 @@ describe('CourseForm', () => {
       await inputCredits(user, '3')
       await inputSemester(user, '1')
       await selectCourseType(user, 'Wajib')
+      await selectDeliveryType(user, 'Teori')
       await clickSubmit(user)
 
       await waitFor(() =>
@@ -302,6 +323,7 @@ describe('CourseForm', () => {
       await inputCredits(user, '3')
       await inputSemester(user, '1')
       await selectCourseType(user, 'Pilihan')
+      await selectDeliveryType(user, 'Praktikum')
       await clickSubmit(user)
 
       const expectedArgs: CreateCourseRequest = {
@@ -311,6 +333,7 @@ describe('CourseForm', () => {
         credits: 3,
         semester: 1,
         courseType: CourseType.elective,
+        deliveryType: CourseDeliveryType.labwork,
       }
       expect(createCourseAction).toHaveBeenCalledExactlyOnceWith(expectedArgs)
     })
@@ -325,6 +348,7 @@ describe('CourseForm', () => {
       credits: 3,
       semester: 1,
       courseType: CourseType.mandatory,
+      deliveryType: CourseDeliveryType.theory,
     }
 
     async function clickUpdateSubmit(user: UserEvent) {
@@ -361,6 +385,7 @@ describe('CourseForm', () => {
         initialData.semester,
       )
       expect(screen.getAllByText('Wajib').length).toBeGreaterThan(0)
+      expect(screen.getAllByText('Teori').length).toBeGreaterThan(0)
       expect(
         screen.getByRole('button', { name: /perbarui mata kuliah/i }),
       ).toBeVisible()
@@ -493,6 +518,7 @@ describe('CourseForm', () => {
           credits: initialData.credits,
           semester: initialData.semester,
           courseType: initialData.courseType,
+          deliveryType: initialData.deliveryType,
         },
       )
     })

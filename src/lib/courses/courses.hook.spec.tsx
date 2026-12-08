@@ -8,7 +8,7 @@ import {
   type UpdateCourseVariables,
 } from './courses.hook'
 import type { PaginatedData } from '../common/pagination'
-import { CourseType, type Course } from './course.types'
+import { CourseDeliveryType, CourseType, type Course } from './course.types'
 import {
   getCourseByIdQuery,
   getCoursesQuery,
@@ -36,6 +36,7 @@ vi.mock('./courses.query', () => ({
           credits: 3,
           semester: 1,
           courseType: 'mandatory',
+          deliveryType: 'theory',
           programId: 'program-1',
         },
       ],
@@ -54,6 +55,7 @@ vi.mock('./courses.query', () => ({
       credits: 3,
       semester: 1,
       courseType: 'mandatory',
+      deliveryType: 'theory',
       programId: 'program-1',
     },
   }),
@@ -67,6 +69,7 @@ vi.mock('./courses.action', () => ({
       credits: 3,
       semester: 1,
       courseType: 'mandatory',
+      deliveryType: 'theory',
       programId: 'program-1',
     },
   }),
@@ -78,6 +81,7 @@ vi.mock('./courses.action', () => ({
       credits: 3,
       semester: 1,
       courseType: 'mandatory',
+      deliveryType: 'theory',
       programId: 'program-1',
     },
   }),
@@ -96,6 +100,7 @@ describe('CourseHook', () => {
         credits: 3,
         semester: 1,
         courseType: CourseType.mandatory,
+        deliveryType: CourseDeliveryType.theory,
         programId: 'program-1',
       },
     ],
@@ -113,6 +118,7 @@ describe('CourseHook', () => {
     credits: 3,
     semester: 1,
     courseType: CourseType.mandatory,
+    deliveryType: CourseDeliveryType.theory,
   }
 
   afterEach(() => {
@@ -157,6 +163,7 @@ describe('CourseHook', () => {
         programId: 'program-1',
         semester: 1,
         courseType: CourseType.mandatory,
+        deliveryType: CourseDeliveryType.theory,
       }
       const { result } = renderHook(() => useCourses(undefined, params))
 
@@ -427,6 +434,7 @@ describe('CourseHook', () => {
         credits: 3,
         semester: 1,
         courseType: CourseType.mandatory,
+        deliveryType: CourseDeliveryType.theory,
         programId: 'program-1',
       })
 
@@ -447,6 +455,7 @@ describe('CourseHook', () => {
         credits: 3,
         semester: 1,
         courseType: CourseType.mandatory,
+        deliveryType: CourseDeliveryType.theory,
         programId: 'program-1',
       }
       let receivedArgs: Course
@@ -479,6 +488,7 @@ describe('CourseHook', () => {
         credits: 3,
         semester: 1,
         courseType: CourseType.mandatory,
+        deliveryType: CourseDeliveryType.theory,
         programId: 'program-1',
       }
       let receivedData: ActionState<string, boolean>
@@ -509,6 +519,7 @@ describe('CourseHook', () => {
         credits: 3,
         semester: 1,
         courseType: CourseType.mandatory,
+        deliveryType: CourseDeliveryType.theory,
         programId: 'program-1',
       }
       const { result } = renderHook(() => useDeleteCourse())

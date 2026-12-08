@@ -61,6 +61,7 @@ vi.mock('@/lib/courses/courses.hook', () => ({
           credits: 3,
           semester: 1,
           courseType: 'mandatory',
+          deliveryType: 'theory',
           programId: 'program-1',
         },
       ],

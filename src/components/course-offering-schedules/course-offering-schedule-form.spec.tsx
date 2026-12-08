@@ -17,7 +17,11 @@ import type { ActionState } from '@/lib/common/types'
 import type { CourseOfferingSchedule } from '@/lib/course-offering-schedules/course-offering-schedule.types'
 import type { CourseOffering } from '@/lib/course-offerings/course-offering.types'
 import { TermStatus, type Term } from '@/lib/terms/term.types'
-import { CourseType, type Course } from '@/lib/courses/course.types'
+import {
+  CourseDeliveryType,
+  CourseType,
+  type Course,
+} from '@/lib/courses/course.types'
 import {
   AcademicDegree,
   EmploymentStatus,
@@ -78,6 +82,7 @@ const courses: Course[] = [
     credits: 3,
     semester: 1,
     courseType: CourseType.mandatory,
+    deliveryType: CourseDeliveryType.theory,
     programId: 'program-1',
   },
 ]
@@ -161,6 +166,7 @@ vi.mock('@/lib/courses/courses.hook', () => ({
           credits: 3,
           semester: 1,
           courseType: 'mandatory',
+          deliveryType: 'theory',
           programId: 'program-1',
         },
       ],

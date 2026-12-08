@@ -25,6 +25,7 @@ import type { Program } from '@/lib/programs/program.types'
 import { toast } from 'sonner'
 import ProgramsCombobox from '../programs/programs-combobox'
 import CourseTypeSelector from './course-type-selector'
+import CourseDeliveryTypeSelector from './course-delivery-type-selector'
 
 type CourseFormProps = {
   initialData?: Course
@@ -108,6 +109,7 @@ export default function CourseForm({ initialData }: CourseFormProps) {
       credits: initialData?.credits ?? undefined,
       semester: initialData?.semester ?? undefined,
       courseType: initialData?.courseType ?? undefined,
+      deliveryType: initialData?.deliveryType ?? undefined,
     },
   })
 
@@ -221,6 +223,23 @@ export default function CourseForm({ initialData }: CourseFormProps) {
             />
             {errors?.courseType && (
               <FieldError>{errors.courseType?.message}</FieldError>
+            )}
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="deliveryType">Metode Perkuliahan</FieldLabel>
+            <Controller
+              name="deliveryType"
+              control={control}
+              render={({ field }) => (
+                <CourseDeliveryTypeSelector
+                  id="deliveryType"
+                  value={field.value ?? undefined}
+                  onValueChange={field.onChange}
+                />
+              )}
+            />
+            {errors?.deliveryType && (
+              <FieldError>{errors.deliveryType?.message}</FieldError>
             )}
           </Field>
           <Field>

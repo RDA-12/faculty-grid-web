@@ -3,6 +3,11 @@ export enum CourseType {
   elective = 'elective',
 }
 
+export enum CourseDeliveryType {
+  theory = 'theory',
+  labwork = 'labwork',
+}
+
 export type Course = {
   id: string
   code: string
@@ -16,5 +21,6 @@ export type Course = {
    */
   semester: number
   courseType: CourseType
+  deliveryType: CourseDeliveryType
   programId: string
 }

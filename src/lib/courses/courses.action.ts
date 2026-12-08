@@ -23,6 +23,7 @@ export async function createCourseAction(
     credits: args.credits,
     semester: args.semester,
     courseType: args.courseType,
+    deliveryType: args.deliveryType,
   })
   if (!parsedResult.success) {
     logger.debug('parse failed', { issues: parsedResult.error.issues })
@@ -62,6 +63,7 @@ export async function updateCourseAction(
     credits: args.credits,
     semester: args.semester,
     courseType: args.courseType,
+    deliveryType: args.deliveryType,
   })
   if (!parsedResult.success) {
     logger.debug('parse failed', { issues: parsedResult.error.issues })

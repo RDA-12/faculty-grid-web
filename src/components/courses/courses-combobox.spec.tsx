@@ -1,5 +1,9 @@
 import { useCourses } from '@/lib/courses/courses.hook'
-import { CourseType, type Course } from '@/lib/courses/course.types'
+import {
+  CourseDeliveryType,
+  CourseType,
+  type Course,
+} from '@/lib/courses/course.types'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor } from '../../../test/rtl-helper'
 import CoursesCombobox from './courses-combobox'
@@ -16,6 +20,7 @@ describe('CoursesCombobox', () => {
     credits: 3,
     semester: 1,
     courseType: CourseType.mandatory,
+    deliveryType: CourseDeliveryType.theory,
     programId: 'program-1',
   }))
   const useCoursesMock = vi.fn().mockReturnValue({
@@ -81,6 +86,7 @@ describe('CoursesCombobox', () => {
         credits: 2,
         semester: 2,
         courseType: CourseType.elective,
+        deliveryType: CourseDeliveryType.theory,
         programId: 'program-1',
       }
       render(<CoursesCombobox value={outsideValue} />)

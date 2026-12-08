@@ -20,7 +20,11 @@ import type {
   UpdateCourseOfferingRequest,
 } from '@/lib/course-offerings/course-offerings.schema'
 import { TermStatus, type Term } from '@/lib/terms/term.types'
-import { CourseType, type Course } from '@/lib/courses/course.types'
+import {
+  CourseDeliveryType,
+  CourseType,
+  type Course,
+} from '@/lib/courses/course.types'
 import { useTerm } from '@/lib/terms/terms.hook'
 import { useCourse } from '@/lib/courses/courses.hook'
 import CourseOfferingForm from './course-offering-form'
@@ -57,6 +61,7 @@ const courses: Course[] = [
     credits: 3,
     semester: 1,
     courseType: CourseType.mandatory,
+    deliveryType: CourseDeliveryType.theory,
     programId: 'program-1',
   },
   {
@@ -66,6 +71,7 @@ const courses: Course[] = [
     credits: 3,
     semester: 2,
     courseType: CourseType.mandatory,
+    deliveryType: CourseDeliveryType.theory,
     programId: 'program-1',
   },
 ]
@@ -113,6 +119,7 @@ vi.mock('@/lib/courses/courses.hook', () => ({
           credits: 3,
           semester: 1,
           courseType: 'mandatory',
+          deliveryType: 'theory',
           programId: 'program-1',
         },
         {
@@ -122,6 +129,7 @@ vi.mock('@/lib/courses/courses.hook', () => ({
           credits: 3,
           semester: 2,
           courseType: 'mandatory',
+          deliveryType: 'theory',
           programId: 'program-1',
         },
       ],

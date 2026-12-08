@@ -7,7 +7,7 @@ import {
 import { getCourseResponse } from '../../../test/mock/http-response/course.response'
 import httpClient from '../common/http-client/http-client.browser'
 import type { CreateCourseRequest, UpdateCourseRequest } from './courses.schema'
-import { CourseType } from './course.types'
+import { CourseDeliveryType, CourseType } from './course.types'
 
 vi.mock('../common/http-client/http-client.browser', () => ({
   default: {
@@ -34,6 +34,7 @@ describe('CourseAction', () => {
       credits: 3,
       semester: 1,
       courseType: CourseType.mandatory,
+      deliveryType: CourseDeliveryType.theory,
     }
 
     it('should return errors when programId validation failed', async () => {
@@ -166,6 +167,19 @@ describe('CourseAction', () => {
       })
     })
 
+    it('should return errors when deliveryType validation failed', async () => {
+      const result = await createCourseAction({
+        ...createRequest,
+        deliveryType: '' as unknown as CourseDeliveryType,
+      })
+
+      expect(result).toMatchObject({
+        errors: {
+          deliveryType: 'Wajib diisi',
+        },
+      })
+    })
+
     it('should return error when /courses failed', async () => {
       const response = getCourseResponse('/courses', 'POST', 500)
       vi.mocked(httpClient.post).mockImplementationOnce(async () => {
@@ -204,6 +218,7 @@ describe('CourseAction', () => {
       credits: 3,
       semester: 1,
       courseType: CourseType.mandatory,
+      deliveryType: CourseDeliveryType.theory,
     }
 
     it('should return errors when programId validation failed', async () => {
@@ -280,6 +295,19 @@ describe('CourseAction', () => {
       expect(result).toMatchObject({
         errors: {
           courseType: 'Wajib diisi',
+        },
+      })
+    })
+
+    it('should return errors when deliveryType validation failed', async () => {
+      const result = await updateCourseAction('courseId', {
+        ...updateRequest,
+        deliveryType: '' as unknown as CourseDeliveryType,
+      })
+
+      expect(result).toMatchObject({
+        errors: {
+          deliveryType: 'Wajib diisi',
         },
       })
     })

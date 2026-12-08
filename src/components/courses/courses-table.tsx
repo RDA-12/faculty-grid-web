@@ -1,7 +1,11 @@
 'use client'
 
 import { createColumnHelper } from '@tanstack/react-table'
-import { CourseType, type Course } from '@/lib/courses/course.types'
+import {
+  CourseDeliveryType,
+  CourseType,
+  type Course,
+} from '@/lib/courses/course.types'
 import RowActions from '../common/row-actions'
 import { useDeleteCourse } from '@/lib/courses/courses.hook'
 import { toast } from 'sonner'
@@ -14,6 +18,11 @@ import CourseForm from './course-form'
 const COURSE_TYPE_LABELS: Record<CourseType, string> = {
   [CourseType.mandatory]: 'Wajib',
   [CourseType.elective]: 'Pilihan',
+}
+
+const COURSE_DELIVERY_TYPE_LABELS: Record<CourseDeliveryType, string> = {
+  [CourseDeliveryType.theory]: 'Teori',
+  [CourseDeliveryType.labwork]: 'Praktikum',
 }
 
 const columnHelper = createColumnHelper<DefaultTableFeatures, Course>()
@@ -47,7 +56,8 @@ const createColumns = ({
     columnHelper.accessor('courseType', {
       id: 'courseType',
       header: 'Jenis',
-      cell: ({ getValue }) => COURSE_TYPE_LABELS[getValue()],
+      cell: ({ row }) =>
+        `${COURSE_TYPE_LABELS[row.original.courseType]} (${COURSE_DELIVERY_TYPE_LABELS[row.original.deliveryType]})`,
     }),
     columnHelper.display({
       id: 'semesterCredits',

@@ -6,7 +6,11 @@ import {
   notFoundError,
   safeGetResponse,
 } from './common.response'
-import { CourseType, type Course } from '../../../src/lib/courses/course.types'
+import {
+  CourseDeliveryType,
+  CourseType,
+  type Course,
+} from '../../../src/lib/courses/course.types'
 
 type CourseEndpoint = '/courses' | '/courses/id'
 
@@ -22,6 +26,7 @@ const courseResponse: HTTPEndpointResponseMock<CourseEndpoint, Course> = {
           credits: 3,
           semester: 1,
           courseType: CourseType.mandatory,
+          deliveryType: CourseDeliveryType.theory,
           programId: '01a1f881-5310-76ea-b7b7-56bc21c71aeb',
         },
       },
@@ -45,6 +50,7 @@ const courseResponse: HTTPEndpointResponseMock<CourseEndpoint, Course> = {
             credits: 3,
             semester: 1,
             courseType: CourseType.mandatory,
+            deliveryType: CourseDeliveryType.theory,
             programId: '01a1f881-5310-76ea-b7b7-56bc21c71aec',
           },
         ],
@@ -75,6 +81,7 @@ const courseResponse: HTTPEndpointResponseMock<CourseEndpoint, Course> = {
           credits: 3,
           semester: 1,
           courseType: CourseType.mandatory,
+          deliveryType: CourseDeliveryType.theory,
           programId: '01a1f881-5310-76ea-b7b7-56bc21c71aeb',
         },
       },
@@ -98,6 +105,7 @@ const courseResponse: HTTPEndpointResponseMock<CourseEndpoint, Course> = {
           credits: 3,
           semester: 1,
           courseType: CourseType.mandatory,
+          deliveryType: CourseDeliveryType.theory,
           programId: '01a1f881-5310-76ea-b7b7-56bc21c71aeb',
         },
       },

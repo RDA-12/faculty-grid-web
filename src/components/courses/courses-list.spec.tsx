@@ -2,7 +2,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, render, screen, waitFor } from '../../../test/rtl-helper'
 import CoursesList from './courses-list'
 import type { PaginatedData } from '@/lib/common/pagination'
-import { CourseType, type Course } from '@/lib/courses/course.types'
+import {
+  CourseDeliveryType,
+  CourseType,
+  type Course,
+} from '@/lib/courses/course.types'
 import {
   getCoursesQuery,
   type GetCoursesQueryResult,
@@ -47,6 +51,7 @@ describe('CoursesList', () => {
         credits: 3,
         semester: 1,
         courseType: CourseType.mandatory,
+        deliveryType: CourseDeliveryType.theory,
         programId: 'program-1',
       },
     ],
