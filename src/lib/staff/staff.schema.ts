@@ -1,4 +1,5 @@
 import z from 'zod'
+import { PaginationQuerySchema } from '../common/pagination'
 import { AcademicDegree, EmploymentStatus } from '../utils'
 
 export enum StaffUnitScope {
@@ -99,3 +100,17 @@ export const CreateStaffFormSchema = z
   })
 
 export type CreateStaffFormValues = z.infer<typeof CreateStaffFormSchema>
+
+export const StaffQueryScheme = z
+  .object({
+    search: z.string().optional(),
+    facultyId: z.string().optional(),
+    programId: z.string().optional(),
+    employmentStatus: z.enum(EmploymentStatus).optional(),
+    academicDegree: z.enum(AcademicDegree).optional(),
+    rankId: z.string().optional(),
+    functionalTitleId: z.string().optional(),
+  })
+  .and(PaginationQuerySchema)
+
+export type StaffQueryParams = z.input<typeof StaffQueryScheme>

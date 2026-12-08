@@ -13,6 +13,59 @@ type StaffEndpoint = '/staff'
 
 const staffResponse: HTTPEndpointResponseMock<StaffEndpoint, Staff> = {
   '/staff': {
+    GET: {
+      200: {
+        status: 200,
+        data: [
+          {
+            id: '01a2029d-5106-7e9e-9f28-f108b95c930c',
+            name: 'Siti Rahayu',
+            displayName: 'Siti Rahayu, S.Kom.',
+            facultyId: null,
+            programId: null,
+            employmentStatus: EmploymentStatus.asn,
+            rankId: '01a1f881-5310-76ea-b7b7-56bc21c71aeb',
+            functionalTitleId: null,
+            academicDegree: AcademicDegree.bachelor,
+          },
+          {
+            id: '01a2029d-5106-7e9e-9f28-f108b95c930d',
+            name: 'Ahmad Fauzi',
+            displayName: 'Ahmad Fauzi, M.T.',
+            facultyId: 'faculty-1',
+            programId: null,
+            employmentStatus: EmploymentStatus.military,
+            rankId: '01a1f881-5310-76ea-b7b7-56bc21c71aec',
+            functionalTitleId: 'ft-1',
+            academicDegree: AcademicDegree.master,
+          },
+          {
+            id: '01a2029d-5106-7e9e-9f28-f108b95c930e',
+            name: 'Dewi Lestari',
+            displayName: 'Dr. Dewi Lestari, M.Kom.',
+            facultyId: null,
+            programId: 'program-1',
+            employmentStatus: EmploymentStatus.contract,
+            rankId: null,
+            functionalTitleId: null,
+            academicDegree: AcademicDegree.doctorate,
+          },
+        ],
+        pagination: {
+          total: 3,
+          page: 1,
+          pageSize: 10,
+        },
+      },
+      401: {
+        status: 401,
+        error: {
+          title: 'Provided credential is invalid',
+          detail: 'Email/password/both is invalid. Please check again',
+        },
+      },
+      500: internalError,
+    },
     POST: {
       201: {
         status: 201,

@@ -1,13 +1,40 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { useCreateStaff } from './staff.hook'
+import { useCreateStaff, useStaff } from './staff.hook'
 import type { Staff } from './staff.types'
 import { createStaffAction } from './staff.action'
+import { getStaffQuery, type GetStaffQueryResult } from './staff.query'
 import type { CreateStaffRequest } from './staff.schema'
+import type { PaginatedData } from '../common/pagination'
 import type { ActionState } from '../common/types'
 import { AcademicDegree, EmploymentStatus } from '../utils'
 import { queryClient } from '../common/query-client'
 import { internalError } from '../../../test/mock/http-response/common.response'
 import { act, renderHook, waitFor } from '../../../test/rtl-helper'
+
+vi.mock('./staff.query', () => ({
+  getStaffQuery: vi.fn().mockResolvedValue({
+    data: {
+      data: [
+        {
+          id: 'id',
+          name: 'Siti Rahayu',
+          displayName: 'Siti Rahayu, S.Kom.',
+          facultyId: null,
+          programId: null,
+          employmentStatus: 'asn',
+          rankId: 'rank-1',
+          functionalTitleId: null,
+          academicDegree: 'bachelor',
+        },
+      ],
+      pagination: {
+        total: 1,
+        page: 1,
+        pageSize: 10,
+      },
+    },
+  }),
+}))
 
 vi.mock('./staff.action', () => ({
   createStaffAction: vi.fn().mockResolvedValue({
@@ -37,9 +64,149 @@ describe('StaffHook', () => {
     academicDegree: AcademicDegree.bachelor,
   }
 
+  const staffData: PaginatedData<Staff> = {
+    data: [
+      {
+        id: 'id',
+        name: 'Siti Rahayu',
+        displayName: 'Siti Rahayu, S.Kom.',
+        facultyId: null,
+        programId: null,
+        employmentStatus: EmploymentStatus.asn,
+        rankId: 'rank-1',
+        functionalTitleId: null,
+        academicDegree: AcademicDegree.bachelor,
+      },
+    ],
+    pagination: {
+      total: 1,
+      page: 1,
+      pageSize: 10,
+    },
+  }
+
   afterEach(() => {
     vi.clearAllMocks()
     vi.restoreAllMocks()
+  })
+
+  describe('useStaff', () => {
+    it('should have staff set when initialState have it and not run getStaffQuery', () => {
+      const { result } = renderHook(() => useStaff({ data: staffData }))
+
+      expect(result.current.staff).toStrictEqual(staffData)
+      expect(getStaffQuery).not.toHaveBeenCalled()
+    })
+
+    it('should have error set when initialState have it and not run getStaffQuery', async () => {
+      const { result } = renderHook(() =>
+        useStaff({
+          error: {
+            status: 500,
+            ...internalError.error,
+          },
+        }),
+      )
+
+      expect(result.current.error).toStrictEqual({
+        status: 500,
+        ...internalError.error,
+      })
+      expect(getStaffQuery).not.toHaveBeenCalled()
+    })
+
+    it('should run getStaffQuery when initialState is empty', async () => {
+      const { result } = renderHook(() => useStaff())
+
+      expect(getStaffQuery).toHaveBeenCalledOnce()
+      await waitFor(() => expect(result.current.staff).toBeTruthy())
+    })
+
+    it('should run getStaffQuery when initialState is empty with correct params', async () => {
+      const params = {
+        search: 'siti',
+        facultyId: 'faculty-1',
+        employmentStatus: EmploymentStatus.asn,
+        academicDegree: AcademicDegree.bachelor,
+        page: 1,
+        pageSize: 10,
+      }
+      const { result } = renderHook(() => useStaff(undefined, params))
+
+      expect(getStaffQuery).toHaveBeenCalledExactlyOnceWith(
+        expect.anything(),
+        params,
+      )
+      await waitFor(() => expect(result.current.staff).toBeTruthy())
+    })
+
+    it('should call onResult with settled result and refresh helper', async () => {
+      const onResult = vi.fn()
+      const { result } = renderHook(() =>
+        useStaff(undefined, undefined, { onResult }),
+      )
+
+      await waitFor(() => expect(result.current.staff).toBeTruthy())
+      expect(onResult).toHaveBeenCalledExactlyOnceWith(
+        { data: staffData },
+        { refresh: expect.any(Function) },
+      )
+    })
+
+    describe('refresh', () => {
+      it('should set isLoading to true and error to null when refresh invoked', async () => {
+        let resolve!: (v: GetStaffQueryResult) => void
+        vi.mocked(getStaffQuery).mockImplementationOnce(
+          () =>
+            new Promise((r) => {
+              resolve = r
+            }),
+        )
+        const { result } = renderHook(() =>
+          useStaff({
+            error: { status: 500, ...internalError.error },
+          }),
+        )
+        await waitFor(() => expect(result.current.isLoading).toBeFalsy())
+        await waitFor(() => expect(result.current.error).toBeTruthy())
+
+        result.current.refresh()
+
+        await waitFor(() => expect(result.current.isLoading).toBeTruthy())
+        await waitFor(() => expect(result.current.error).toBeFalsy())
+
+        await act(async () => {
+          resolve({ data: staffData })
+        })
+
+        await waitFor(() => expect(result.current.isLoading).toBeFalsy())
+        await waitFor(() => expect(result.current.error).toBeFalsy())
+      })
+
+      it('should call getStaffQuery on refresh', async () => {
+        const { result } = renderHook(() => useStaff())
+        await waitFor(() => expect(result.current.staff).toBeTruthy())
+
+        result.current.refresh()
+
+        await waitFor(() => expect(getStaffQuery).toHaveBeenCalledTimes(2))
+      })
+
+      it('should set error when getStaffQuery failed', async () => {
+        vi.mocked(getStaffQuery).mockResolvedValueOnce({
+          error: { ...internalError.error, status: 500 },
+        })
+        const { result } = renderHook(() => useStaff())
+
+        await waitFor(() => expect(result.current.isLoading).toBeFalsy())
+        await waitFor(() =>
+          expect(result.current.error).toStrictEqual({
+            ...internalError.error,
+            status: 500,
+          }),
+        )
+      })
+    })
   })
 
   describe('useCreateStaff', () => {
