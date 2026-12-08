@@ -2,11 +2,13 @@ export const instant = false
 
 import PageScaffold from '@/components/common/page-scaffold'
 import LecturersList from '@/components/lecturers/lecturers-list'
+import { GuestLecturersListSummary } from '@/components/lecturers/lecturers-list-summary'
 import LecturersSearchBar from '@/components/lecturers/lecturers-search-bar'
 import httpClient from '@/lib/common/http-client/http-client.server'
 import { AcademicDegree } from '@/lib/utils'
 import { LecturerType } from '@/lib/lecturers/lecturer.types'
 import { getLecturersQuery } from '@/lib/lecturers/lecturers.query'
+import { getGuestLecturerReportQuery } from '@/lib/reports/reports.query'
 import { connection } from 'next/server'
 
 export default async function GuestLecturersPage(
@@ -33,6 +35,7 @@ export default async function GuestLecturersPage(
       : undefined,
   }
   const result = await getLecturersQuery(httpClient, params)
+  const reportResult = await getGuestLecturerReportQuery(httpClient)
 
   return (
     <PageScaffold
@@ -50,6 +53,11 @@ export default async function GuestLecturersPage(
       ]}
     >
       <main className="flex-1 flex flex-col gap-4 min-h-0">
+        <GuestLecturersListSummary
+          initialData={
+            reportResult.error?.status === 401 ? undefined : reportResult
+          }
+        />
         <LecturersSearchBar
           initialParams={params}
           lecturerType={LecturerType.guest}
