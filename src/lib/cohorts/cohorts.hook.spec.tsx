@@ -1,12 +1,34 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { useCreateCohort } from './cohorts.hook'
+import { useCohorts, useCreateCohort } from './cohorts.hook'
 import { CohortStatus, type Cohort } from './cohort.types'
 import { createCohortAction } from './cohorts.action'
+import { getCohortsQuery, type GetCohortsQueryResult } from './cohorts.query'
 import type { CreateCohortRequest } from './cohorts.schema'
+import type { PaginatedData } from '../common/pagination'
 import type { ActionState } from '../common/types'
 import { queryClient } from '../common/query-client'
 import { internalError } from '../../../test/mock/http-response/common.response'
 import { act, renderHook, waitFor } from '../../../test/rtl-helper'
+
+vi.mock('./cohorts.query', () => ({
+  getCohortsQuery: vi.fn().mockResolvedValue({
+    data: {
+      data: [
+        {
+          id: 'id',
+          name: 'Angkatan 2026',
+          entryYear: 2026,
+          status: 'active',
+        },
+      ],
+      pagination: {
+        total: 1,
+        page: 1,
+        pageSize: 10,
+      },
+    },
+  }),
+}))
 
 vi.mock('./cohorts.action', () => ({
   createCohortAction: vi.fn().mockResolvedValue({
@@ -26,9 +48,143 @@ describe('CohortsHook', () => {
     status: CohortStatus.active,
   }
 
+  const cohorts: PaginatedData<Cohort> = {
+    data: [
+      {
+        id: 'id',
+        name: 'Angkatan 2026',
+        entryYear: 2026,
+        status: CohortStatus.active,
+      },
+    ],
+    pagination: {
+      total: 1,
+      page: 1,
+      pageSize: 10,
+    },
+  }
+
   afterEach(() => {
     vi.clearAllMocks()
     vi.restoreAllMocks()
+  })
+
+  describe('useCohorts', () => {
+    it('should have cohorts set when initialState have it and not run getCohortsQuery', () => {
+      const { result } = renderHook(() => useCohorts({ data: cohorts }))
+
+      expect(result.current.cohorts).toStrictEqual(cohorts)
+      expect(getCohortsQuery).not.toHaveBeenCalled()
+    })
+
+    it('should have error set when initialState have it and not run getCohortsQuery', async () => {
+      const { result } = renderHook(() =>
+        useCohorts({
+          error: {
+            status: 500,
+            ...internalError.error,
+          },
+        }),
+      )
+
+      expect(result.current.error).toStrictEqual({
+        status: 500,
+        ...internalError.error,
+      })
+      expect(getCohortsQuery).not.toHaveBeenCalled()
+    })
+
+    it('should run getCohortsQuery when initialState is empty', async () => {
+      const { result } = renderHook(() => useCohorts())
+
+      expect(getCohortsQuery).toHaveBeenCalledOnce()
+      await waitFor(() => expect(result.current.cohorts).toBeTruthy())
+    })
+
+    it('should run getCohortsQuery when initialState is empty with correct params', async () => {
+      const params = {
+        search: '2026',
+        status: CohortStatus.active,
+        entryYear: 2026,
+        page: 1,
+        pageSize: 10,
+      }
+      const { result } = renderHook(() => useCohorts(undefined, params))
+
+      expect(getCohortsQuery).toHaveBeenCalledExactlyOnceWith(
+        expect.anything(),
+        params,
+      )
+      await waitFor(() => expect(result.current.cohorts).toBeTruthy())
+    })
+
+    it('should call onResult with settled result and refresh helper', async () => {
+      const onResult = vi.fn()
+      const { result } = renderHook(() =>
+        useCohorts(undefined, undefined, { onResult }),
+      )
+
+      await waitFor(() => expect(result.current.cohorts).toBeTruthy())
+      expect(onResult).toHaveBeenCalledExactlyOnceWith(
+        { data: cohorts },
+        { refresh: expect.any(Function) },
+      )
+    })
+
+    describe('refresh', () => {
+      it('should set isLoading to true and error to null when refresh invoked', async () => {
+        let resolve!: (v: GetCohortsQueryResult) => void
+        vi.mocked(getCohortsQuery).mockImplementationOnce(
+          () =>
+            new Promise((r) => {
+              resolve = r
+            }),
+        )
+        const { result } = renderHook(() =>
+          useCohorts({
+            error: { status: 500, ...internalError.error },
+          }),
+        )
+        await waitFor(() => expect(result.current.isLoading).toBeFalsy())
+        await waitFor(() => expect(result.current.error).toBeTruthy())
+
+        result.current.refresh()
+
+        await waitFor(() => expect(result.current.isLoading).toBeTruthy())
+        await waitFor(() => expect(result.current.error).toBeFalsy())
+
+        await act(async () => {
+          resolve({ data: cohorts })
+        })
+
+        await waitFor(() => expect(result.current.isLoading).toBeFalsy())
+        await waitFor(() => expect(result.current.error).toBeFalsy())
+      })
+
+      it('should call getCohortsQuery on refresh', async () => {
+        const { result } = renderHook(() => useCohorts())
+        await waitFor(() => expect(result.current.cohorts).toBeTruthy())
+
+        result.current.refresh()
+
+        await waitFor(() => expect(getCohortsQuery).toHaveBeenCalledTimes(2))
+      })
+
+      it('should set error when getCohortsQuery failed', async () => {
+        vi.mocked(getCohortsQuery).mockResolvedValueOnce({
+          error: { ...internalError.error, status: 500 },
+        })
+        const { result } = renderHook(() => useCohorts())
+
+        await waitFor(() => expect(result.current.isLoading).toBeFalsy())
+        await waitFor(() =>
+          expect(result.current.error).toStrictEqual({
+            ...internalError.error,
+            status: 500,
+          }),
+        )
+      })
+    })
   })
 
   describe('useCreateCohort', () => {

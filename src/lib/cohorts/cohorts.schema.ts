@@ -1,4 +1,5 @@
 import z from 'zod'
+import { PaginationQuerySchema } from '../common/pagination'
 import { CohortStatus } from './cohort.types'
 
 export const CreateCohortSchema = z.object({
@@ -14,3 +15,13 @@ export const CreateCohortSchema = z.object({
 })
 
 export type CreateCohortRequest = z.infer<typeof CreateCohortSchema>
+
+export const CohortsQueryScheme = z
+  .object({
+    search: z.string().optional(),
+    status: z.enum(CohortStatus).optional(),
+    entryYear: z.number().int().min(1900).max(2100).optional(),
+  })
+  .and(PaginationQuerySchema)
+
+export type CohortsQueryParams = z.input<typeof CohortsQueryScheme>
