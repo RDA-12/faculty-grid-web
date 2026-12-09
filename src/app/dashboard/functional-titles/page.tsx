@@ -2,9 +2,11 @@ export const instant = false
 
 import PageScaffold from '@/components/common/page-scaffold'
 import FunctionalTitlesList from '@/components/functional-titles/functional-titles-list'
+import FunctionalTitlesListSummary from '@/components/functional-titles/functional-titles-list-summary'
 import FunctionalTitlesSearchBar from '@/components/functional-titles/functional-titles-search-bar'
 import httpClient from '@/lib/common/http-client/http-client.server'
 import { getFunctionalTitlesQuery } from '@/lib/functional-titles/functional-titles.query'
+import { getFunctionalTitleReportQuery } from '@/lib/reports/reports.query'
 import { connection } from 'next/server'
 
 export default async function FunctionalTitlesPage(
@@ -23,6 +25,7 @@ export default async function FunctionalTitlesPage(
       : undefined,
   }
   const result = await getFunctionalTitlesQuery(httpClient, params)
+  const reportResult = await getFunctionalTitleReportQuery(httpClient)
 
   return (
     <PageScaffold
@@ -40,6 +43,11 @@ export default async function FunctionalTitlesPage(
       ]}
     >
       <main className="flex-1 flex flex-col gap-4 min-h-0">
+        <FunctionalTitlesListSummary
+          initialData={
+            reportResult.error?.status === 401 ? undefined : reportResult
+          }
+        />
         <FunctionalTitlesSearchBar initialParams={params} />
         <FunctionalTitlesList
           initial={result.error?.status === 401 ? undefined : result}
