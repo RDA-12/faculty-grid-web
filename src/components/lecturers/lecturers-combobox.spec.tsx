@@ -84,6 +84,7 @@ describe('LecturersCombobox', () => {
         rankId: null,
         functionalTitleId: null,
         academicDegree: AcademicDegree.doctorate,
+        type: LecturerType.internal,
       }
       render(<LecturersCombobox value={outsideValue} />)
 

@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook, waitFor } from '../../../test/rtl-helper'
 import { internalError } from '../../../test/mock/http-response/common.response'
+import type { HTTPClient } from '../common/http-client/common.http-client'
 import { queryClient } from '../common/query-client'
-import type { ActionState } from '../common/types'
+import type { ActionState, ResponseError } from '../common/types'
+import type { QueryHookOptions } from '../common/use-query-result'
 import {
   COURSE_REPORT_KEY,
   FACULTY_REPORT_KEY,
@@ -141,8 +143,31 @@ vi.mock('./reports.query', () => ({
   }),
 }))
 
-const hookCases = [
-  {
+type ReportHookResult<T> = {
+  report: T | null
+  error: ResponseError | null
+  isLoading: boolean
+  refresh: () => void
+}
+
+type ReportHookCase<T = any> = {
+  name: string
+  useReport: (
+    initialState?: ActionState<null, T>,
+    options?: QueryHookOptions<T>,
+  ) => ReportHookResult<T>
+  queryFn: (httpClient: HTTPClient) => Promise<ActionState<null, T>>
+  queryKey: readonly string[]
+  sampleData: T
+  refreshedData: T
+}
+
+function createHookCase<T>(testCase: ReportHookCase<T>): ReportHookCase {
+  return testCase
+}
+
+const hookCases: ReportHookCase[] = [
+  createHookCase({
     name: 'useFacultyReport',
     useReport: useFacultyReport,
     queryFn: getFacultyReportQuery,
@@ -159,8 +184,8 @@ const hookCases = [
       totalInternalLecturers: 50,
       totalStaff: 22,
     },
-  },
-  {
+  }),
+  createHookCase({
     name: 'useProgramReport',
     useReport: useProgramReport,
     queryFn: getProgramReportQuery,
@@ -187,8 +212,8 @@ const hookCases = [
       totalInternalLecturers: 50,
       totalProgramStaff: 16,
     },
-  },
-  {
+  }),
+  createHookCase({
     name: 'useRankReport',
     useReport: useRankReport,
     queryFn: getRankReportQuery,
@@ -211,8 +236,8 @@ const hookCases = [
       topLecturerRanks: [],
       topStaffRanks: [],
     },
-  },
-  {
+  }),
+  createHookCase({
     name: 'useFunctionalTitleReport',
     useReport: useFunctionalTitleReport,
     queryFn: getFunctionalTitleReportQuery,
@@ -227,8 +252,8 @@ const hookCases = [
       topLecturerFunctionalTitles: [],
       topStaffFunctionalTitles: [],
     },
-  },
-  {
+  }),
+  createHookCase({
     name: 'useInternalLecturerReport',
     useReport: useInternalLecturerReport,
     queryFn: getInternalLecturerReportQuery,
@@ -263,8 +288,8 @@ const hookCases = [
       topFaculties: [],
       topPrograms: [],
     },
-  },
-  {
+  }),
+  createHookCase({
     name: 'useGuestLecturerReport',
     useReport: useGuestLecturerReport,
     queryFn: getGuestLecturerReportQuery,
@@ -285,8 +310,8 @@ const hookCases = [
         doctorate: 5,
       },
     },
-  },
-  {
+  }),
+  createHookCase({
     name: 'useCourseReport',
     useReport: useCourseReport,
     queryFn: getCourseReportQuery,
@@ -317,8 +342,8 @@ const hookCases = [
       topFaculties: [],
       topPrograms: [],
     },
-  },
-] as const
+  }),
+]
 
 describe('ReportsHook', () => {
   afterEach(() => {
@@ -329,12 +354,8 @@ describe('ReportsHook', () => {
     '$name',
     ({ useReport, queryFn, queryKey, sampleData, refreshedData }) => {
       it('should hydrate report from initialState without fetching', () => {
-        const initialState = { data: sampleData } as ActionState<null, never>
-        const { result } = renderHook(() =>
-          (useReport as (initial?: unknown) => ReturnType<typeof useReport>)(
-            initialState,
-          ),
-        )
+        const initialState: ActionState<null, any> = { data: sampleData }
+        const { result } = renderHook(() => useReport(initialState))
 
         expect(result.current.report).toStrictEqual(sampleData)
         expect(result.current.error).toBeNull()
@@ -348,11 +369,7 @@ describe('ReportsHook', () => {
             ...internalError.error,
           },
         }
-        const { result } = renderHook(() =>
-          (useReport as (initial?: unknown) => ReturnType<typeof useReport>)(
-            errorState,
-          ),
-        )
+        const { result } = renderHook(() => useReport(errorState))
 
         expect(result.current.report).toBeNull()
         expect(result.current.error).toStrictEqual(errorState.error)
@@ -360,9 +377,7 @@ describe('ReportsHook', () => {
       })
 
       it('should fetch report when initialState is omitted and store under its granular key', async () => {
-        const { result } = renderHook(() =>
-          (useReport as () => ReturnType<typeof useReport>)(),
-        )
+        const { result } = renderHook(() => useReport())
 
         expect(queryFn).toHaveBeenCalledOnce()
         await waitFor(() => expect(result.current.report).toBeTruthy())
@@ -370,13 +385,13 @@ describe('ReportsHook', () => {
       })
 
       it('should refetch on refresh(), clear previous error while loading, and invoke onResult', async () => {
-        const initialError: ActionState<null, unknown> = {
+        const initialError: ActionState<null, any> = {
           error: {
             status: 500,
             ...internalError.error,
           },
         }
-        let resolveRefresh!: (v: ActionState<null, unknown>) => void
+        let resolveRefresh!: (v: ActionState<null, any>) => void
         vi.mocked(queryFn).mockImplementationOnce(
           () =>
             new Promise((r) => {
@@ -386,12 +401,7 @@ describe('ReportsHook', () => {
 
         const onResult = vi.fn()
         const { result } = renderHook(() =>
-          (
-            useReport as (
-              initial?: unknown,
-              opts?: { onResult?: typeof onResult },
-            ) => ReturnType<typeof useReport>
-          )(initialError, { onResult }),
+          useReport(initialError, { onResult }),
         )
 
         expect(result.current.error).toStrictEqual(initialError.error)
@@ -424,11 +434,9 @@ describe('ReportsHook', () => {
             ...internalError.error,
           },
         }
-        vi.mocked(queryFn).mockResolvedValueOnce(failedResponse as never)
+        vi.mocked(queryFn).mockResolvedValueOnce(failedResponse)
 
-        const { result } = renderHook(() =>
-          (useReport as () => ReturnType<typeof useReport>)(),
-        )
+        const { result } = renderHook(() => useReport())
 
         await waitFor(() =>
           expect(result.current.error).toStrictEqual(failedResponse.error),
