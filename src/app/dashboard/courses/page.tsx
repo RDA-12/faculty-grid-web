@@ -2,10 +2,12 @@ export const instant = false
 
 import PageScaffold from '@/components/common/page-scaffold'
 import CoursesList from '@/components/courses/courses-list'
+import CoursesListSummary from '@/components/courses/courses-list-summary'
 import CoursesSearchBar from '@/components/courses/courses-search-bar'
 import httpClient from '@/lib/common/http-client/http-client.server'
 import { CourseDeliveryType, CourseType } from '@/lib/courses/course.types'
 import { getCoursesQuery } from '@/lib/courses/courses.query'
+import { getCourseReportQuery } from '@/lib/reports/reports.query'
 import { connection } from 'next/server'
 
 export default async function CoursesPage(
@@ -50,6 +52,7 @@ export default async function CoursesPage(
       : undefined,
   }
   const result = await getCoursesQuery(httpClient, params)
+  const reportResult = await getCourseReportQuery(httpClient)
 
   return (
     <PageScaffold
@@ -67,6 +70,11 @@ export default async function CoursesPage(
       ]}
     >
       <main className="flex-1 flex flex-col gap-4 min-h-0">
+        <CoursesListSummary
+          initialData={
+            reportResult.error?.status === 401 ? undefined : reportResult
+          }
+        />
         <CoursesSearchBar initialParams={params} />
         <CoursesList
           initial={result.error?.status === 401 ? undefined : result}
