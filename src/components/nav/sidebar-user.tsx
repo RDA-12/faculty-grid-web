@@ -1,7 +1,13 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { ChevronsUpDown, CircleX, User, UserRound } from 'lucide-react'
+import {
+  ChevronsUpDown,
+  CircleQuestionMark,
+  CircleX,
+  User,
+  UserRound,
+} from 'lucide-react'
 import type { GetCurrentUserQueryResult } from '@/lib/users/users.query'
 import { useCurrentUser } from '@/lib/users/users.hook'
 import LogoutButton from '../auth/logout-button'
@@ -90,6 +96,16 @@ export default function SidebarUser({ initial }: SidebarUserProps) {
             >
               <User />
               <span>Profile</span>
+            </Link>
+          </DropdownMenuItem>
+          <DropdownMenuItem>
+            <Link
+              target="_blank"
+              href={'https://docs.page/rda-12/faculty-grid-docs'}
+              className="size-full inline-flex items-center gap-2"
+            >
+              <CircleQuestionMark />
+              <span>Manual</span>
             </Link>
           </DropdownMenuItem>
         </DropdownMenuGroup>
