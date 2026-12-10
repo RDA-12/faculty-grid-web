@@ -151,18 +151,23 @@ export function createHttpClient(axios: Axios) {
   function get<T>(
     endpoint: string,
     options: Omit<HTTPOptions, 'json'>,
-    params: Pagination,
+    params: Pagination & Record<string, unknown>,
   ): Promise<PaginatedHTTPResponse<T>>
 
   async function get<T>(
     endpoint: string,
     options: Omit<HTTPOptions, 'json'>,
-    params?: Pagination,
+    params?: Pagination & Record<string, unknown>,
   ): Promise<HTTPResponse<T> | PaginatedHTTPResponse<T>> {
     const logger = getLogger('httpClient.get')
     if (params) {
-      logger.debug('apply query params', { params })
-      endpoint = `${endpoint}?${new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)]))}`
+      const sanitizedParams = Object.entries(params)
+        .filter(([, v]) => v !== undefined && v !== null)
+        .map(([k, v]) => [k, String(v)])
+      if (sanitizedParams.length > 0) {
+        logger.debug('apply query params', { params: sanitizedParams })
+        endpoint = `${endpoint}?${new URLSearchParams(sanitizedParams)}`
+      }
     }
 
     logger.debug('start making request', { endpoint, options, params })

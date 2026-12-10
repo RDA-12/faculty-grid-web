@@ -152,6 +152,52 @@ describe('httpClient', () => {
       )
     })
 
+    it('should drop undefined and null params while preserving falsy defined values', async () => {
+      await httpClient.get(
+        '/external',
+        {},
+        {
+          page: 1,
+          pageSize: undefined,
+          search: '',
+          active: false,
+          offset: 0,
+          facultyId: null,
+        },
+      )
+
+      expect(axiosMock.get).toHaveBeenCalledExactlyOnceWith(
+        '/external?page=1&search=&active=false&offset=0',
+        expect.anything(),
+      )
+    })
+
+    it('should omit trailing ? when params is empty', async () => {
+      await httpClient.get('/external', {}, {})
+
+      expect(axiosMock.get).toHaveBeenCalledExactlyOnceWith(
+        '/external',
+        expect.anything(),
+      )
+    })
+
+    it('should omit trailing ? when all params are undefined or null', async () => {
+      await httpClient.get(
+        '/external',
+        {},
+        {
+          page: undefined,
+          pageSize: undefined,
+          search: null,
+        },
+      )
+
+      expect(axiosMock.get).toHaveBeenCalledExactlyOnceWith(
+        '/external',
+        expect.anything(),
+      )
+    })
+
     it('should forward formatted response when success', async () => {
       const result = await httpClient.get('/external', {})
 
