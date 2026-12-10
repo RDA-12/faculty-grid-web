@@ -2,8 +2,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { POST } from './route'
 import { setSession } from '@/lib/common/user-session'
 import { Role } from '@/lib/users/user.types'
-import { getAuthResponse } from '../../../../../test/mock/http-response/auth.response'
+import {
+  getAuthResponse,
+  type LoginData,
+} from '../../../../../test/mock/http-response/auth.response'
 import { getUserResponse } from '../../../../../test/mock/http-response/user.response'
+import type { HTTPResponse } from '@/lib/common/http-client/common.http-client'
 
 const postMock = vi.hoisted(() => vi.fn())
 const getMock = vi.hoisted(() => vi.fn())
@@ -69,7 +73,11 @@ describe('POST /api/auth/login', () => {
   })
 
   it('should call backend login and /users/me, save session with first role scope, and return 200 { data: true }', async () => {
-    const mockAuth200 = getAuthResponse('/auth/login', 'POST', 200)!
+    const mockAuth200 = getAuthResponse(
+      '/auth/login',
+      'POST',
+      200,
+    )! as HTTPResponse<LoginData>
     const mockUser200 = getUserResponse('/users/me', 'GET', 200)!
     postMock.mockResolvedValueOnce({
       status: 200,
@@ -114,7 +122,7 @@ describe('POST /api/auth/login', () => {
       'http://localhost:8000/users/me',
       {
         headers: {
-          Authorization: `Bearer ${mockAuth200.data.accessToken}`,
+          Authorization: `Bearer ${mockAuth200.data!.accessToken}`,
         },
         validateStatus: expect.any(Function),
       },

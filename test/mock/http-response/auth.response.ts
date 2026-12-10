@@ -5,7 +5,7 @@ import {
   type HTTPMethod,
 } from './common.response'
 
-type LoginData = {
+export type LoginData = {
   accessToken: string
   refreshToken: string
   expiresIn: number
