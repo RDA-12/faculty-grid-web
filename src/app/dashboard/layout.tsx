@@ -4,8 +4,10 @@ import { DashboardScopeProvider } from '@/components/nav/dashboard-scope-provide
 import { DashboardSidebar } from '@/components/nav/dashboard-sidebar'
 import { SidebarProvider } from '@/components/ui/sidebar'
 import { getSessionData } from '@/lib/common/user-session'
+import { connection } from 'next/server'
 
 async function DashboardScopeShell({ children }: { children: ReactNode }) {
+  await connection()
   const session = await getSessionData()
   if (!session.scope) {
     redirect('/unauthorized')
