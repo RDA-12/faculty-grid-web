@@ -2,8 +2,9 @@
 
 import { useEffect } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { loginAction, logoutAction } from './auth.action'
+import { loginAction, logoutAction, switchScopeAction } from './auth.action'
 import type { LoginRequest } from './auth.schema'
+import type { DashboardScope } from '../common/dashboard-scope'
 import type { ActionState } from '../common/types'
 
 export function useLogin(
@@ -66,6 +67,40 @@ export function useLogout(
   return {
     logout: () => {
       mutation.mutate()
+    },
+    isPending: mutation.isPending,
+  }
+}
+
+export function useSwitchScope(
+  onSettled?: (
+    vars: DashboardScope,
+    res: ActionState<DashboardScope, DashboardScope>,
+  ) => void,
+) {
+  const queryClient = useQueryClient()
+  const mutationKey = ['switch-scope']
+
+  const mutation = useMutation({
+    mutationKey,
+    mutationFn: (scope: DashboardScope) => switchScopeAction(scope),
+    onSettled: (data, error, variables) => {
+      if (data && !data.error) {
+        queryClient.clear()
+      }
+      if (!onSettled) return
+      if (data) onSettled(variables, data)
+      if (error) {
+        onSettled(variables, {
+          error: { status: 500, title: 'Internal error', detail: `${error}` },
+        })
+      }
+    },
+  })
+
+  return {
+    switchScope: (scope: DashboardScope) => {
+      mutation.mutate(scope)
     },
     isPending: mutation.isPending,
   }

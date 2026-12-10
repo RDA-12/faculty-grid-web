@@ -3,7 +3,12 @@ import { render, screen, within } from '../../../test/rtl-helper'
 import { usePathname, useRouter } from 'next/navigation'
 import type { AppRouterInstance } from 'next/dist/shared/lib/app-router-context.shared-runtime'
 import { SidebarProvider } from '../ui/sidebar'
+import { DashboardScopeProvider } from './dashboard-scope-provider'
 import { DashboardSidebar } from './dashboard-sidebar'
+import type { DashboardScope } from '@/lib/common/dashboard-scope'
+import { getFacultyByIdQuery } from '@/lib/faculties/faculties.query'
+import { ProgramDegreeLevel } from '@/lib/programs/program.types'
+import { getProgramByIdQuery } from '@/lib/programs/programs.query'
 import { getCurrentUserQuery } from '@/lib/users/users.query'
 import { Role } from '@/lib/users/user.types'
 
@@ -20,11 +25,21 @@ vi.mock('@/lib/users/users.query', () => ({
   getCurrentUserQuery: vi.fn(),
 }))
 
-function renderSidebar() {
+vi.mock('@/lib/faculties/faculties.query', () => ({
+  getFacultyByIdQuery: vi.fn(),
+}))
+
+vi.mock('@/lib/programs/programs.query', () => ({
+  getProgramByIdQuery: vi.fn(),
+}))
+
+function renderSidebar(scope: DashboardScope = { type: 'university' }) {
   return render(
-    <SidebarProvider>
-      <DashboardSidebar />
-    </SidebarProvider>,
+    <DashboardScopeProvider initialScope={scope}>
+      <SidebarProvider>
+        <DashboardSidebar />
+      </SidebarProvider>
+    </DashboardScopeProvider>,
   )
 }
 
@@ -45,6 +60,7 @@ function getGroupByLabel(container: HTMLElement, label: string): HTMLElement {
 describe('DashboardSidebar', () => {
   const useRouterMock: unknown = {
     replace: vi.fn(),
+    refresh: vi.fn(),
   }
 
   beforeEach(() => {
@@ -58,6 +74,17 @@ describe('DashboardSidebar', () => {
         name: 'Admin Uni',
         email: 'admin@uni.com',
         roles: [{ role: Role.admin }],
+      },
+    })
+    vi.mocked(getFacultyByIdQuery).mockResolvedValue({
+      data: { id: 'fac-1', name: 'Fakultas Teknik' },
+    })
+    vi.mocked(getProgramByIdQuery).mockResolvedValue({
+      data: {
+        id: 'prog-1',
+        name: 'Teknik Informatika',
+        degreeLevel: ProgramDegreeLevel.bachelor,
+        facultyId: 'fac-1',
       },
     })
   })
@@ -238,6 +265,90 @@ describe('DashboardSidebar', () => {
         ).toHaveAttribute('data-active', 'false')
       },
     )
+
+    it('should filter out university-only menus and keep Pengguna in faculty scope', () => {
+      const { container } = renderSidebar({
+        type: 'faculty',
+        facultyId: 'fac-1',
+      })
+
+      const labels = Array.from(
+        container.querySelectorAll('[data-slot="sidebar-group-label"]'),
+      ).map((el) => el.textContent)
+
+      expect(labels).toEqual([
+        'Organisasi',
+        'Program Studi',
+        'Kalender Akademik',
+        'Pengguna',
+      ])
+
+      expect(
+        screen.queryByRole('link', { name: 'Fakultas' }),
+      ).not.toBeInTheDocument()
+      expect(
+        screen.queryByRole('link', { name: 'Pangkat/Golongan' }),
+      ).not.toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: 'Jabatan' }),
+      ).not.toBeInTheDocument()
+      expect(
+        screen.queryByRole('link', { name: 'Gedung' }),
+      ).not.toBeInTheDocument()
+      expect(
+        screen.queryByRole('link', { name: 'Ruangan' }),
+      ).not.toBeInTheDocument()
+      expect(
+        screen.queryByRole('link', { name: 'Tahun Akademik' }),
+      ).not.toBeInTheDocument()
+      expect(
+        screen.queryByRole('link', { name: 'Semester Akademik' }),
+      ).not.toBeInTheDocument()
+      expect(
+        screen.queryByRole('link', { name: 'Angkatan' }),
+      ).not.toBeInTheDocument()
+
+      expect(screen.getByRole('link', { name: 'Program Studi' })).toBeVisible()
+      expect(
+        screen.getByRole('link', { name: 'Tenaga Kependidikan' }),
+      ).toBeVisible()
+      expect(screen.getByRole('button', { name: 'Dosen' })).toBeVisible()
+      expect(screen.getByRole('link', { name: 'Mata Kuliah' })).toBeVisible()
+      expect(
+        screen.getByRole('link', { name: 'Kelas Perkuliahan' }),
+      ).toBeVisible()
+      expect(
+        screen.getByRole('link', { name: 'Jadwal Perkuliahan' }),
+      ).toBeVisible()
+      expect(screen.getByRole('link', { name: 'Pengguna' })).toBeVisible()
+    })
+
+    it('should also hide Program Studi link in program scope', () => {
+      const { container } = renderSidebar({
+        type: 'program',
+        programId: 'prog-1',
+      })
+
+      const labels = Array.from(
+        container.querySelectorAll('[data-slot="sidebar-group-label"]'),
+      ).map((el) => el.textContent)
+
+      expect(labels).toEqual([
+        'Organisasi',
+        'Program Studi',
+        'Kalender Akademik',
+        'Pengguna',
+      ])
+
+      expect(
+        screen.queryByRole('link', { name: 'Program Studi' }),
+      ).not.toBeInTheDocument()
+      expect(
+        screen.getByRole('link', { name: 'Tenaga Kependidikan' }),
+      ).toBeVisible()
+      expect(screen.getByRole('link', { name: 'Mata Kuliah' })).toBeVisible()
+      expect(screen.getByRole('link', { name: 'Pengguna' })).toBeVisible()
+    })
   })
 
   describe('Interactions', () => {

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { isDashboardPathAllowed } from './lib/common/dashboard-scope'
 import { getSessionData } from './lib/common/user-session'
 import { getLogger } from './lib/common/logger'
 
@@ -18,20 +19,51 @@ export default async function proxy(req: NextRequest) {
   const session = await getSessionData()
   logger.debug('current session obtained', { session })
   const authenticated = typeof session.accessToken !== 'undefined'
+  const activeScope = session.scope ?? null
   logger.debug(`current user is authenticated: ${authenticated}`)
 
-  if (path === '/') {
-    if (authenticated) {
-      logger.debug(`redirect to dashboard`)
+  if (path === '/unauthorized') {
+    if (!authenticated) {
+      logger.debug('redirect to login')
+      return NextResponse.redirect(new URL('/login', req.nextUrl))
+    }
+    if (activeScope) {
+      logger.debug('user has active scope, redirect to dashboard')
       return NextResponse.redirect(new URL('/dashboard', req.nextUrl))
     }
-    logger.debug(`redirect to login`)
-    return NextResponse.redirect(new URL('/login', req.nextUrl))
+    logger.debug('proceed to unauthorized')
+    return NextResponse.next()
   }
 
-  if (isProtectedRoute && !authenticated) {
-    logger.debug(`redirect to login`)
-    return NextResponse.redirect(new URL('/login', req.nextUrl))
+  if (path === '/') {
+    if (!authenticated) {
+      logger.debug(`redirect to login`)
+      return NextResponse.redirect(new URL('/login', req.nextUrl))
+    }
+    if (!activeScope) {
+      logger.debug(`redirect to unauthorized`)
+      return NextResponse.redirect(new URL('/unauthorized', req.nextUrl))
+    }
+    logger.debug(`redirect to dashboard`)
+    return NextResponse.redirect(new URL('/dashboard', req.nextUrl))
+  }
+
+  if (isProtectedRoute) {
+    if (!authenticated) {
+      logger.debug(`redirect to login`)
+      return NextResponse.redirect(new URL('/login', req.nextUrl))
+    }
+    if (!activeScope) {
+      logger.debug(`redirect to unauthorized`)
+      return NextResponse.redirect(new URL('/unauthorized', req.nextUrl))
+    }
+    if (!isDashboardPathAllowed(path, activeScope)) {
+      logger.debug(`route not allowed for scope, redirect to dashboard`, {
+        path,
+        activeScope,
+      })
+      return NextResponse.redirect(new URL('/dashboard', req.nextUrl))
+    }
   }
 
   if (
@@ -39,6 +71,10 @@ export default async function proxy(req: NextRequest) {
     authenticated &&
     !req.nextUrl.pathname.startsWith('/dashboard')
   ) {
+    if (!activeScope) {
+      logger.debug(`redirect to unauthorized`)
+      return NextResponse.redirect(new URL('/unauthorized', req.nextUrl))
+    }
     logger.debug(`redirect to dashboard`)
     return NextResponse.redirect(new URL('/dashboard', req.nextUrl))
   }

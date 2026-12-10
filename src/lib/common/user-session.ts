@@ -1,5 +1,6 @@
 import { getIronSession } from 'iron-session'
 import { cookies } from 'next/headers'
+import type { DashboardScope } from './dashboard-scope'
 import { getLogger } from './logger'
 
 export type UserToken = {
@@ -8,9 +9,10 @@ export type UserToken = {
   expiresIn: number
 }
 
-type SessionData = {
+export type SessionData = {
   accessToken: string
   refreshToken: string
+  scope?: DashboardScope | null
 }
 
 async function getMyIronSession() {
@@ -27,7 +29,10 @@ async function getMyIronSession() {
   return session
 }
 
-export async function setSession(token: UserToken): Promise<void> {
+export async function setSession(
+  token: UserToken,
+  scope?: DashboardScope | null,
+): Promise<void> {
   const logger = getLogger('setSession')
 
   logger.debug('get user session from iron-session')
@@ -35,7 +40,22 @@ export async function setSession(token: UserToken): Promise<void> {
   logger.debug('set session', { session })
   session.accessToken = token.accessToken
   session.refreshToken = token.refreshToken
+  if (scope !== undefined) {
+    session.scope = scope
+  }
   logger.debug('save session', { newSession: session })
+  await session.save()
+}
+
+export async function setSessionScope(
+  scope: DashboardScope | null,
+): Promise<void> {
+  const logger = getLogger('setSessionScope')
+
+  logger.debug('get user session from iron-session')
+  const session = await getMyIronSession()
+  session.scope = scope
+  logger.debug('save session scope', { newSession: session })
   await session.save()
 }
 

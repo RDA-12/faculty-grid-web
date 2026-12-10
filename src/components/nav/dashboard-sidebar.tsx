@@ -43,8 +43,11 @@ import {
 } from '../ui/collapsible'
 import type { Route } from 'next'
 import { usePathname } from 'next/navigation'
+import SidebarScopeSwitcher from './sidebar-scope-switcher'
 import SidebarUser from './sidebar-user'
+import { useDashboardScope } from './dashboard-scope-provider'
 import { Badge } from '../ui/badge'
+import { isDashboardPathAllowed } from '@/lib/common/dashboard-scope'
 import { APP_VERSION } from '@/lib/constants'
 
 type MenuItem = {
@@ -186,6 +189,31 @@ const groups: MenuGroup[] = [
 ]
 
 export function DashboardSidebar() {
+  const { scope } = useDashboardScope()
+
+  const visibleGroups = groups
+    .map((group) => {
+      const visibleMenus = group.menus.reduce<Array<MenuItem | MenuGroupItem>>(
+        (acc, menu) => {
+          if ('items' in menu) {
+            const visibleItems = menu.items.filter((item) =>
+              isDashboardPathAllowed(item.href, scope),
+            )
+            if (visibleItems.length > 0) {
+              acc.push({ ...menu, items: visibleItems })
+            }
+          } else if (isDashboardPathAllowed(menu.href, scope)) {
+            acc.push(menu)
+          }
+          return acc
+        },
+        [],
+      )
+
+      return { ...group, menus: visibleMenus }
+    })
+    .filter((group) => group.menus.length > 0)
+
   return (
     <Sidebar variant="floating" className="">
       <SidebarHeader>
@@ -202,10 +230,13 @@ export function DashboardSidebar() {
               </p>
             </div>
           </SidebarMenuItem>
+          <SidebarMenuItem>
+            <SidebarScopeSwitcher />
+          </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>
       <SidebarContent>
-        {groups.map((group) => {
+        {visibleGroups.map((group) => {
           return <SidebarMenuGroup key={group.label} group={group} />
         })}
       </SidebarContent>
