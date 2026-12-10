@@ -220,7 +220,7 @@ export function DashboardSidebar() {
         <SidebarMenu>
           <SidebarMenuItem>
             <div className="flex flex-col p-2">
-              <Badge>
+              <Badge variant={'secondary'}>
                 <Rocket className="inline-start" />
                 {APP_VERSION}
               </Badge>
