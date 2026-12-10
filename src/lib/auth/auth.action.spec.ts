@@ -3,13 +3,11 @@ import { loginAction, logoutAction, switchScopeAction } from './auth.action'
 import type { DashboardScope } from '../common/dashboard-scope'
 
 const postMock = vi.hoisted(() => vi.fn())
-const getMock = vi.hoisted(() => vi.fn())
 const putMock = vi.hoisted(() => vi.fn())
 
 vi.mock('axios', () => ({
   default: {
     post: postMock,
-    get: getMock,
     put: putMock,
   },
 }))
@@ -111,18 +109,22 @@ describe('AuthAction', () => {
   })
 
   describe('logoutAction', () => {
-    it('should call /api/auth/logout and return data true when status is 200', async () => {
-      getMock.mockResolvedValueOnce({
+    it('should call POST /api/auth/logout and return data true when status is 200', async () => {
+      postMock.mockResolvedValueOnce({
         status: 200,
-        data: '<html>login</html>',
+        data: { data: true },
       })
 
       const result = await logoutAction()
 
-      expect(getMock).toHaveBeenCalledExactlyOnceWith('/api/auth/logout', {
-        validateStatus: expect.any(Function),
-      })
-      const config = getMock.mock.calls[0]?.[1] as {
+      expect(postMock).toHaveBeenCalledExactlyOnceWith(
+        '/api/auth/logout',
+        undefined,
+        {
+          validateStatus: expect.any(Function),
+        },
+      )
+      const config = postMock.mock.calls[0]?.[2] as {
         validateStatus?: (status: number) => boolean
       }
       expect(config?.validateStatus?.(500)).toBe(true)
@@ -130,7 +132,7 @@ describe('AuthAction', () => {
     })
 
     it('should return data true when status is 204', async () => {
-      getMock.mockResolvedValueOnce({
+      postMock.mockResolvedValueOnce({
         status: 204,
         data: '',
       })
@@ -147,7 +149,7 @@ describe('AuthAction', () => {
           title: 'Logout failed',
           detail: 'Cannot revoke token',
         }
-        getMock.mockResolvedValueOnce({
+        postMock.mockResolvedValueOnce({
           status,
           data: errorBody,
         })
@@ -164,7 +166,7 @@ describe('AuthAction', () => {
     )
 
     it('should return fallback Indonesian error when error response is not structured JSON', async () => {
-      getMock.mockResolvedValueOnce({
+      postMock.mockResolvedValueOnce({
         status: 500,
         data: '',
       })

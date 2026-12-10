@@ -90,12 +90,11 @@ export async function logoutAction(): Promise<ActionState<null, boolean>> {
   const logger = getLogger('logoutAction')
 
   logger.debug('start logout')
-  const response = await axios.get<AuthErrorResponse | string>(
-    '/api/auth/logout',
-    {
-      validateStatus: () => true,
-    },
-  )
+  const response = await axios.post<
+    AuthErrorResponse | { data?: boolean } | string
+  >('/api/auth/logout', undefined, {
+    validateStatus: () => true,
+  })
 
   if (response.status >= 200 && response.status < 300) {
     logger.debug('logout success')
