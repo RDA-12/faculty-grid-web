@@ -15,6 +15,20 @@ type StaffUnitSelectorProps = {
   onValueChange?: (scope?: StaffUnitScope) => void
   ariaLabel?: string
   'aria-invalid'?: boolean
+  disabled?: boolean
+  allowedScopes?: StaffUnitScope[]
+}
+
+const DEFAULT_ALLOWED_SCOPES: StaffUnitScope[] = [
+  StaffUnitScope.university,
+  StaffUnitScope.faculty,
+  StaffUnitScope.program,
+]
+
+const SCOPE_LABELS: Record<StaffUnitScope, string> = {
+  [StaffUnitScope.university]: 'Universitas',
+  [StaffUnitScope.faculty]: 'Fakultas',
+  [StaffUnitScope.program]: 'Program Studi',
 }
 
 export default function StaffUnitSelector({
@@ -23,10 +37,13 @@ export default function StaffUnitSelector({
   onValueChange,
   ariaLabel,
   'aria-invalid': ariaInvalid,
+  disabled = false,
+  allowedScopes = DEFAULT_ALLOWED_SCOPES,
 }: StaffUnitSelectorProps) {
   return (
     <Select
       value={value ?? ''}
+      disabled={disabled}
       onValueChange={(v) => {
         const val = v as StaffUnitScope
         if (onValueChange) {
@@ -38,6 +55,7 @@ export default function StaffUnitSelector({
         id={id}
         aria-label={ariaLabel}
         aria-invalid={ariaInvalid}
+        disabled={disabled}
         className="w-full"
       >
         <SelectValue placeholder="Pilih unit kerja" />
@@ -45,9 +63,11 @@ export default function StaffUnitSelector({
       <SelectContent>
         <SelectGroup>
           <SelectLabel>Unit Kerja</SelectLabel>
-          <SelectItem value={StaffUnitScope.university}>Universitas</SelectItem>
-          <SelectItem value={StaffUnitScope.faculty}>Fakultas</SelectItem>
-          <SelectItem value={StaffUnitScope.program}>Program Studi</SelectItem>
+          {allowedScopes.map((scopeOption) => (
+            <SelectItem key={scopeOption} value={scopeOption}>
+              {SCOPE_LABELS[scopeOption]}
+            </SelectItem>
+          ))}
         </SelectGroup>
       </SelectContent>
     </Select>

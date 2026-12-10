@@ -39,6 +39,8 @@ import RanksCombobox from '../rank/ranks-combobox'
 import FunctionalTitlesCombobox from '../functional-titles/functional-titles-combobox'
 import AcademicDegreeSelector from '../lecturers/academic-degree-selector'
 import EmploymentStatusSelector from '../lecturers/employment-status-selector'
+import { useDashboardScope } from '../nav/dashboard-scope-provider'
+import type { DashboardScope } from '@/lib/common/dashboard-scope'
 import StaffUnitSelector from './staff-unit-selector'
 
 type StaffFormProps = {
@@ -63,7 +65,16 @@ function showPrefillErrorToast<T>(
   })
 }
 
-function getInitialUnitScope(initialData?: Staff): StaffUnitScope {
+function getInitialUnitScope(
+  initialData: Staff | undefined,
+  scope: DashboardScope,
+): StaffUnitScope {
+  if (scope.type === 'program') return StaffUnitScope.program
+  if (scope.type === 'faculty') {
+    return initialData?.programId
+      ? StaffUnitScope.program
+      : StaffUnitScope.faculty
+  }
   if (initialData?.facultyId) return StaffUnitScope.faculty
   if (initialData?.programId) return StaffUnitScope.program
   return StaffUnitScope.university
@@ -74,6 +85,23 @@ function getInitialUnitScope(initialData?: Staff): StaffUnitScope {
  */
 export default function StaffForm({ initialData }: StaffFormProps) {
   const isUpdateMode = Boolean(initialData)
+  const { scope } = useDashboardScope()
+  const lockedFacultyId = scope.type === 'faculty' ? scope.facultyId : undefined
+  const lockedProgramId = scope.type === 'program' ? scope.programId : undefined
+  const isFacultyLocked = Boolean(lockedFacultyId)
+  const isProgramLocked = Boolean(lockedProgramId)
+  const allowedUnitScopes =
+    scope.type === 'faculty'
+      ? [StaffUnitScope.faculty, StaffUnitScope.program]
+      : scope.type === 'program'
+        ? [StaffUnitScope.program]
+        : [
+            StaffUnitScope.university,
+            StaffUnitScope.faculty,
+            StaffUnitScope.program,
+          ]
+  const initialUnitScope = getInitialUnitScope(initialData, scope)
+
   const [selectedFaculty, setSelectedFaculty] = useState<
     Faculty | null | undefined
   >(undefined)
@@ -91,15 +119,15 @@ export default function StaffForm({ initialData }: StaffFormProps) {
     faculty: initialFaculty,
     error: initialFacultyError,
     isLoading: isLoadingInitialFaculty,
-  } = useFaculty(initialData?.facultyId, {
-    onResult: showPrefillErrorToast,
+  } = useFaculty(lockedFacultyId ?? initialData?.facultyId, {
+    onResult: isUpdateMode ? showPrefillErrorToast : undefined,
   })
   const {
     program: initialProgram,
     error: initialProgramError,
     isLoading: isLoadingInitialProgram,
-  } = useProgram(initialData?.programId, {
-    onResult: showPrefillErrorToast,
+  } = useProgram(lockedProgramId ?? initialData?.programId, {
+    onResult: isUpdateMode ? showPrefillErrorToast : undefined,
   })
   const {
     rank: initialRank,
@@ -161,9 +189,15 @@ export default function StaffForm({ initialData }: StaffFormProps) {
     defaultValues: {
       name: initialData?.name ?? '',
       displayName: initialData?.displayName ?? '',
-      unitScope: getInitialUnitScope(initialData),
-      facultyId: initialData?.facultyId ?? null,
-      programId: initialData?.programId ?? null,
+      unitScope: initialUnitScope,
+      facultyId:
+        initialUnitScope === StaffUnitScope.faculty
+          ? (lockedFacultyId ?? initialData?.facultyId ?? null)
+          : null,
+      programId:
+        initialUnitScope === StaffUnitScope.program
+          ? (lockedProgramId ?? initialData?.programId ?? null)
+          : null,
       employmentStatus: initialData?.employmentStatus ?? undefined,
       rankId: initialData?.rankId ?? null,
       functionalTitleId: initialData?.functionalTitleId ?? null,
@@ -183,13 +217,13 @@ export default function StaffForm({ initialData }: StaffFormProps) {
   const comboboxFaculty =
     selectedFaculty !== undefined
       ? selectedFaculty
-      : isUpdateMode
+      : isUpdateMode || isFacultyLocked
         ? initialFaculty
         : null
   const comboboxProgram =
     selectedProgram !== undefined
       ? selectedProgram
-      : isUpdateMode
+      : isUpdateMode || isProgramLocked
         ? initialProgram
         : null
   const comboboxRank =
@@ -236,13 +270,21 @@ export default function StaffForm({ initialData }: StaffFormProps) {
 
   const onSubmit = (values: CreateStaffFormValues) => {
     const { unitScope: selectedScope, ...rest } = values
-    const payload = {
-      ...rest,
-      facultyId:
-        selectedScope === StaffUnitScope.faculty ? rest.facultyId : null,
-      programId:
-        selectedScope === StaffUnitScope.program ? rest.programId : null,
-    }
+    const payload = isProgramLocked
+      ? {
+          ...rest,
+          facultyId: null,
+          programId: lockedProgramId ?? null,
+        }
+      : {
+          ...rest,
+          facultyId:
+            selectedScope === StaffUnitScope.faculty
+              ? (lockedFacultyId ?? rest.facultyId)
+              : null,
+          programId:
+            selectedScope === StaffUnitScope.program ? rest.programId : null,
+        }
     if (initialData) {
       updateStaff(initialData.id, payload)
     } else {
@@ -285,13 +327,25 @@ export default function StaffForm({ initialData }: StaffFormProps) {
                 <StaffUnitSelector
                   id="unitScope"
                   value={field.value}
+                  disabled={isProgramLocked}
+                  allowedScopes={allowedUnitScopes}
                   aria-invalid={!!errors?.unitScope}
-                  onValueChange={(scope) => {
-                    field.onChange(scope)
-                    setValue('facultyId', null)
-                    setValue('programId', null)
-                    setSelectedFaculty(null)
-                    setSelectedProgram(null)
+                  onValueChange={(nextScope) => {
+                    field.onChange(nextScope)
+                    if (
+                      nextScope === StaffUnitScope.faculty &&
+                      lockedFacultyId
+                    ) {
+                      setValue('facultyId', lockedFacultyId)
+                      setValue('programId', null)
+                      setSelectedFaculty(undefined)
+                      setSelectedProgram(null)
+                    } else {
+                      setValue('facultyId', null)
+                      setValue('programId', null)
+                      setSelectedFaculty(null)
+                      setSelectedProgram(null)
+                    }
                   }}
                 />
               )}
@@ -309,7 +363,11 @@ export default function StaffForm({ initialData }: StaffFormProps) {
                 render={({ field }) => (
                   <FacultiesCombobox
                     value={comboboxFaculty}
-                    isLoading={isUpdateMode && isLoadingInitialFaculty}
+                    disabled={isFacultyLocked}
+                    isLoading={
+                      (isUpdateMode || isFacultyLocked) &&
+                      isLoadingInitialFaculty
+                    }
                     onValueChange={(faculty) => {
                       setSelectedFaculty(faculty ?? null)
                       field.onChange(faculty?.id ?? null)
@@ -333,7 +391,11 @@ export default function StaffForm({ initialData }: StaffFormProps) {
                 render={({ field }) => (
                   <ProgramsCombobox
                     value={comboboxProgram}
-                    isLoading={isUpdateMode && isLoadingInitialProgram}
+                    disabled={isProgramLocked}
+                    isLoading={
+                      (isUpdateMode || isProgramLocked) &&
+                      isLoadingInitialProgram
+                    }
                     onValueChange={(program) => {
                       setSelectedProgram(program ?? null)
                       field.onChange(program?.id ?? null)

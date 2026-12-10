@@ -3,6 +3,7 @@ import { ProgramDegreeLevel, type Program } from '@/lib/programs/program.types'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor } from '../../../test/rtl-helper'
 import ProgramsCombobox from './programs-combobox'
+import { DashboardScopeProvider } from '../nav/dashboard-scope-provider'
 
 vi.mock('@/lib/programs/programs.hook', () => ({
   usePrograms: vi.fn(),
@@ -84,9 +85,42 @@ describe('ProgramsCombobox', () => {
       ).toBeDisabled()
       expect(screen.getByRole('status')).toBeVisible()
     })
+
+    it('should hide clear button when disabled is true', () => {
+      render(<ProgramsCombobox value={programs[0]} disabled={true} />)
+
+      expect(
+        screen.getByRole('combobox', { name: 'Pilih program studi' }),
+      ).toBeDisabled()
+      expect(
+        screen.queryByRole('button', { name: /clear/i }),
+      ).not.toBeInTheDocument()
+    })
   })
 
   describe('Interactions', () => {
+    it('should filter by active facultyId when in faculty scope', async () => {
+      const { user } = render(
+        <DashboardScopeProvider
+          initialScope={{ type: 'faculty', facultyId: 'fac-1' }}
+        >
+          <ProgramsCombobox />
+        </DashboardScopeProvider>,
+      )
+
+      const comboboxEl = screen.getByRole('combobox', {
+        name: 'Pilih program studi',
+      })
+      await user.type(comboboxEl, 'search')
+
+      await waitFor(() =>
+        expect(useProgramsMock).toHaveBeenLastCalledWith(undefined, {
+          search: 'search',
+          facultyId: 'fac-1',
+        }),
+      )
+    })
+
     it('should calls usePrograms with correct search', async () => {
       const { user } = render(<ProgramsCombobox />)
 

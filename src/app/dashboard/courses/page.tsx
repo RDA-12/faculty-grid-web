@@ -5,6 +5,7 @@ import CoursesList from '@/components/courses/courses-list'
 import CoursesListSummary from '@/components/courses/courses-list-summary'
 import CoursesSearchBar from '@/components/courses/courses-search-bar'
 import httpClient from '@/lib/common/http-client/http-client.server'
+import { getSessionData } from '@/lib/common/user-session'
 import { CourseDeliveryType, CourseType } from '@/lib/courses/course.types'
 import { getCoursesQuery } from '@/lib/courses/courses.query'
 import { getCourseReportQuery } from '@/lib/reports/reports.query'
@@ -40,9 +41,13 @@ export default async function CoursesPage(
     semesterNum <= 16
       ? semesterNum
       : undefined
+  const { scope } = await getSessionData()
   const params = {
     search: searchParams['search'] ?? undefined,
-    programId: searchParams['programId'] ?? undefined,
+    programId:
+      scope?.type === 'program'
+        ? scope.programId
+        : (searchParams['programId'] ?? undefined),
     semester,
     courseType,
     deliveryType,

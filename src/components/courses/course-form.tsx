@@ -23,6 +23,7 @@ import type { Course } from '@/lib/courses/course.types'
 import { useProgram } from '@/lib/programs/programs.hook'
 import type { Program } from '@/lib/programs/program.types'
 import { toast } from 'sonner'
+import { useDashboardScope } from '../nav/dashboard-scope-provider'
 import ProgramsCombobox from '../programs/programs-combobox'
 import CourseTypeSelector from './course-type-selector'
 import CourseDeliveryTypeSelector from './course-delivery-type-selector'
@@ -36,6 +37,10 @@ type CourseFormProps = {
  */
 export default function CourseForm({ initialData }: CourseFormProps) {
   const isUpdateMode = Boolean(initialData)
+  const { scope } = useDashboardScope()
+  const lockedProgramId = scope.type === 'program' ? scope.programId : undefined
+  const isProgramLocked = Boolean(lockedProgramId)
+  const effectiveProgramId = lockedProgramId ?? initialData?.programId
   const [selectedProgram, setSelectedProgram] = useState<
     Program | null | undefined
   >(undefined)
@@ -44,9 +49,9 @@ export default function CourseForm({ initialData }: CourseFormProps) {
     program: initialProgram,
     error: initialProgramError,
     isLoading: isLoadingInitialProgram,
-  } = useProgram(initialData?.programId, {
+  } = useProgram(effectiveProgramId, {
     onResult: (res, { refresh }) => {
-      if (!res.error) return
+      if (!res.error || !isUpdateMode) return
       toast.error(res.error.title, {
         description: res.error.detail,
         duration: Infinity,
@@ -103,7 +108,7 @@ export default function CourseForm({ initialData }: CourseFormProps) {
       isUpdateMode ? UpdateCourseSchema : CreateCourseSchema,
     ),
     defaultValues: {
-      programId: initialData?.programId ?? '',
+      programId: lockedProgramId ?? initialData?.programId ?? '',
       code: initialData?.code ?? '',
       name: initialData?.name ?? '',
       credits: initialData?.credits ?? undefined,
@@ -116,7 +121,7 @@ export default function CourseForm({ initialData }: CourseFormProps) {
   const comboboxProgram =
     selectedProgram !== undefined
       ? selectedProgram
-      : isUpdateMode
+      : isUpdateMode || isProgramLocked
         ? initialProgram
         : null
   const isPending = isUpdateMode
@@ -128,10 +133,13 @@ export default function CourseForm({ initialData }: CourseFormProps) {
       (Boolean(initialProgramError) && selectedProgram === undefined))
 
   const onSubmit = (data: CreateCourseRequest) => {
+    const payload = lockedProgramId
+      ? { ...data, programId: lockedProgramId }
+      : data
     if (initialData) {
-      updateCourse(initialData.id, data)
+      updateCourse(initialData.id, payload)
     } else {
-      createCourse(data)
+      createCourse(payload)
     }
   }
 
@@ -147,7 +155,10 @@ export default function CourseForm({ initialData }: CourseFormProps) {
               render={({ field }) => (
                 <ProgramsCombobox
                   value={comboboxProgram}
-                  isLoading={isUpdateMode && isLoadingInitialProgram}
+                  disabled={isProgramLocked}
+                  isLoading={
+                    (isUpdateMode || isProgramLocked) && isLoadingInitialProgram
+                  }
                   onValueChange={(program) => {
                     setSelectedProgram(program ?? null)
                     field.onChange(program?.id ?? '')

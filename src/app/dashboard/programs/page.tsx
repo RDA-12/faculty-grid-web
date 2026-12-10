@@ -5,6 +5,7 @@ import ProgramsList from '@/components/programs/programs-list'
 import ProgramsListSummary from '@/components/programs/programs-list-summary'
 import ProgramsSearchBar from '@/components/programs/programs-search-bar'
 import httpClient from '@/lib/common/http-client/http-client.server'
+import { getSessionData } from '@/lib/common/user-session'
 import { ProgramDegreeLevel } from '@/lib/programs/program.types'
 import { getProgramsQuery } from '@/lib/programs/programs.query'
 import { getProgramReportQuery } from '@/lib/reports/reports.query'
@@ -24,9 +25,13 @@ export default async function ProgramsPage(
   )
     ? (degreeLevelParam as ProgramDegreeLevel)
     : undefined
+  const { scope } = await getSessionData()
   const params = {
     search: searchParams['search'] ?? undefined,
-    facultyId: searchParams['facultyId'] ?? undefined,
+    facultyId:
+      scope?.type === 'faculty'
+        ? scope.facultyId
+        : (searchParams['facultyId'] ?? undefined),
     degreeLevel,
     page: searchParams['page'] ? Number(searchParams['page']) : undefined,
     pageSize: searchParams['pageSize']

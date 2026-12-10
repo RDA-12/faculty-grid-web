@@ -5,6 +5,7 @@ import LecturersList from '@/components/lecturers/lecturers-list'
 import { InternalLecturersListSummary } from '@/components/lecturers/lecturers-list-summary'
 import LecturersSearchBar from '@/components/lecturers/lecturers-search-bar'
 import httpClient from '@/lib/common/http-client/http-client.server'
+import { getSessionData } from '@/lib/common/user-session'
 import { AcademicDegree, EmploymentStatus } from '@/lib/utils'
 import { LecturerType } from '@/lib/lecturers/lecturer.types'
 import { getLecturersQuery } from '@/lib/lecturers/lecturers.query'
@@ -31,10 +32,14 @@ export default async function LecturersPage(
   )
     ? (academicDegreeParam as AcademicDegree)
     : undefined
+  const { scope } = await getSessionData()
   const params = {
     search: searchParams['search'] ?? undefined,
     type: LecturerType.internal,
-    programId: searchParams['programId'] ?? undefined,
+    programId:
+      scope?.type === 'program'
+        ? scope.programId
+        : (searchParams['programId'] ?? undefined),
     employmentStatus,
     academicDegree,
     rankId: searchParams['rankId'] ?? undefined,

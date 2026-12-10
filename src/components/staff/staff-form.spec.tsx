@@ -26,6 +26,7 @@ import { useProgram } from '@/lib/programs/programs.hook'
 import { useRank, useRanks } from '@/lib/rank/rank.hook'
 import { useFunctionalTitle } from '@/lib/functional-titles/functional-titles.hook'
 import StaffForm from './staff-form'
+import { DashboardScopeProvider } from '../nav/dashboard-scope-provider'
 
 vi.mock('@/lib/staff/staff.action', () => ({
   createStaffAction: vi.fn(),
@@ -799,6 +800,137 @@ describe('StaffForm', () => {
           },
         ),
       )
+    })
+  })
+
+  describe('Scope locking', () => {
+    it('should lock unit options to faculty/program and pre-fill disabled faculty in faculty scope', async () => {
+      vi.mocked(useFaculty).mockReturnValue({
+        faculty: faculties[0],
+        error: null,
+        isLoading: false,
+        refresh: vi.fn(),
+      })
+      vi.mocked(createStaffAction).mockResolvedValueOnce({
+        data: {
+          id: 'staff-new',
+          name: 'Siti Rahayu',
+          displayName: 'Siti Rahayu, S.Kom.',
+          facultyId: faculties[0].id,
+          programId: null,
+          employmentStatus: EmploymentStatus.contract,
+          rankId: null,
+          functionalTitleId: null,
+          academicDegree: AcademicDegree.bachelor,
+        },
+      })
+
+      const { user } = render(
+        <DashboardScopeProvider
+          initialScope={{ type: 'faculty', facultyId: faculties[0].id }}
+        >
+          <StaffForm />
+        </DashboardScopeProvider>,
+      )
+
+      const unitTrigger = screen.getByRole('combobox', { name: /unit kerja/i })
+      expect(unitTrigger).not.toBeDisabled()
+      expect(unitTrigger).toHaveTextContent('Fakultas')
+
+      const facultyCombobox = screen.getByRole('combobox', {
+        name: 'Pilih fakultas',
+      })
+      expect(facultyCombobox).toBeDisabled()
+      expect(facultyCombobox).toHaveValue(faculties[0].name)
+
+      await user.click(unitTrigger)
+      expect(
+        screen.queryByRole('option', { name: 'Universitas' }),
+      ).not.toBeInTheDocument()
+      await user.click(screen.getByRole('option', { name: 'Program Studi' }))
+
+      expect(
+        screen.getByRole('combobox', { name: 'Pilih program studi' }),
+      ).not.toBeDisabled()
+
+      await selectUnitScope(user, 'Fakultas')
+      expect(
+        screen.getByRole('combobox', { name: 'Pilih fakultas' }),
+      ).toHaveValue(faculties[0].name)
+
+      await inputName(user, 'Siti Rahayu')
+      await inputDisplayName(user, 'Siti Rahayu, S.Kom.')
+      await selectDegree(user, 'S1 - Sarjana')
+      await selectStatus(user, 'Kontrak')
+      await clickSubmit(user)
+
+      expect(createStaffAction).toHaveBeenCalledExactlyOnceWith({
+        name: 'Siti Rahayu',
+        displayName: 'Siti Rahayu, S.Kom.',
+        facultyId: faculties[0].id,
+        programId: null,
+        employmentStatus: EmploymentStatus.contract,
+        rankId: null,
+        functionalTitleId: null,
+        academicDegree: AcademicDegree.bachelor,
+      })
+    })
+
+    it('should lock unit selector and program combobox in program scope', async () => {
+      vi.mocked(useProgram).mockReturnValue({
+        program: programs[0],
+        error: null,
+        isLoading: false,
+        refresh: vi.fn(),
+      })
+      vi.mocked(createStaffAction).mockResolvedValueOnce({
+        data: {
+          id: 'staff-new',
+          name: 'Siti Rahayu',
+          displayName: 'Siti Rahayu, S.Kom.',
+          facultyId: null,
+          programId: programs[0].id,
+          employmentStatus: EmploymentStatus.contract,
+          rankId: null,
+          functionalTitleId: null,
+          academicDegree: AcademicDegree.bachelor,
+        },
+      })
+
+      const { user } = render(
+        <DashboardScopeProvider
+          initialScope={{ type: 'program', programId: programs[0].id }}
+        >
+          <StaffForm />
+        </DashboardScopeProvider>,
+      )
+
+      const unitTrigger = screen.getByRole('combobox', { name: /unit kerja/i })
+      expect(unitTrigger).toBeDisabled()
+      expect(unitTrigger).toHaveTextContent('Program Studi')
+
+      const programCombobox = screen.getByRole('combobox', {
+        name: 'Pilih program studi',
+      })
+      expect(programCombobox).toBeDisabled()
+      expect(programCombobox).toHaveValue(programs[0].name)
+
+      await inputName(user, 'Siti Rahayu')
+      await inputDisplayName(user, 'Siti Rahayu, S.Kom.')
+      await selectDegree(user, 'S1 - Sarjana')
+      await selectStatus(user, 'Kontrak')
+      await clickSubmit(user)
+
+      expect(createStaffAction).toHaveBeenCalledExactlyOnceWith({
+        name: 'Siti Rahayu',
+        displayName: 'Siti Rahayu, S.Kom.',
+        facultyId: null,
+        programId: programs[0].id,
+        employmentStatus: EmploymentStatus.contract,
+        rankId: null,
+        functionalTitleId: null,
+        academicDegree: AcademicDegree.bachelor,
+      })
     })
   })
 })

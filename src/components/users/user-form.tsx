@@ -19,24 +19,65 @@ import {
   type CreateUserRequest,
 } from '@/lib/users/users.schema'
 import { Role } from '@/lib/users/user.types'
+import { useFaculty } from '@/lib/faculties/faculties.hook'
 import type { Faculty } from '@/lib/faculties/faculty.types'
+import { useProgram } from '@/lib/programs/programs.hook'
 import type { Program } from '@/lib/programs/program.types'
 import { toast } from 'sonner'
 import { Plus, Trash2 } from 'lucide-react'
 import UserRoleSelector from './user-role-selector'
 import FacultiesCombobox from '../faculties/faculties-combobox'
+import { useDashboardScope } from '../nav/dashboard-scope-provider'
 import ProgramsCombobox from '../programs/programs-combobox'
 
 /**
  * Creates Fieldset consists of Fields to create user
  */
 export default function UserForm() {
+  const { scope } = useDashboardScope()
+  const lockedFacultyId = scope.type === 'faculty' ? scope.facultyId : undefined
+  const lockedProgramId = scope.type === 'program' ? scope.programId : undefined
+  const isFacultyScope = scope.type === 'faculty'
+  const isProgramScope = scope.type === 'program'
+  const allowedRoles = isFacultyScope
+    ? [Role.adminFaculty, Role.adminProgram]
+    : isProgramScope
+      ? [Role.adminProgram]
+      : [Role.admin, Role.adminFaculty, Role.adminProgram]
+
+  const { faculty: lockedFaculty, isLoading: isLoadingLockedFaculty } =
+    useFaculty(lockedFacultyId ?? null)
+  const { program: lockedProgram, isLoading: isLoadingLockedProgram } =
+    useProgram(lockedProgramId ?? null)
+
   const [selectedFaculties, setSelectedFaculties] = useState<
     Record<string, Faculty | null>
   >({})
   const [selectedPrograms, setSelectedPrograms] = useState<
     Record<string, Program | null>
   >({})
+
+  const getDefaultRoleRow = () => {
+    if (isFacultyScope) {
+      return {
+        role: Role.adminFaculty,
+        facultyId: lockedFacultyId ?? null,
+        programId: null,
+      }
+    }
+    if (isProgramScope) {
+      return {
+        role: Role.adminProgram,
+        facultyId: null,
+        programId: lockedProgramId ?? null,
+      }
+    }
+    return {
+      role: undefined as unknown as Role,
+      facultyId: null,
+      programId: null,
+    }
+  }
 
   const { createUser, pendingCreation } = useCreateUser((_args, data) => {
     if (data.error) {
@@ -66,13 +107,7 @@ export default function UserForm() {
       name: '',
       email: '',
       password: '',
-      roles: [
-        {
-          role: undefined as unknown as Role,
-          facultyId: null,
-          programId: null,
-        },
-      ],
+      roles: [getDefaultRoleRow()],
     },
   })
 
@@ -86,7 +121,26 @@ export default function UserForm() {
   const rolesArrayError = errors.roles?.root?.message ?? errors.roles?.message
 
   const onSubmit = (data: CreateUserRequest) => {
-    createUser(data)
+    const roles = isProgramScope
+      ? [
+          {
+            role: Role.adminProgram,
+            facultyId: null,
+            programId: lockedProgramId ?? null,
+          },
+        ]
+      : isFacultyScope
+        ? data.roles.map((r) =>
+            r.role === Role.adminFaculty
+              ? {
+                  ...r,
+                  facultyId: lockedFacultyId ?? r.facultyId ?? null,
+                  programId: null,
+                }
+              : r,
+          )
+        : data.roles
+    createUser({ ...data, roles })
   }
 
   return (
@@ -134,12 +188,9 @@ export default function UserForm() {
                 type="button"
                 variant="outline"
                 size="sm"
+                disabled={isProgramScope}
                 onClick={() => {
-                  append({
-                    role: undefined as unknown as Role,
-                    facultyId: null,
-                    programId: null,
-                  })
+                  append(getDefaultRoleRow())
                 }}
               >
                 <Plus />
@@ -165,7 +216,7 @@ export default function UserForm() {
                       variant="ghost"
                       size="sm"
                       aria-label={`Hapus role ${index + 1}`}
-                      disabled={fields.length <= 1}
+                      disabled={isProgramScope || fields.length <= 1}
                       onClick={() => {
                         setSelectedFaculties((prev) => {
                           const next = { ...prev }
@@ -191,10 +242,29 @@ export default function UserForm() {
                         <UserRoleSelector
                           id={`role-${index}`}
                           value={roleField.value}
+                          allowedRoles={allowedRoles}
+                          disabled={isProgramScope}
                           onValueChange={(role) => {
                             roleField.onChange(role)
-                            setValue(`roles.${index}.facultyId`, null)
-                            setValue(`roles.${index}.programId`, null)
+                            if (role === Role.adminFaculty && lockedFacultyId) {
+                              setValue(
+                                `roles.${index}.facultyId`,
+                                lockedFacultyId,
+                              )
+                              setValue(`roles.${index}.programId`, null)
+                            } else if (
+                              role === Role.adminProgram &&
+                              lockedProgramId
+                            ) {
+                              setValue(`roles.${index}.facultyId`, null)
+                              setValue(
+                                `roles.${index}.programId`,
+                                lockedProgramId,
+                              )
+                            } else {
+                              setValue(`roles.${index}.facultyId`, null)
+                              setValue(`roles.${index}.programId`, null)
+                            }
                             setSelectedFaculties((prev) => ({
                               ...prev,
                               [field.id]: null,
@@ -219,7 +289,15 @@ export default function UserForm() {
                         control={control}
                         render={({ field: facultyField }) => (
                           <FacultiesCombobox
-                            value={selectedFaculties[field.id] ?? null}
+                            value={
+                              isFacultyScope
+                                ? lockedFaculty
+                                : (selectedFaculties[field.id] ?? null)
+                            }
+                            isLoading={
+                              isFacultyScope ? isLoadingLockedFaculty : false
+                            }
+                            disabled={isFacultyScope}
                             onValueChange={(faculty) => {
                               setSelectedFaculties((prev) => ({
                                 ...prev,
@@ -243,7 +321,15 @@ export default function UserForm() {
                         control={control}
                         render={({ field: programField }) => (
                           <ProgramsCombobox
-                            value={selectedPrograms[field.id] ?? null}
+                            value={
+                              isProgramScope
+                                ? lockedProgram
+                                : (selectedPrograms[field.id] ?? null)
+                            }
+                            isLoading={
+                              isProgramScope ? isLoadingLockedProgram : false
+                            }
+                            disabled={isProgramScope}
                             onValueChange={(program) => {
                               setSelectedPrograms((prev) => ({
                                 ...prev,

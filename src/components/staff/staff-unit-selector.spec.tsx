@@ -32,6 +32,38 @@ describe('StaffUnitSelector', () => {
         screen.getByRole('combobox', { name: 'Unit Kerja' }),
       ).toHaveTextContent('Universitas')
     })
+
+    it('should render only allowedScopes and respect disabled state', async () => {
+      const { user } = render(
+        <StaffUnitSelector
+          ariaLabel="Unit Kerja"
+          allowedScopes={[StaffUnitScope.faculty, StaffUnitScope.program]}
+        />,
+      )
+
+      await user.click(screen.getByRole('combobox', { name: 'Unit Kerja' }))
+      expect(
+        screen.queryByRole('option', { name: 'Universitas' }),
+      ).not.toBeInTheDocument()
+      expect(screen.getByRole('option', { name: 'Fakultas' })).toBeVisible()
+      expect(
+        screen.getByRole('option', { name: 'Program Studi' }),
+      ).toBeVisible()
+    })
+
+    it('should disable trigger when disabled is true', () => {
+      render(
+        <StaffUnitSelector
+          ariaLabel="Unit Kerja"
+          value={StaffUnitScope.program}
+          disabled={true}
+        />,
+      )
+
+      expect(
+        screen.getByRole('combobox', { name: 'Unit Kerja' }),
+      ).toBeDisabled()
+    })
   })
 
   describe('Interactions', () => {

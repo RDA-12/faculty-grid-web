@@ -20,6 +20,7 @@ import {
   type Course,
 } from '@/lib/courses/course.types'
 import CourseForm from './course-form'
+import { DashboardScopeProvider } from '../nav/dashboard-scope-provider'
 import type {
   CreateCourseRequest,
   UpdateCourseRequest,
@@ -565,6 +566,61 @@ describe('CourseForm', () => {
           within(regionEl).getByText('Struktur Data berhasil diperbarui'),
         ).toBeVisible(),
       )
+    })
+  })
+
+  describe('Scope locking', () => {
+    it('should pre-fill and disable program combobox and submit locked programId in program scope', async () => {
+      vi.mocked(useProgram).mockReturnValue({
+        program: programs[0],
+        error: null,
+        isLoading: false,
+        refresh: vi.fn(),
+      })
+      vi.mocked(createCourseAction).mockResolvedValueOnce({
+        data: {
+          id: 'course-new',
+          programId: programs[0].id,
+          code: 'IF101',
+          name: 'Algoritma',
+          credits: 3,
+          semester: 1,
+          courseType: CourseType.mandatory,
+          deliveryType: CourseDeliveryType.theory,
+        },
+      })
+
+      const { user } = render(
+        <DashboardScopeProvider
+          initialScope={{ type: 'program', programId: programs[0].id }}
+        >
+          <CourseForm />
+        </DashboardScopeProvider>,
+      )
+
+      const programCombobox = screen.getByRole('combobox', {
+        name: 'Pilih program studi',
+      })
+      expect(programCombobox).toBeDisabled()
+      expect(programCombobox).toHaveValue(programs[0].name)
+
+      await inputCode(user, 'IF101')
+      await inputName(user, 'Algoritma')
+      await inputCredits(user, '3')
+      await inputSemester(user, '1')
+      await selectCourseType(user, 'Wajib')
+      await selectDeliveryType(user, 'Teori')
+      await clickSubmit(user)
+
+      expect(createCourseAction).toHaveBeenCalledExactlyOnceWith({
+        programId: programs[0].id,
+        code: 'IF101',
+        name: 'Algoritma',
+        credits: 3,
+        semester: 1,
+        courseType: CourseType.mandatory,
+        deliveryType: CourseDeliveryType.theory,
+      })
     })
   })
 })

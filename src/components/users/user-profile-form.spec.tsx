@@ -9,6 +9,7 @@ import {
   type UserEvent,
 } from '../../../test/rtl-helper'
 import UserProfileForm from './user-profile-form'
+import { DashboardScopeProvider } from '../nav/dashboard-scope-provider'
 import {
   updateCurrentUserAction,
   updateUserAction,
@@ -839,6 +840,112 @@ describe('UserProfileForm', () => {
       )
 
       expect(replaceMock).toHaveBeenCalledExactlyOnceWith('/api/auth/logout')
+    })
+  })
+
+  describe('Scope locking', () => {
+    it('should omit Admin role and disable Admin Fakultas faculty combobox in faculty scope', async () => {
+      vi.mocked(useFaculty).mockReturnValue({
+        faculty: faculties[0],
+        error: null,
+        isLoading: false,
+        refresh: vi.fn(),
+      })
+      vi.mocked(useProgram).mockReturnValue({
+        program: programs[0],
+        error: null,
+        isLoading: false,
+        refresh: vi.fn(),
+      })
+
+      const { user } = render(
+        <DashboardScopeProvider
+          initialScope={{ type: 'faculty', facultyId: faculties[0].id }}
+        >
+          <UserProfileForm initialData={scopedUser} />
+        </DashboardScopeProvider>,
+      )
+
+      const row0 = screen.getByTestId('role-row-0')
+      expect(
+        within(row0).getByRole('combobox', { name: 'Pilih fakultas' }),
+      ).toBeDisabled()
+
+      const row1 = screen.getByTestId('role-row-1')
+      expect(
+        within(row1).getByRole('combobox', { name: 'Pilih program studi' }),
+      ).not.toBeDisabled()
+
+      await user.click(within(row0).getByRole('combobox', { name: /role/i }))
+      expect(
+        screen.queryByRole('option', { name: 'Admin' }),
+      ).not.toBeInTheDocument()
+      expect(
+        screen.getByRole('option', { name: 'Admin Fakultas' }),
+      ).toBeVisible()
+      expect(
+        screen.getByRole('option', { name: 'Admin Program Studi' }),
+      ).toBeVisible()
+    })
+
+    it('should disable tambah/hapus role, role selector, and program combobox in program scope while allowing name update', async () => {
+      const programScopedUser: User = {
+        id: 'user-3',
+        name: 'Admin Prodi',
+        email: 'prodi@uni.com',
+        roles: [{ role: Role.adminProgram, programId: programs[0].id }],
+      }
+      vi.mocked(useProgram).mockReturnValue({
+        program: programs[0],
+        error: null,
+        isLoading: false,
+        refresh: vi.fn(),
+      })
+      vi.mocked(updateUserAction).mockResolvedValueOnce({
+        data: { ...programScopedUser, name: 'Admin Prodi Baru' },
+      })
+
+      const { user } = render(
+        <DashboardScopeProvider
+          initialScope={{ type: 'program', programId: programs[0].id }}
+        >
+          <UserProfileForm initialData={programScopedUser} />
+        </DashboardScopeProvider>,
+      )
+
+      expect(
+        screen.getByRole('button', { name: /tambah role/i }),
+      ).toBeDisabled()
+
+      const row0 = screen.getByTestId('role-row-0')
+      expect(
+        within(row0).getByRole('button', { name: 'Hapus role 1' }),
+      ).toBeDisabled()
+      expect(
+        within(row0).getByRole('combobox', { name: /role/i }),
+      ).toBeDisabled()
+      expect(
+        within(row0).getByRole('combobox', { name: 'Pilih program studi' }),
+      ).toBeDisabled()
+
+      const nameInput = screen.getByLabelText(/^nama$/i)
+      await user.clear(nameInput)
+      await user.type(nameInput, 'Admin Prodi Baru')
+      await user.click(
+        screen.getByRole('button', { name: /perbarui pengguna/i }),
+      )
+
+      expect(updateUserAction).toHaveBeenCalledExactlyOnceWith('user-3', {
+        name: 'Admin Prodi Baru',
+        email: 'prodi@uni.com',
+        roles: [
+          {
+            role: Role.adminProgram,
+            facultyId: null,
+            programId: programs[0].id,
+          },
+        ],
+      })
     })
   })
 })

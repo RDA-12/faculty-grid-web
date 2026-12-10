@@ -53,6 +53,8 @@ import type { Program } from '@/lib/programs/program.types'
 import UserRoleSelector from './user-role-selector'
 import FacultiesCombobox from '../faculties/faculties-combobox'
 import ProgramsCombobox from '../programs/programs-combobox'
+import { useDashboardScope } from '../nav/dashboard-scope-provider'
+import type { DashboardScope } from '@/lib/common/dashboard-scope'
 
 const ROLE_LABELS: Record<Role, string> = {
   [Role.admin]: 'Admin',
@@ -235,6 +237,22 @@ function ReadOnlyUserRoleItem({ userRole }: { userRole: UserRole }) {
 }
 
 function UserProfileFormFields({ initialData }: { initialData: User }) {
+  const { scope } = useDashboardScope()
+  const lockedFacultyId = scope.type === 'faculty' ? scope.facultyId : undefined
+  const lockedProgramId = scope.type === 'program' ? scope.programId : undefined
+  const isFacultyScope = scope.type === 'faculty'
+  const isProgramScope = scope.type === 'program'
+  const allowedRoles = isFacultyScope
+    ? [Role.adminFaculty, Role.adminProgram]
+    : isProgramScope
+      ? [Role.adminProgram]
+      : [Role.admin, Role.adminFaculty, Role.adminProgram]
+
+  const { faculty: lockedFaculty, isLoading: isLoadingLockedFaculty } =
+    useFaculty(lockedFacultyId ?? null)
+  const { program: lockedProgram, isLoading: isLoadingLockedProgram } =
+    useProgram(lockedProgramId ?? null)
+
   const [blockedRows, setBlockedRows] = useState<Record<string, boolean>>({})
 
   const handleBlockedChange = useCallback(
@@ -336,12 +354,21 @@ function UserProfileFormFields({ initialData }: { initialData: User }) {
                 type="button"
                 variant="outline"
                 size="sm"
+                disabled={isProgramScope}
                 onClick={() => {
-                  append({
-                    role: undefined as unknown as Role,
-                    facultyId: null,
-                    programId: null,
-                  })
+                  append(
+                    isFacultyScope
+                      ? {
+                          role: Role.adminFaculty,
+                          facultyId: lockedFacultyId ?? null,
+                          programId: null,
+                        }
+                      : {
+                          role: undefined as unknown as Role,
+                          facultyId: null,
+                          programId: null,
+                        },
+                  )
                 }}
               >
                 <Plus />
@@ -355,11 +382,17 @@ function UserProfileFormFields({ initialData }: { initialData: User }) {
                 index={index}
                 currentRole={watchedRoles?.[index]?.role}
                 roleErrors={errors.roles?.[index]}
-                canDelete={fields.length > 1}
+                canDelete={!isProgramScope && fields.length > 1}
                 control={control}
                 setValue={setValue}
                 onRemove={() => remove(index)}
                 onBlockedChange={handleBlockedChange}
+                scope={scope}
+                allowedRoles={allowedRoles}
+                lockedFaculty={lockedFaculty}
+                isLoadingLockedFaculty={isLoadingLockedFaculty}
+                lockedProgram={lockedProgram}
+                isLoadingLockedProgram={isLoadingLockedProgram}
               />
             ))}
             {rolesArrayError && <FieldError>{rolesArrayError}</FieldError>}
@@ -390,6 +423,12 @@ type UserProfileRoleRowProps = {
   setValue: UseFormSetValue<UpdateUserRequest>
   onRemove: () => void
   onBlockedChange: (fieldId: string, blocked: boolean) => void
+  scope: DashboardScope
+  allowedRoles: Role[]
+  lockedFaculty?: Faculty | null
+  isLoadingLockedFaculty: boolean
+  lockedProgram?: Program | null
+  isLoadingLockedProgram: boolean
 }
 
 function UserProfileRoleRow({
@@ -402,7 +441,17 @@ function UserProfileRoleRow({
   setValue,
   onRemove,
   onBlockedChange,
+  scope,
+  allowedRoles,
+  lockedFaculty,
+  isLoadingLockedFaculty,
+  lockedProgram,
+  isLoadingLockedProgram,
 }: UserProfileRoleRowProps) {
+  const isFacultyScope = scope.type === 'faculty'
+  const isProgramScope = scope.type === 'program'
+  const lockedFacultyId = scope.type === 'faculty' ? scope.facultyId : undefined
+  const lockedProgramId = scope.type === 'program' ? scope.programId : undefined
   const [initialScope] = useState(() => ({
     facultyId: field.facultyId ?? null,
     programId: field.programId ?? null,
@@ -508,10 +557,20 @@ function UserProfileRoleRow({
             <UserRoleSelector
               id={`role-${index}`}
               value={roleField.value}
+              allowedRoles={allowedRoles}
+              disabled={isProgramScope}
               onValueChange={(role) => {
                 roleField.onChange(role)
-                setValue(`roles.${index}.facultyId`, null)
-                setValue(`roles.${index}.programId`, null)
+                if (role === Role.adminFaculty && lockedFacultyId) {
+                  setValue(`roles.${index}.facultyId`, lockedFacultyId)
+                  setValue(`roles.${index}.programId`, null)
+                } else if (role === Role.adminProgram && lockedProgramId) {
+                  setValue(`roles.${index}.facultyId`, null)
+                  setValue(`roles.${index}.programId`, lockedProgramId)
+                } else {
+                  setValue(`roles.${index}.facultyId`, null)
+                  setValue(`roles.${index}.programId`, null)
+                }
                 setSelectedFaculty(null)
                 setSelectedProgram(null)
               }}
@@ -528,8 +587,15 @@ function UserProfileRoleRow({
             control={control}
             render={({ field: facultyField }) => (
               <FacultiesCombobox
-                value={comboboxFaculty}
-                isLoading={isFacultyLoading}
+                value={
+                  isFacultyScope
+                    ? (lockedFaculty ?? comboboxFaculty)
+                    : comboboxFaculty
+                }
+                isLoading={
+                  isFacultyScope ? isLoadingLockedFaculty : isFacultyLoading
+                }
+                disabled={isFacultyScope}
                 onValueChange={(faculty) => {
                   setSelectedFaculty(faculty ?? null)
                   facultyField.onChange(faculty?.id ?? null)
@@ -550,8 +616,15 @@ function UserProfileRoleRow({
             control={control}
             render={({ field: programField }) => (
               <ProgramsCombobox
-                value={comboboxProgram}
-                isLoading={isProgramLoading}
+                value={
+                  isProgramScope
+                    ? (lockedProgram ?? comboboxProgram)
+                    : comboboxProgram
+                }
+                isLoading={
+                  isProgramScope ? isLoadingLockedProgram : isProgramLoading
+                }
+                disabled={isProgramScope}
                 onValueChange={(program) => {
                   setSelectedProgram(program ?? null)
                   programField.onChange(program?.id ?? null)

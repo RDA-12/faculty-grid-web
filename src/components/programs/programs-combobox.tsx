@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useDebounce } from 'use-debounce'
 import { usePrograms } from '@/lib/programs/programs.hook'
+import { useDashboardScope } from '../nav/dashboard-scope-provider'
 import {
   Combobox,
   ComboboxContent,
@@ -28,7 +29,11 @@ export default function ProgramsCombobox({
 }: ProgramsComboboxProps) {
   const [search, setSearch] = useState<string | undefined>()
   const [searchQuery] = useDebounce(search, 500)
-  const { programs } = usePrograms(undefined, { search: searchQuery })
+  const { scope } = useDashboardScope()
+  const { programs } = usePrograms(undefined, {
+    search: searchQuery,
+    ...(scope.type === 'faculty' ? { facultyId: scope.facultyId } : {}),
+  })
 
   const fetchedItems = programs?.data ?? []
   const items =
@@ -55,7 +60,7 @@ export default function ProgramsCombobox({
         placeholder="Pilih program studi"
         isLoading={isLoading}
         disabled={disabled}
-        showClear
+        showClear={!disabled}
         onChangeCapture={(e) => {
           const val = e.target.value
           setSearch(val)

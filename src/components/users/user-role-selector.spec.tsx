@@ -25,6 +25,32 @@ describe('UserRoleSelector', () => {
 
       expect(screen.getByText('Admin Fakultas')).toBeVisible()
     })
+
+    it('should render only allowedRoles', async () => {
+      const { user } = render(
+        <UserRoleSelector
+          allowedRoles={[Role.adminFaculty, Role.adminProgram]}
+        />,
+      )
+
+      await user.click(screen.getByRole('combobox', { hidden: true }))
+
+      expect(
+        screen.queryByRole('option', { name: 'Admin' }),
+      ).not.toBeInTheDocument()
+      expect(
+        screen.getByRole('option', { name: 'Admin Fakultas' }),
+      ).toBeVisible()
+      expect(
+        screen.getByRole('option', { name: 'Admin Program Studi' }),
+      ).toBeVisible()
+    })
+
+    it('should disable trigger when disabled is true', () => {
+      render(<UserRoleSelector value={Role.adminProgram} disabled={true} />)
+
+      expect(screen.getByRole('combobox', { hidden: true })).toBeDisabled()
+    })
   })
 
   describe('Interactions', () => {

@@ -27,6 +27,7 @@ import type { Faculty } from '@/lib/faculties/faculty.types'
 import type { Program } from '@/lib/programs/program.types'
 import { toast } from 'sonner'
 import FacultiesCombobox from '../faculties/faculties-combobox'
+import { useDashboardScope } from '../nav/dashboard-scope-provider'
 import ProgramDegreeSelector from './program-degree-selector'
 
 type ProgramFormProps = {
@@ -38,6 +39,10 @@ type ProgramFormProps = {
  */
 export default function ProgramForm({ initialData }: ProgramFormProps) {
   const isUpdateMode = Boolean(initialData)
+  const { scope } = useDashboardScope()
+  const lockedFacultyId = scope.type === 'faculty' ? scope.facultyId : undefined
+  const isFacultyLocked = Boolean(lockedFacultyId)
+  const effectiveFacultyId = lockedFacultyId ?? initialData?.facultyId
   const [selectedFaculty, setSelectedFaculty] = useState<
     Faculty | null | undefined
   >(undefined)
@@ -46,9 +51,9 @@ export default function ProgramForm({ initialData }: ProgramFormProps) {
     faculty: initialFaculty,
     error: initialFacultyError,
     isLoading: isLoadingInitialFaculty,
-  } = useFaculty(initialData?.facultyId, {
+  } = useFaculty(effectiveFacultyId, {
     onResult: (res, { refresh }) => {
-      if (!res.error) return
+      if (!res.error || !isUpdateMode) return
       toast.error(res.error.title, {
         description: res.error.detail,
         duration: Infinity,
@@ -106,7 +111,7 @@ export default function ProgramForm({ initialData }: ProgramFormProps) {
     ),
     defaultValues: {
       name: initialData?.name ?? '',
-      facultyId: initialData?.facultyId ?? '',
+      facultyId: lockedFacultyId ?? initialData?.facultyId ?? '',
       degreeLevel: initialData?.degreeLevel ?? undefined,
     },
   })
@@ -114,7 +119,7 @@ export default function ProgramForm({ initialData }: ProgramFormProps) {
   const comboboxFaculty =
     selectedFaculty !== undefined
       ? selectedFaculty
-      : isUpdateMode
+      : isUpdateMode || isFacultyLocked
         ? initialFaculty
         : null
   const isPending = isUpdateMode
@@ -126,10 +131,13 @@ export default function ProgramForm({ initialData }: ProgramFormProps) {
       (Boolean(initialFacultyError) && selectedFaculty === undefined))
 
   const onSubmit = (data: CreateProgramRequest) => {
+    const payload = lockedFacultyId
+      ? { ...data, facultyId: lockedFacultyId }
+      : data
     if (initialData) {
-      updateProgram(initialData.id, data)
+      updateProgram(initialData.id, payload)
     } else {
-      createProgram(data)
+      createProgram(payload)
     }
   }
 
@@ -145,7 +153,10 @@ export default function ProgramForm({ initialData }: ProgramFormProps) {
               render={({ field }) => (
                 <FacultiesCombobox
                   value={comboboxFaculty}
-                  isLoading={isUpdateMode && isLoadingInitialFaculty}
+                  disabled={isFacultyLocked}
+                  isLoading={
+                    (isUpdateMode || isFacultyLocked) && isLoadingInitialFaculty
+                  }
                   onValueChange={(faculty) => {
                     setSelectedFaculty(faculty ?? null)
                     field.onChange(faculty?.id ?? '')

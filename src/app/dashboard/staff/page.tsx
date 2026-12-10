@@ -4,6 +4,7 @@ import PageScaffold from '@/components/common/page-scaffold'
 import StaffList from '@/components/staff/staff-list'
 import StaffSearchBar from '@/components/staff/staff-search-bar'
 import httpClient from '@/lib/common/http-client/http-client.server'
+import { getSessionData } from '@/lib/common/user-session'
 import { getStaffQuery } from '@/lib/staff/staff.query'
 import { AcademicDegree, EmploymentStatus } from '@/lib/utils'
 import { connection } from 'next/server'
@@ -26,10 +27,21 @@ export default async function StaffPage(props: PageProps<'/dashboard/staff'>) {
   )
     ? (academicDegreeParam as AcademicDegree)
     : undefined
+  const { scope } = await getSessionData()
   const params = {
     search: searchParams['search'] ?? undefined,
-    facultyId: searchParams['facultyId'] ?? undefined,
-    programId: searchParams['programId'] ?? undefined,
+    facultyId:
+      scope?.type === 'faculty'
+        ? scope.facultyId
+        : scope?.type === 'program'
+          ? undefined
+          : (searchParams['facultyId'] ?? undefined),
+    programId:
+      scope?.type === 'program'
+        ? scope.programId
+        : scope?.type === 'faculty'
+          ? undefined
+          : (searchParams['programId'] ?? undefined),
     employmentStatus,
     academicDegree,
     rankId: searchParams['rankId'] ?? undefined,

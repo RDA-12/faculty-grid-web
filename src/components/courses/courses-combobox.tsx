@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useDebounce } from 'use-debounce'
 import { useCourses } from '@/lib/courses/courses.hook'
+import { useDashboardScope } from '../nav/dashboard-scope-provider'
 import {
   Combobox,
   ComboboxContent,
@@ -32,7 +33,11 @@ export default function CoursesCombobox({
 }: CoursesComboboxProps) {
   const [search, setSearch] = useState<string | undefined>()
   const [searchQuery] = useDebounce(search, 500)
-  const { courses } = useCourses(undefined, { search: searchQuery })
+  const { scope } = useDashboardScope()
+  const { courses } = useCourses(undefined, {
+    search: searchQuery,
+    ...(scope.type === 'program' ? { programId: scope.programId } : {}),
+  })
 
   const fetchedItems = courses?.data ?? []
   const items =
@@ -59,7 +64,7 @@ export default function CoursesCombobox({
         placeholder="Pilih mata kuliah"
         isLoading={isLoading}
         disabled={disabled}
-        showClear
+        showClear={!disabled}
         onChangeCapture={(e) => {
           const val = e.target.value
           setSearch(val)

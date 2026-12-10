@@ -16,6 +16,7 @@ import type { ActionState } from '@/lib/common/types'
 import { useQueryResultEffect } from '@/lib/common/use-query-result'
 import { Program, ProgramDegreeLevel } from '@/lib/programs/program.types'
 import ProgramForm from './program-form'
+import { DashboardScopeProvider } from '../nav/dashboard-scope-provider'
 import type {
   CreateProgramRequest,
   UpdateProgramRequest,
@@ -482,6 +483,49 @@ describe('ProgramForm', () => {
           within(regionEl).getByText('Teknik Informatika berhasil diperbarui'),
         ).toBeVisible(),
       )
+    })
+  })
+
+  describe('Scope locking', () => {
+    it('should pre-fill and disable faculty combobox and submit locked facultyId in faculty scope', async () => {
+      vi.mocked(useFaculty).mockReturnValue({
+        faculty: faculties[0],
+        error: null,
+        isLoading: false,
+        refresh: vi.fn(),
+      })
+      vi.mocked(createProgramAction).mockResolvedValueOnce({
+        data: {
+          id: 'prog-new',
+          name: 'Sistem Informasi',
+          facultyId: faculties[0].id,
+          degreeLevel: ProgramDegreeLevel.bachelor,
+        },
+      })
+
+      const { user } = render(
+        <DashboardScopeProvider
+          initialScope={{ type: 'faculty', facultyId: faculties[0].id }}
+        >
+          <ProgramForm />
+        </DashboardScopeProvider>,
+      )
+
+      const facultyCombobox = screen.getByRole('combobox', {
+        name: 'Pilih fakultas',
+      })
+      expect(facultyCombobox).toBeDisabled()
+      expect(facultyCombobox).toHaveValue(faculties[0].name)
+
+      await selectDegree(user, 'S1 - Sarjana')
+      await inputName(user, 'Sistem Informasi')
+      await clickSubmit(user)
+
+      expect(createProgramAction).toHaveBeenCalledExactlyOnceWith({
+        name: 'Sistem Informasi',
+        facultyId: faculties[0].id,
+        degreeLevel: ProgramDegreeLevel.bachelor,
+      })
     })
   })
 })

@@ -22,6 +22,12 @@ vi.mock('@/lib/faculties/faculties.hook', () => ({
     isLoading: false,
     refresh: vi.fn(),
   }),
+  useFaculty: vi.fn().mockReturnValue({
+    faculty: null,
+    error: null,
+    isLoading: false,
+    refresh: vi.fn(),
+  }),
 }))
 
 vi.mock('@/lib/programs/programs.hook', () => ({
@@ -37,6 +43,12 @@ vi.mock('@/lib/programs/programs.hook', () => ({
       ],
       pagination: { page: 1, pageSize: 5, total: 1 },
     },
+    error: null,
+    isLoading: false,
+    refresh: vi.fn(),
+  }),
+  useProgram: vi.fn().mockReturnValue({
+    program: null,
     error: null,
     isLoading: false,
     refresh: vi.fn(),

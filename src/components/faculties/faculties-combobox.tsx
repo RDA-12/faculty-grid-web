@@ -55,7 +55,7 @@ export default function FacultiesCombobox({
         placeholder="Pilih fakultas"
         isLoading={isLoading}
         disabled={disabled}
-        showClear
+        showClear={!disabled}
         onChangeCapture={(e) => {
           const val = e.target.value
           setSearch(val)

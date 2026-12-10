@@ -8,10 +8,13 @@ import {
   type UserEvent,
 } from '../../../test/rtl-helper'
 import UserForm from './user-form'
+import { DashboardScopeProvider } from '../nav/dashboard-scope-provider'
 import { createUserAction } from '@/lib/users/users.action'
 import type { ActionState } from '@/lib/common/types'
 import type { CreateUserRequest } from '@/lib/users/users.schema'
 import { Role, type User } from '@/lib/users/user.types'
+import { useFaculty } from '@/lib/faculties/faculties.hook'
+import { useProgram } from '@/lib/programs/programs.hook'
 
 vi.mock('@/lib/users/users.action', () => ({
   createUserAction: vi.fn(),
@@ -33,6 +36,12 @@ vi.mock('@/lib/faculties/faculties.hook', () => ({
     isLoading: false,
     refresh: vi.fn(),
   }),
+  useFaculty: vi.fn().mockReturnValue({
+    faculty: null,
+    error: null,
+    isLoading: false,
+    refresh: vi.fn(),
+  }),
 }))
 
 vi.mock('@/lib/programs/programs.hook', () => ({
@@ -48,6 +57,12 @@ vi.mock('@/lib/programs/programs.hook', () => ({
       ],
       pagination: { page: 1, pageSize: 5, total: 1 },
     },
+    error: null,
+    isLoading: false,
+    refresh: vi.fn(),
+  }),
+  useProgram: vi.fn().mockReturnValue({
+    program: null,
     error: null,
     isLoading: false,
     refresh: vi.fn(),
@@ -368,6 +383,118 @@ describe('UserForm', () => {
         expect(
           within(notifications).getByText('Email already exists'),
         ).toBeVisible()
+      })
+    })
+  })
+
+  describe('Scope locking', () => {
+    it('should default to Admin Fakultas with locked faculty and allow adding Admin Program Studi in faculty scope', async () => {
+      vi.mocked(useFaculty).mockReturnValue({
+        faculty: { id: 'faculty-1', name: 'Fakultas Teknik' },
+        error: null,
+        isLoading: false,
+        refresh: vi.fn(),
+      })
+
+      const { user } = render(
+        <DashboardScopeProvider
+          initialScope={{ type: 'faculty', facultyId: 'faculty-1' }}
+        >
+          <UserForm />
+        </DashboardScopeProvider>,
+      )
+
+      const row0 = screen.getByTestId('role-row-0')
+      const roleTrigger = within(row0).getByRole('combobox', { name: /role/i })
+      expect(roleTrigger).toHaveTextContent('Admin Fakultas')
+      expect(roleTrigger).not.toBeDisabled()
+
+      const facultyCombobox = within(row0).getByRole('combobox', {
+        name: 'Pilih fakultas',
+      })
+      expect(facultyCombobox).toBeDisabled()
+      expect(facultyCombobox).toHaveValue('Fakultas Teknik')
+
+      await user.click(roleTrigger)
+      expect(
+        screen.queryByRole('option', { name: 'Admin' }),
+      ).not.toBeInTheDocument()
+      await user.click(
+        screen.getByRole('option', { name: 'Admin Program Studi' }),
+      )
+
+      expect(
+        within(row0).getByRole('combobox', { name: 'Pilih program studi' }),
+      ).not.toBeDisabled()
+
+      expect(
+        screen.getByRole('button', { name: /tambah role/i }),
+      ).not.toBeDisabled()
+    })
+
+    it('should lock role, program combobox, and tambah/hapus role buttons in program scope', async () => {
+      vi.mocked(useProgram).mockReturnValue({
+        program: {
+          id: 'program-1',
+          name: 'Sistem Informasi',
+          facultyId: 'faculty-1',
+          degreeLevel: 'bachelor' as never,
+        },
+        error: null,
+        isLoading: false,
+        refresh: vi.fn(),
+      })
+      vi.mocked(createUserAction).mockResolvedValueOnce({
+        data: {
+          id: 'user-new',
+          name: 'Admin Prodi',
+          email: 'prodi@uni.com',
+          roles: [{ role: Role.adminProgram, programId: 'program-1' }],
+        },
+      })
+
+      const { user } = render(
+        <DashboardScopeProvider
+          initialScope={{ type: 'program', programId: 'program-1' }}
+        >
+          <UserForm />
+        </DashboardScopeProvider>,
+      )
+
+      expect(
+        screen.getByRole('button', { name: /tambah role/i }),
+      ).toBeDisabled()
+
+      const row0 = screen.getByTestId('role-row-0')
+      expect(
+        within(row0).getByRole('button', { name: 'Hapus role 1' }),
+      ).toBeDisabled()
+      const roleTrigger = within(row0).getByRole('combobox', { name: /role/i })
+      expect(roleTrigger).toBeDisabled()
+      expect(roleTrigger).toHaveTextContent('Admin Program Studi')
+
+      const programCombobox = within(row0).getByRole('combobox', {
+        name: 'Pilih program studi',
+      })
+      expect(programCombobox).toBeDisabled()
+      expect(programCombobox).toHaveValue('Sistem Informasi')
+
+      await user.type(screen.getByLabelText(/^nama$/i), 'Admin Prodi')
+      await user.type(screen.getByLabelText(/email/i), 'prodi@uni.com')
+      await user.type(screen.getByLabelText(/password/i), 'password123')
+      await clickSubmit(user)
+
+      expect(createUserAction).toHaveBeenCalledExactlyOnceWith({
+        name: 'Admin Prodi',
+        email: 'prodi@uni.com',
+        password: 'password123',
+        roles: [
+          {
+            role: Role.adminProgram,
+            facultyId: null,
+            programId: 'program-1',
+          },
+        ],
       })
     })
   })

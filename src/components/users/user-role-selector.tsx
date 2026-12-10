@@ -13,16 +13,33 @@ type UserRoleSelectorProps = {
   id?: string
   value?: Role
   onValueChange?: (role?: Role) => void
+  disabled?: boolean
+  allowedRoles?: Role[]
+}
+
+const DEFAULT_ALLOWED_ROLES: Role[] = [
+  Role.admin,
+  Role.adminFaculty,
+  Role.adminProgram,
+]
+
+const ROLE_LABELS: Record<Role, string> = {
+  [Role.admin]: 'Admin',
+  [Role.adminFaculty]: 'Admin Fakultas',
+  [Role.adminProgram]: 'Admin Program Studi',
 }
 
 export default function UserRoleSelector({
   id,
   value,
   onValueChange,
+  disabled = false,
+  allowedRoles = DEFAULT_ALLOWED_ROLES,
 }: UserRoleSelectorProps) {
   return (
     <Select
       value={value ?? ''}
+      disabled={disabled}
       onValueChange={(v) => {
         const val = v as Role
         if (onValueChange) {
@@ -30,15 +47,17 @@ export default function UserRoleSelector({
         }
       }}
     >
-      <SelectTrigger id={id} className="w-full">
+      <SelectTrigger id={id} disabled={disabled} className="w-full">
         <SelectValue placeholder="Pilih role" />
       </SelectTrigger>
       <SelectContent>
         <SelectGroup>
           <SelectLabel>Role</SelectLabel>
-          <SelectItem value={Role.admin}>Admin</SelectItem>
-          <SelectItem value={Role.adminFaculty}>Admin Fakultas</SelectItem>
-          <SelectItem value={Role.adminProgram}>Admin Program Studi</SelectItem>
+          {allowedRoles.map((roleOption) => (
+            <SelectItem key={roleOption} value={roleOption}>
+              {ROLE_LABELS[roleOption]}
+            </SelectItem>
+          ))}
         </SelectGroup>
       </SelectContent>
     </Select>

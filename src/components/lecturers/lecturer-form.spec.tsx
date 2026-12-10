@@ -17,6 +17,7 @@ import { useQueryResultEffect } from '@/lib/common/use-query-result'
 import { LecturerType, type Lecturer } from '@/lib/lecturers/lecturer.types'
 import { AcademicDegree, EmploymentStatus } from '@/lib/utils'
 import LecturerForm from './lecturer-form'
+import { DashboardScopeProvider } from '../nav/dashboard-scope-provider'
 import type {
   CreateLecturerRequest,
   UpdateLecturerRequest,
@@ -895,6 +896,61 @@ describe('LecturerForm', () => {
           academicDegree: guestInitialData.academicDegree,
         },
       )
+    })
+  })
+
+  describe('Scope locking', () => {
+    it('should pre-fill and disable program combobox and submit locked programId in program scope', async () => {
+      vi.mocked(useProgram).mockReturnValue({
+        program: programs[0],
+        error: null,
+        isLoading: false,
+        refresh: vi.fn(),
+      })
+      vi.mocked(createLecturerAction).mockResolvedValueOnce({
+        data: {
+          id: 'lec-new',
+          name: 'Budi Santoso',
+          displayName: 'Dr. Budi Santoso, M.T.',
+          type: LecturerType.internal,
+          programId: programs[0].id,
+          employmentStatus: EmploymentStatus.contract,
+          rankId: null,
+          functionalTitleId: null,
+          academicDegree: AcademicDegree.doctorate,
+        },
+      })
+
+      const { user } = render(
+        <DashboardScopeProvider
+          initialScope={{ type: 'program', programId: programs[0].id }}
+        >
+          <LecturerForm />
+        </DashboardScopeProvider>,
+      )
+
+      const programCombobox = screen.getByRole('combobox', {
+        name: 'Pilih program studi',
+      })
+      expect(programCombobox).toBeDisabled()
+      expect(programCombobox).toHaveValue(programs[0].name)
+
+      await inputName(user, 'Budi Santoso')
+      await inputDisplayName(user, 'Dr. Budi Santoso, M.T.')
+      await selectDegree(user, 'S3 - Doktor')
+      await selectStatus(user, 'Kontrak')
+      await clickSubmit(user)
+
+      expect(createLecturerAction).toHaveBeenCalledExactlyOnceWith({
+        name: 'Budi Santoso',
+        displayName: 'Dr. Budi Santoso, M.T.',
+        type: LecturerType.internal,
+        programId: programs[0].id,
+        employmentStatus: EmploymentStatus.contract,
+        rankId: null,
+        functionalTitleId: null,
+        academicDegree: AcademicDegree.doctorate,
+      })
     })
   })
 })

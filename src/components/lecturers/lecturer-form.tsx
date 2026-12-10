@@ -31,6 +31,7 @@ import { RankType, type Rank } from '@/lib/rank/rank.types'
 import { useFunctionalTitle } from '@/lib/functional-titles/functional-titles.hook'
 import type { FunctionalTitle } from '@/lib/functional-titles/functional-titles.types'
 import { toast } from 'sonner'
+import { useDashboardScope } from '../nav/dashboard-scope-provider'
 import ProgramsCombobox from '../programs/programs-combobox'
 import RanksCombobox from '../rank/ranks-combobox'
 import FunctionalTitlesCombobox from '../functional-titles/functional-titles-combobox'
@@ -53,6 +54,13 @@ export default function LecturerForm({
   const resolvedType =
     initialData?.type ?? lecturerType ?? LecturerType.internal
   const isGuest = resolvedType === LecturerType.guest
+  const { scope } = useDashboardScope()
+  const lockedProgramId =
+    !isGuest && scope.type === 'program' ? scope.programId : undefined
+  const isProgramLocked = Boolean(lockedProgramId)
+  const effectiveProgramId = !isGuest
+    ? (lockedProgramId ?? initialData?.programId)
+    : null
   const [selectedProgram, setSelectedProgram] = useState<
     Program | null | undefined
   >(undefined)
@@ -67,9 +75,9 @@ export default function LecturerForm({
     program: initialProgram,
     error: initialProgramError,
     isLoading: isLoadingInitialProgram,
-  } = useProgram(!isGuest ? initialData?.programId : null, {
+  } = useProgram(effectiveProgramId, {
     onResult: (res, { refresh }) => {
-      if (!res.error) return
+      if (!res.error || !isUpdateMode) return
       toast.error(res.error.title, {
         description: res.error.detail,
         duration: Infinity,
@@ -170,7 +178,9 @@ export default function LecturerForm({
       name: initialData?.name ?? '',
       displayName: initialData?.displayName ?? '',
       type: resolvedType,
-      programId: isGuest ? null : (initialData?.programId ?? ''),
+      programId: isGuest
+        ? null
+        : (lockedProgramId ?? initialData?.programId ?? ''),
       employmentStatus: isGuest
         ? null
         : (initialData?.employmentStatus ?? null),
@@ -193,7 +203,7 @@ export default function LecturerForm({
   const comboboxProgram =
     selectedProgram !== undefined
       ? selectedProgram
-      : isUpdateMode
+      : isUpdateMode || isProgramLocked
         ? initialProgram
         : null
   const comboboxRank =
@@ -244,6 +254,7 @@ export default function LecturerForm({
         }
       : {
           ...data,
+          programId: lockedProgramId ?? data.programId,
           type: LecturerType.internal,
         }
 
@@ -291,7 +302,11 @@ export default function LecturerForm({
                 render={({ field }) => (
                   <ProgramsCombobox
                     value={comboboxProgram}
-                    isLoading={isUpdateMode && isLoadingInitialProgram}
+                    disabled={isProgramLocked}
+                    isLoading={
+                      (isUpdateMode || isProgramLocked) &&
+                      isLoadingInitialProgram
+                    }
                     onValueChange={(program) => {
                       setSelectedProgram(program ?? null)
                       field.onChange(program?.id ?? '')
