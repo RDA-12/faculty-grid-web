@@ -16,7 +16,7 @@ import { Role } from './user.types'
 vi.mock('../common/http-client/http-client.browser', () => ({
   default: {
     post: vi.fn().mockImplementation(() => {
-      return getUserResponse('/users', 'POST', 201)
+      return getUserResponse('/auth/register', 'POST', 201)
     }),
     put: vi.fn().mockImplementation((endpoint: string) => {
       if (endpoint === '/users/me') {
@@ -83,8 +83,8 @@ describe('UsersAction', () => {
       expect(httpClient.post).not.toHaveBeenCalled()
     })
 
-    it('should return error when /users failed with 500', async () => {
-      const response = getUserResponse('/users', 'POST', 500)
+    it('should return error when /auth/register failed with 500', async () => {
+      const response = getUserResponse('/auth/register', 'POST', 500)
       vi.mocked(httpClient.post).mockImplementationOnce(async () => {
         return response
       })
@@ -96,8 +96,8 @@ describe('UsersAction', () => {
       })
     })
 
-    it('should return error when /users failed with 409', async () => {
-      const response = getUserResponse('/users', 'POST', 409)
+    it('should return error when /auth/register failed with 409', async () => {
+      const response = getUserResponse('/auth/register', 'POST', 409)
       vi.mocked(httpClient.post).mockImplementationOnce(async () => {
         return response
       })
@@ -109,11 +109,11 @@ describe('UsersAction', () => {
       })
     })
 
-    it('should return new user when /users success', async () => {
+    it('should return new user when /auth/register success', async () => {
       const result = await createUserAction(createRequest)
 
       expect(result).toMatchObject({
-        data: getUserResponse('/users', 'POST', 201).data,
+        data: getUserResponse('/auth/register', 'POST', 201).data,
       })
     })
 
@@ -137,18 +137,21 @@ describe('UsersAction', () => {
         ],
       })
 
-      expect(httpClient.post).toHaveBeenCalledExactlyOnceWith('/users', {
-        json: {
-          name: 'Multi Role',
-          email: 'multi@uni.com',
-          password: 'password123',
-          roles: [
-            { role: Role.admin },
-            { role: Role.adminFaculty, facultyId: 'faculty-1' },
-            { role: Role.adminProgram, programId: 'program-1' },
-          ],
+      expect(httpClient.post).toHaveBeenCalledExactlyOnceWith(
+        '/auth/register',
+        {
+          json: {
+            name: 'Multi Role',
+            email: 'multi@uni.com',
+            password: 'password123',
+            roles: [
+              { role: Role.admin },
+              { role: Role.adminFaculty, facultyId: 'faculty-1' },
+              { role: Role.adminProgram, programId: 'program-1' },
+            ],
+          },
         },
-      })
+      )
     })
   })
 

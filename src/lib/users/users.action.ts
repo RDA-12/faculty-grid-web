@@ -48,7 +48,7 @@ export async function createUserAction(
   const roles = normalizeUserRoles(data.roles)
 
   logger.debug('start creating new user')
-  const response = await httpClient.post<User>('/users', {
+  const response = await httpClient.post<User>('/auth/register', {
     json: {
       name: data.name,
       email: data.email,
