@@ -13,8 +13,10 @@ export default function UnauthorizedPage(_props: PageProps<'/unauthorized'>) {
     <main className="h-dvh flex flex-col justify-center items-center p-4">
       <Card className="max-w-md w-full">
         <CardHeader className="items-center text-center">
-          <div className="mb-2 flex size-12 items-center justify-center rounded-full bg-destructive/10 text-destructive">
-            <ShieldAlert className="size-6" />
+          <div className="my-2 w-full flex justify-center">
+            <div className="flex size-12 items-center justify-center rounded-full bg-destructive/10 text-destructive">
+              <ShieldAlert className="size-6" />
+            </div>
           </div>
           <CardTitle>Akses Tidak Diizinkan</CardTitle>
           <CardDescription>
