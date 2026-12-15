@@ -14,27 +14,9 @@ import { CircleX } from 'lucide-react'
 import { Button } from '../ui/button'
 import type { GetCourseOfferingSchedulesQueryResult } from '@/lib/course-offering-schedules/course-offering-schedules.query'
 import { useCourseOfferingSchedules } from '@/lib/course-offering-schedules/course-offering-schedules.hook'
-import { useCallback } from 'react'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useRouter } from 'next/navigation'
 import type { CourseOfferingSchedulesQueryParams } from '@/lib/course-offering-schedules/course-offering-schedules.schema'
-import { Field, FieldLabel } from '../ui/field'
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '../ui/select'
-import {
-  Pagination,
-  PaginationContent,
-  PaginationItem,
-  PaginationNext,
-  PaginationPrevious,
-} from '../ui/pagination'
-import { createQueryString } from '@/lib/utils'
-import type { Route } from 'next'
+import { ListPagination } from '../common/list-pagination'
 
 type CourseOfferingSchedulesListProps = {
   initial?: GetCourseOfferingSchedulesQueryResult
@@ -46,7 +28,6 @@ export default function CourseOfferingSchedulesList({
   params,
 }: CourseOfferingSchedulesListProps) {
   const router = useRouter()
-  const searchParams = useSearchParams()
   const { courseOfferingSchedules, error, refresh } =
     useCourseOfferingSchedules(initial, params, {
       onResult: (res) => {
@@ -55,35 +36,6 @@ export default function CourseOfferingSchedulesList({
         }
       },
     })
-
-  const nextPageLink = useCallback(() => {
-    if (!courseOfferingSchedules?.pagination) return null
-    if (
-      courseOfferingSchedules.pagination.total /
-        courseOfferingSchedules.pagination.pageSize <=
-      courseOfferingSchedules.pagination.page
-    )
-      return null
-    const newParams = createQueryString(searchParams, [
-      {
-        key: 'page',
-        value: (courseOfferingSchedules.pagination.page + 1).toString(),
-      },
-    ])
-    return `/dashboard/course-offering-schedules?${newParams}` satisfies Route
-  }, [courseOfferingSchedules, searchParams])
-
-  const prevPageLink = useCallback(() => {
-    if (!courseOfferingSchedules?.pagination) return null
-    if (courseOfferingSchedules.pagination.page <= 1) return null
-    const newParams = createQueryString(searchParams, [
-      {
-        key: 'page',
-        value: (courseOfferingSchedules.pagination.page - 1).toString(),
-      },
-    ])
-    return `/dashboard/course-offering-schedules?${newParams}` satisfies Route
-  }, [courseOfferingSchedules, searchParams])
 
   if (error) {
     return (
@@ -108,51 +60,10 @@ export default function CourseOfferingSchedulesList({
         <CourseOfferingSchedulesTable
           courseOfferingSchedules={courseOfferingSchedules.data}
         />
-        <div className="flex flex-row justify-end gap-4 shrink-0">
-          <Field orientation="horizontal" className="w-fit">
-            <FieldLabel htmlFor="select-rows-per-page">
-              Data per halaman
-            </FieldLabel>
-            <Select
-              defaultValue="10"
-              value={courseOfferingSchedules.pagination.pageSize.toString()}
-              onValueChange={(v) => {
-                const newParams = createQueryString(searchParams, [
-                  {
-                    key: 'page',
-                    value: '1',
-                  },
-                  {
-                    key: 'pageSize',
-                    value: v,
-                  },
-                ])
-                router.push(`/dashboard/course-offering-schedules?${newParams}`)
-              }}
-            >
-              <SelectTrigger className="w-20" id="select-rows-per-page">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent align="start">
-                <SelectGroup>
-                  <SelectItem value="10">10</SelectItem>
-                  <SelectItem value="25">25</SelectItem>
-                  <SelectItem value="50">50</SelectItem>
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-          </Field>
-          <Pagination className="mx-0 w-auto">
-            <PaginationContent>
-              <PaginationItem>
-                <PaginationPrevious href={prevPageLink()} text="Sebelumnya" />
-              </PaginationItem>
-              <PaginationItem>
-                <PaginationNext href={nextPageLink()} text="Selanjutnya" />
-              </PaginationItem>
-            </PaginationContent>
-          </Pagination>
-        </div>
+        <ListPagination
+          pagination={courseOfferingSchedules.pagination}
+          basePath="/dashboard/course-offering-schedules"
+        />
       </div>
     )
   }
