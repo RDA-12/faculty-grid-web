@@ -49,5 +49,26 @@ describe('ProgramDegreeSelector', () => {
       await user.click(screen.getByRole('option', { name: labels[1] }))
       expect(lastValue).toBe(ProgramDegreeLevel.master)
     })
+
+    it('should allow clearing selection to undefined when allowEmpty is true', async () => {
+      const values: Array<ProgramDegreeLevel | undefined> = []
+      const { user } = render(
+        <ProgramDegreeSelector
+          allowEmpty
+          value={ProgramDegreeLevel.bachelor}
+          onValueChange={(v) => {
+            values.push(v)
+          }}
+        />,
+      )
+
+      const selectEl = screen.getByRole('combobox', { hidden: true })
+      await user.click(selectEl)
+      await user.click(
+        screen.getByRole('option', { name: 'Semua tingkat pendidikan' }),
+      )
+
+      expect(values).toEqual([undefined])
+    })
   })
 })

@@ -16,6 +16,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createQueryString } from '@/lib/utils'
 import AddProgramButton from './add-program-button'
+import FilterProgramButton from './filter-program-button'
 
 type ProgramsSearchBarProps = {
   initialParams?: ProgramsQueryParams
@@ -63,14 +64,18 @@ export default function ProgramsSearchBar({
             type="button"
             onClick={() => {
               reset({ search: '' })
-              const pageSize = searchParams.get('pageSize') ?? ''
-              router.push(`/dashboard/programs?pageSize=${pageSize}`)
+              const newSearchParams = createQueryString(searchParams, [
+                { key: 'page', value: '1' },
+                { key: 'search', value: undefined },
+              ])
+              router.push(`/dashboard/programs?${newSearchParams}`)
             }}
           >
             Hapus
           </InputGroupButton>
         </InputGroupAddon>
       </InputGroup>
+      <FilterProgramButton />
       <AddProgramButton />
     </div>
   )
