@@ -13,6 +13,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createQueryString } from '@/lib/utils'
 import AddRankButton from './add-rank-button'
+import FilterRankButton from './filter-rank-button'
 
 type RanksSearchBarProps = {
   initialParams?: RanksQueryParams
@@ -58,14 +59,18 @@ export default function RanksSearchBar({ initialParams }: RanksSearchBarProps) {
             type="button"
             onClick={() => {
               reset({ search: '' })
-              const pageSize = searchParams.get('pageSize') ?? ''
-              router.push(`/dashboard/ranks?pageSize=${pageSize}`)
+              const newSearchParams = createQueryString(searchParams, [
+                { key: 'page', value: '1' },
+                { key: 'search', value: undefined },
+              ])
+              router.push(`/dashboard/ranks?${newSearchParams}`)
             }}
           >
             Hapus
           </InputGroupButton>
         </InputGroupAddon>
       </InputGroup>
+      <FilterRankButton />
       <AddRankButton />
     </div>
   )

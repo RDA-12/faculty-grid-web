@@ -56,6 +56,12 @@ describe('RanksSearchBar', () => {
       expect(screen.getByRole('button', { name: /hapus/i })).toBeVisible()
     })
 
+    it('should shows filter rank button', () => {
+      render(<RanksSearchBar />)
+
+      expect(screen.getByTestId('FilterButton')).toBeVisible()
+    })
+
     it('should shows add rank button', () => {
       render(<RanksSearchBar />)
 
@@ -87,7 +93,7 @@ describe('RanksSearchBar', () => {
       expect(inputEl).toHaveValue('')
 
       expect(pushMock).toHaveBeenCalledExactlyOnceWith(
-        '/dashboard/ranks?pageSize=10',
+        '/dashboard/ranks?pageSize=10&page=1',
       )
     })
 
@@ -103,7 +109,28 @@ describe('RanksSearchBar', () => {
       expect(inputEl).toHaveValue('')
 
       expect(pushMock).toHaveBeenCalledExactlyOnceWith(
-        '/dashboard/ranks?pageSize=10',
+        '/dashboard/ranks?pageSize=10&page=1',
+      )
+    })
+
+    it('should preserve active filters when clearing search input', async () => {
+      vi.mocked(useSearchParams).mockReturnValue(
+        new ReadonlyURLSearchParams({
+          page: '3',
+          pageSize: '25',
+          search: 'penata',
+          type: 'asn',
+        }),
+      )
+
+      const { user } = render(
+        <RanksSearchBar initialParams={{ search: 'penata' }} />,
+      )
+
+      await user.click(screen.getByRole('button', { name: /hapus/i }))
+
+      expect(pushMock).toHaveBeenCalledExactlyOnceWith(
+        '/dashboard/ranks?page=1&pageSize=25&type=asn',
       )
     })
   })

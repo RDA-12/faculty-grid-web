@@ -49,5 +49,26 @@ describe('RankTypeSelector', () => {
       await user.click(screen.getByRole('option', { name: labels[1] }))
       expect(lastValue).toBe(RankType.military)
     })
+
+    it('should allow clearing selection to undefined when allowEmpty is true', async () => {
+      const values: Array<RankType | undefined> = []
+      const { user } = render(
+        <RankTypeSelector
+          allowEmpty
+          value={RankType.asn}
+          onValueChange={(v) => {
+            values.push(v)
+          }}
+        />,
+      )
+
+      const selectEl = screen.getByRole('combobox', { hidden: true })
+      await user.click(selectEl)
+      await user.click(
+        screen.getByRole('option', { name: 'Semua jenis pangkat/golongan' }),
+      )
+
+      expect(values).toEqual([undefined])
+    })
   })
 })

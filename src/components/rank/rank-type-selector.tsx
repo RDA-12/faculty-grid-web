@@ -9,31 +9,44 @@ import {
   SelectValue,
 } from '../ui/select'
 
+const ALL_VALUE = '__all__'
+
 type RankTypeSelectorProps = {
+  id?: string
   value?: RankType
   onValueChange?: (type?: RankType) => void
+  allowEmpty?: boolean
 }
 
 export default function RankTypeSelector({
+  id,
   value,
   onValueChange,
+  allowEmpty = false,
 }: RankTypeSelectorProps) {
   return (
     <Select
       value={value ?? ''}
       onValueChange={(v) => {
-        const val = v as RankType
-        if (onValueChange) {
-          onValueChange(val)
+        if (!onValueChange) return
+        if (allowEmpty && v === ALL_VALUE) {
+          onValueChange(undefined)
+          return
         }
+        onValueChange(v as RankType)
       }}
     >
-      <SelectTrigger className="w-full">
+      <SelectTrigger id={id} className="w-full">
         <SelectValue placeholder="Pilih jenis pangkat/golongan" />
       </SelectTrigger>
       <SelectContent>
         <SelectGroup>
           <SelectLabel>Jenis Pangkat/Golongan</SelectLabel>
+          {allowEmpty && (
+            <SelectItem value={ALL_VALUE}>
+              Semua jenis pangkat/golongan
+            </SelectItem>
+          )}
           <SelectItem value={RankType.asn}>ASN</SelectItem>
           <SelectItem value={RankType.military}>Militer</SelectItem>
         </SelectGroup>
