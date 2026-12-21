@@ -79,5 +79,24 @@ describe('UserRoleSelector', () => {
       await user.click(screen.getByRole('option', { name: labels[2] }))
       expect(lastValue).toBe(Role.adminProgram)
     })
+
+    it('should allow clearing selection to undefined when allowEmpty is true', async () => {
+      const values: Array<Role | undefined> = []
+      const { user } = render(
+        <UserRoleSelector
+          allowEmpty
+          value={Role.admin}
+          onValueChange={(v) => {
+            values.push(v)
+          }}
+        />,
+      )
+
+      const selectEl = screen.getByRole('combobox', { hidden: true })
+      await user.click(selectEl)
+      await user.click(screen.getByRole('option', { name: 'Semua role' }))
+
+      expect(values).toEqual([undefined])
+    })
   })
 })

@@ -56,6 +56,12 @@ describe('UsersSearchBar', () => {
       expect(screen.getByRole('button', { name: /hapus/i })).toBeVisible()
     })
 
+    it('should shows filter user button', () => {
+      render(<UsersSearchBar />)
+
+      expect(screen.getByTestId('FilterButton')).toBeVisible()
+    })
+
     it('should shows add user button', () => {
       render(<UsersSearchBar />)
 
@@ -87,7 +93,7 @@ describe('UsersSearchBar', () => {
       expect(inputEl).toHaveValue('')
 
       expect(pushMock).toHaveBeenCalledExactlyOnceWith(
-        '/dashboard/users?pageSize=10',
+        '/dashboard/users?pageSize=10&page=1',
       )
     })
 
@@ -103,7 +109,29 @@ describe('UsersSearchBar', () => {
       expect(inputEl).toHaveValue('')
 
       expect(pushMock).toHaveBeenCalledExactlyOnceWith(
-        '/dashboard/users?pageSize=10',
+        '/dashboard/users?pageSize=10&page=1',
+      )
+    })
+
+    it('should preserve active filters when clearing search input', async () => {
+      vi.mocked(useSearchParams).mockReturnValue(
+        new ReadonlyURLSearchParams({
+          page: '3',
+          pageSize: '25',
+          search: 'admin uni',
+          role: 'admin-faculty',
+          facultyId: 'faculty-1',
+        }),
+      )
+
+      const { user } = render(
+        <UsersSearchBar initialParams={{ search: 'admin uni' }} />,
+      )
+
+      await user.click(screen.getByRole('button', { name: /hapus/i }))
+
+      expect(pushMock).toHaveBeenCalledExactlyOnceWith(
+        '/dashboard/users?page=1&pageSize=25&role=admin-faculty&facultyId=faculty-1',
       )
     })
   })

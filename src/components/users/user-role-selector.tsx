@@ -9,12 +9,15 @@ import {
   SelectValue,
 } from '../ui/select'
 
+const ALL_VALUE = '__all__'
+
 type UserRoleSelectorProps = {
   id?: string
   value?: Role
   onValueChange?: (role?: Role) => void
   disabled?: boolean
   allowedRoles?: Role[]
+  allowEmpty?: boolean
 }
 
 const DEFAULT_ALLOWED_ROLES: Role[] = [
@@ -35,16 +38,19 @@ export default function UserRoleSelector({
   onValueChange,
   disabled = false,
   allowedRoles = DEFAULT_ALLOWED_ROLES,
+  allowEmpty = false,
 }: UserRoleSelectorProps) {
   return (
     <Select
       value={value ?? ''}
       disabled={disabled}
       onValueChange={(v) => {
-        const val = v as Role
-        if (onValueChange) {
-          onValueChange(val)
+        if (!onValueChange) return
+        if (allowEmpty && v === ALL_VALUE) {
+          onValueChange(undefined)
+          return
         }
+        onValueChange(v as Role)
       }}
     >
       <SelectTrigger id={id} disabled={disabled} className="w-full">
@@ -53,6 +59,7 @@ export default function UserRoleSelector({
       <SelectContent>
         <SelectGroup>
           <SelectLabel>Role</SelectLabel>
+          {allowEmpty && <SelectItem value={ALL_VALUE}>Semua role</SelectItem>}
           {allowedRoles.map((roleOption) => (
             <SelectItem key={roleOption} value={roleOption}>
               {ROLE_LABELS[roleOption]}

@@ -16,6 +16,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createQueryString } from '@/lib/utils'
 import AddUserButton from './add-user-button'
+import FilterUserButton from './filter-user-button'
 
 type UsersSearchBarProps = {
   initialParams?: UsersQueryParams
@@ -61,14 +62,18 @@ export default function UsersSearchBar({ initialParams }: UsersSearchBarProps) {
             type="button"
             onClick={() => {
               reset({ search: '' })
-              const pageSize = searchParams.get('pageSize') ?? ''
-              router.push(`/dashboard/users?pageSize=${pageSize}`)
+              const newSearchParams = createQueryString(searchParams, [
+                { key: 'page', value: '1' },
+                { key: 'search', value: undefined },
+              ])
+              router.push(`/dashboard/users?${newSearchParams}`)
             }}
           >
             Hapus
           </InputGroupButton>
         </InputGroupAddon>
       </InputGroup>
+      <FilterUserButton />
       <AddUserButton />
     </div>
   )
