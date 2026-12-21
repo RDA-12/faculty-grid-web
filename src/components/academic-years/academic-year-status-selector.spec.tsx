@@ -53,5 +53,26 @@ describe('AcademicYearStatusSelector', () => {
       await user.click(screen.getByRole('option', { name: labels[2] }))
       expect(lastValue).toBe(AcademicYearStatus.archived)
     })
+
+    it('should allow clearing selection to undefined when allowEmpty is true', async () => {
+      const values: Array<AcademicYearStatus | undefined> = []
+      const { user } = render(
+        <AcademicYearStatusSelector
+          allowEmpty
+          value={AcademicYearStatus.active}
+          onValueChange={(v) => {
+            values.push(v)
+          }}
+        />,
+      )
+
+      const selectEl = screen.getByRole('combobox', { hidden: true })
+      await user.click(selectEl)
+      await user.click(
+        screen.getByRole('option', { name: 'Semua status tahun akademik' }),
+      )
+
+      expect(values).toEqual([undefined])
+    })
   })
 })

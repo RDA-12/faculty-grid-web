@@ -16,6 +16,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createQueryString } from '@/lib/utils'
 import AddAcademicYearButton from './add-academic-year-button'
+import FilterAcademicYearButton from './filter-academic-year-button'
 
 type AcademicYearsSearchBarProps = {
   initialParams?: AcademicYearsQueryParams
@@ -63,14 +64,18 @@ export default function AcademicYearsSearchBar({
             type="button"
             onClick={() => {
               reset({ search: '' })
-              const pageSize = searchParams.get('pageSize') ?? ''
-              router.push(`/dashboard/academic-years?pageSize=${pageSize}`)
+              const newSearchParams = createQueryString(searchParams, [
+                { key: 'page', value: '1' },
+                { key: 'search', value: undefined },
+              ])
+              router.push(`/dashboard/academic-years?${newSearchParams}`)
             }}
           >
             Hapus
           </InputGroupButton>
         </InputGroupAddon>
       </InputGroup>
+      <FilterAcademicYearButton />
       <AddAcademicYearButton />
     </div>
   )

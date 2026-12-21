@@ -56,6 +56,12 @@ describe('AcademicYearsSearchBar', () => {
       expect(screen.getByRole('button', { name: /hapus/i })).toBeVisible()
     })
 
+    it('should shows filter academic year button', () => {
+      render(<AcademicYearsSearchBar />)
+
+      expect(screen.getByTestId('FilterButton')).toBeVisible()
+    })
+
     it('should shows add academic year button', () => {
       render(<AcademicYearsSearchBar />)
 
@@ -87,7 +93,7 @@ describe('AcademicYearsSearchBar', () => {
       expect(inputEl).toHaveValue('')
 
       expect(pushMock).toHaveBeenCalledExactlyOnceWith(
-        '/dashboard/academic-years?pageSize=10',
+        '/dashboard/academic-years?pageSize=10&page=1',
       )
     })
 
@@ -103,7 +109,28 @@ describe('AcademicYearsSearchBar', () => {
       expect(inputEl).toHaveValue('')
 
       expect(pushMock).toHaveBeenCalledExactlyOnceWith(
-        '/dashboard/academic-years?pageSize=10',
+        '/dashboard/academic-years?pageSize=10&page=1',
+      )
+    })
+
+    it('should preserve active filters when clearing search input', async () => {
+      vi.mocked(useSearchParams).mockReturnValue(
+        new ReadonlyURLSearchParams({
+          page: '3',
+          pageSize: '25',
+          search: '2026/2027',
+          status: 'active',
+        }),
+      )
+
+      const { user } = render(
+        <AcademicYearsSearchBar initialParams={{ search: '2026/2027' }} />,
+      )
+
+      await user.click(screen.getByRole('button', { name: /hapus/i }))
+
+      expect(pushMock).toHaveBeenCalledExactlyOnceWith(
+        '/dashboard/academic-years?page=1&pageSize=25&status=active',
       )
     })
   })
