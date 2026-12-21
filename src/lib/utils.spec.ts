@@ -1,6 +1,50 @@
 import { describe, expect, it } from 'vitest'
+import { ReadonlyURLSearchParams } from 'next/navigation'
 import { CourseDeliveryType } from './courses/course.types'
-import { calculateCourseEndTime } from './utils'
+import { calculateCourseEndTime, createQueryString } from './utils'
+
+describe('createQueryString', () => {
+  it('should add new params and update existing params', () => {
+    const searchParams = new ReadonlyURLSearchParams({
+      page: '2',
+      pageSize: '10',
+    })
+
+    const result = createQueryString(searchParams, [
+      { key: 'page', value: '1' },
+      { key: 'search', value: 'informatika' },
+    ])
+
+    expect(result).toBe('page=1&pageSize=10&search=informatika')
+  })
+
+  it('should delete params when value is undefined or null', () => {
+    const searchParams = new ReadonlyURLSearchParams({
+      page: '2',
+      search: 'sistem',
+      facultyId: 'faculty-1',
+      degreeLevel: 'bachelor',
+    })
+
+    const result = createQueryString(searchParams, [
+      { key: 'page', value: '1' },
+      { key: 'search', value: undefined },
+      { key: 'facultyId', value: null },
+    ])
+
+    expect(result).toBe('page=1&degreeLevel=bachelor')
+  })
+
+  it('should keep empty string values when explicitly passed', () => {
+    const searchParams = new ReadonlyURLSearchParams({ pageSize: '10' })
+
+    const result = createQueryString(searchParams, [
+      { key: 'search', value: '' },
+    ])
+
+    expect(result).toBe('pageSize=10&search=')
+  })
+})
 
 describe('calculateCourseEndTime', () => {
   it('should add 50 minutes per credit for theory courses', () => {

@@ -4,7 +4,7 @@ import { COURSE_MINUTES_PER_CREDIT } from './constants'
 
 type SearchParams = {
   key: string
-  value: string
+  value?: string | null
 }
 
 export function createQueryString(
@@ -13,7 +13,11 @@ export function createQueryString(
 ) {
   const newParams = new URLSearchParams(searchParams.toString())
   for (let p of params) {
-    newParams.set(p.key, p.value)
+    if (p.value === undefined || p.value === null) {
+      newParams.delete(p.key)
+    } else {
+      newParams.set(p.key, p.value)
+    }
   }
   return newParams.toString()
 }
