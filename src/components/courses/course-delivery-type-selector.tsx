@@ -9,25 +9,31 @@ import {
   SelectValue,
 } from '../ui/select'
 
+const ALL_VALUE = '__all__'
+
 type CourseDeliveryTypeSelectorProps = {
   id?: string
   value?: CourseDeliveryType
   onValueChange?: (type?: CourseDeliveryType) => void
+  allowEmpty?: boolean
 }
 
 export default function CourseDeliveryTypeSelector({
   id,
   value,
   onValueChange,
+  allowEmpty = false,
 }: CourseDeliveryTypeSelectorProps) {
   return (
     <Select
       value={value ?? ''}
       onValueChange={(v) => {
-        const val = v as CourseDeliveryType
-        if (onValueChange) {
-          onValueChange(val)
+        if (!onValueChange) return
+        if (allowEmpty && v === ALL_VALUE) {
+          onValueChange(undefined)
+          return
         }
+        onValueChange(v as CourseDeliveryType)
       }}
     >
       <SelectTrigger id={id} className="w-full">
@@ -36,6 +42,9 @@ export default function CourseDeliveryTypeSelector({
       <SelectContent>
         <SelectGroup>
           <SelectLabel>Metode Perkuliahan</SelectLabel>
+          {allowEmpty && (
+            <SelectItem value={ALL_VALUE}>Semua metode perkuliahan</SelectItem>
+          )}
           <SelectItem value={CourseDeliveryType.theory}>Teori</SelectItem>
           <SelectItem value={CourseDeliveryType.labwork}>Praktikum</SelectItem>
         </SelectGroup>

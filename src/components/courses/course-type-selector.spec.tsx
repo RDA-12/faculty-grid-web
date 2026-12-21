@@ -49,5 +49,26 @@ describe('CourseTypeSelector', () => {
       await user.click(screen.getByRole('option', { name: labels[1] }))
       expect(lastValue).toBe(CourseType.elective)
     })
+
+    it('should allow clearing selection to undefined when allowEmpty is true', async () => {
+      const values: Array<CourseType | undefined> = []
+      const { user } = render(
+        <CourseTypeSelector
+          allowEmpty
+          value={CourseType.mandatory}
+          onValueChange={(v) => {
+            values.push(v)
+          }}
+        />,
+      )
+
+      const selectEl = screen.getByRole('combobox', { hidden: true })
+      await user.click(selectEl)
+      await user.click(
+        screen.getByRole('option', { name: 'Semua jenis mata kuliah' }),
+      )
+
+      expect(values).toEqual([undefined])
+    })
   })
 })
