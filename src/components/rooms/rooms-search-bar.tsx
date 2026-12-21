@@ -16,6 +16,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createQueryString } from '@/lib/utils'
 import AddRoomButton from './add-room-button'
+import FilterRoomButton from './filter-room-button'
 
 type RoomsSearchBarProps = {
   initialParams?: RoomsQueryParams
@@ -61,14 +62,18 @@ export default function RoomsSearchBar({ initialParams }: RoomsSearchBarProps) {
             type="button"
             onClick={() => {
               reset({ search: '' })
-              const pageSize = searchParams.get('pageSize') ?? ''
-              router.push(`/dashboard/rooms?pageSize=${pageSize}`)
+              const newSearchParams = createQueryString(searchParams, [
+                { key: 'page', value: '1' },
+                { key: 'search', value: undefined },
+              ])
+              router.push(`/dashboard/rooms?${newSearchParams}`)
             }}
           >
             Hapus
           </InputGroupButton>
         </InputGroupAddon>
       </InputGroup>
+      <FilterRoomButton />
       <AddRoomButton />
     </div>
   )

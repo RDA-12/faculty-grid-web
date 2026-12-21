@@ -67,5 +67,26 @@ describe('RoomTypeSelector', () => {
       await user.click(screen.getByRole('option', { name: labels[4] }))
       expect(lastValue).toBe(RoomType.general)
     })
+
+    it('should allow clearing selection to undefined when allowEmpty is true', async () => {
+      const values: Array<RoomType | undefined> = []
+      const { user } = render(
+        <RoomTypeSelector
+          allowEmpty
+          value={RoomType.classroom}
+          onValueChange={(v) => {
+            values.push(v)
+          }}
+        />,
+      )
+
+      const selectEl = screen.getByRole('combobox', { hidden: true })
+      await user.click(selectEl)
+      await user.click(
+        screen.getByRole('option', { name: 'Semua jenis ruangan' }),
+      )
+
+      expect(values).toEqual([undefined])
+    })
   })
 })

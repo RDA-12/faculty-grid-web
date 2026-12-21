@@ -56,6 +56,12 @@ describe('RoomsSearchBar', () => {
       expect(screen.getByRole('button', { name: /hapus/i })).toBeVisible()
     })
 
+    it('should shows filter room button', () => {
+      render(<RoomsSearchBar />)
+
+      expect(screen.getByTestId('FilterButton')).toBeVisible()
+    })
+
     it('should shows add room button', () => {
       render(<RoomsSearchBar />)
 
@@ -87,7 +93,7 @@ describe('RoomsSearchBar', () => {
       expect(inputEl).toHaveValue('')
 
       expect(pushMock).toHaveBeenCalledExactlyOnceWith(
-        '/dashboard/rooms?pageSize=10',
+        '/dashboard/rooms?pageSize=10&page=1',
       )
     })
 
@@ -103,7 +109,29 @@ describe('RoomsSearchBar', () => {
       expect(inputEl).toHaveValue('')
 
       expect(pushMock).toHaveBeenCalledExactlyOnceWith(
-        '/dashboard/rooms?pageSize=10',
+        '/dashboard/rooms?pageSize=10&page=1',
+      )
+    })
+
+    it('should preserve active filters when clearing search input', async () => {
+      vi.mocked(useSearchParams).mockReturnValue(
+        new ReadonlyURLSearchParams({
+          page: '3',
+          pageSize: '25',
+          search: 'ruang 101',
+          buildingId: 'building-1',
+          type: 'lab',
+        }),
+      )
+
+      const { user } = render(
+        <RoomsSearchBar initialParams={{ search: 'ruang 101' }} />,
+      )
+
+      await user.click(screen.getByRole('button', { name: /hapus/i }))
+
+      expect(pushMock).toHaveBeenCalledExactlyOnceWith(
+        '/dashboard/rooms?page=1&pageSize=25&buildingId=building-1&type=lab',
       )
     })
   })
