@@ -15,6 +15,7 @@ import type { Term } from '@/lib/terms/term.types'
 
 type TermsComboboxProps = {
   value?: Term | null
+  academicYearId?: string
   isLoading?: boolean
   disabled?: boolean
   onValueChange?: (term?: Term | null) => void
@@ -22,13 +23,17 @@ type TermsComboboxProps = {
 
 export default function TermsCombobox({
   value,
+  academicYearId,
   isLoading = false,
   disabled = false,
   onValueChange,
 }: TermsComboboxProps) {
   const [search, setSearch] = useState<string | undefined>()
   const [searchQuery] = useDebounce(search, 500)
-  const { terms } = useTerms(undefined, { search: searchQuery })
+  const { terms } = useTerms(undefined, {
+    search: searchQuery,
+    ...(academicYearId ? { academicYearId } : {}),
+  })
 
   const fetchedItems = terms?.data ?? []
   const items =
@@ -55,7 +60,7 @@ export default function TermsCombobox({
         placeholder="Pilih semester"
         isLoading={isLoading}
         disabled={disabled}
-        showClear
+        showClear={!disabled}
         onChangeCapture={(e) => {
           const val = e.target.value
           setSearch(val)

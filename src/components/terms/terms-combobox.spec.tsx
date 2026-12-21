@@ -107,6 +107,15 @@ describe('TermsCombobox', () => {
       )
     })
 
+    it('should forward academicYearId to useTerms when provided', () => {
+      render(<TermsCombobox academicYearId="ay-1" />)
+
+      expect(useTermsMock).toHaveBeenLastCalledWith(undefined, {
+        search: undefined,
+        academicYearId: 'ay-1',
+      })
+    })
+
     it('should calls onValueChange when selected term is changed', async () => {
       let changedTerm: Term | null | undefined
       const { user } = render(
