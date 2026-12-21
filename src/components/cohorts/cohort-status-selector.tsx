@@ -9,12 +9,15 @@ import {
   SelectValue,
 } from '../ui/select'
 
+const ALL_VALUE = '__all__'
+
 type CohortStatusSelectorProps = {
   id?: string
   value?: CohortStatus
   onValueChange?: (status?: CohortStatus) => void
   ariaLabel?: string
   'aria-invalid'?: boolean
+  allowEmpty?: boolean
 }
 
 export default function CohortStatusSelector({
@@ -23,15 +26,18 @@ export default function CohortStatusSelector({
   onValueChange,
   ariaLabel,
   'aria-invalid': ariaInvalid,
+  allowEmpty = false,
 }: CohortStatusSelectorProps) {
   return (
     <Select
       value={value ?? ''}
       onValueChange={(v) => {
-        const val = v as CohortStatus
-        if (onValueChange) {
-          onValueChange(val)
+        if (!onValueChange) return
+        if (allowEmpty && v === ALL_VALUE) {
+          onValueChange(undefined)
+          return
         }
+        onValueChange(v as CohortStatus)
       }}
     >
       <SelectTrigger
@@ -45,6 +51,9 @@ export default function CohortStatusSelector({
       <SelectContent>
         <SelectGroup>
           <SelectLabel>Status Angkatan</SelectLabel>
+          {allowEmpty && (
+            <SelectItem value={ALL_VALUE}>Semua status angkatan</SelectItem>
+          )}
           <SelectItem value={CohortStatus.active}>Aktif</SelectItem>
           <SelectItem value={CohortStatus.graduated}>Lulus</SelectItem>
         </SelectGroup>

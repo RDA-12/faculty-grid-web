@@ -16,6 +16,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createQueryString } from '@/lib/utils'
 import AddCohortButton from './add-cohort-button'
+import FilterCohortButton from './filter-cohort-button'
 
 type CohortsSearchBarProps = {
   initialParams?: CohortsQueryParams
@@ -63,14 +64,18 @@ export default function CohortsSearchBar({
             type="button"
             onClick={() => {
               reset({ search: '' })
-              const pageSize = searchParams.get('pageSize') ?? ''
-              router.push(`/dashboard/cohorts?pageSize=${pageSize}`)
+              const newSearchParams = createQueryString(searchParams, [
+                { key: 'page', value: '1' },
+                { key: 'search', value: undefined },
+              ])
+              router.push(`/dashboard/cohorts?${newSearchParams}`)
             }}
           >
             Hapus
           </InputGroupButton>
         </InputGroupAddon>
       </InputGroup>
+      <FilterCohortButton />
       <AddCohortButton />
     </div>
   )

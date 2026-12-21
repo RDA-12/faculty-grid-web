@@ -49,5 +49,26 @@ describe('CohortStatusSelector', () => {
       await user.click(screen.getByRole('option', { name: labels[1] }))
       expect(lastValue).toBe(CohortStatus.graduated)
     })
+
+    it('should allow clearing selection to undefined when allowEmpty is true', async () => {
+      const values: Array<CohortStatus | undefined> = []
+      const { user } = render(
+        <CohortStatusSelector
+          allowEmpty
+          value={CohortStatus.active}
+          onValueChange={(v) => {
+            values.push(v)
+          }}
+        />,
+      )
+
+      const selectEl = screen.getByRole('combobox', { hidden: true })
+      await user.click(selectEl)
+      await user.click(
+        screen.getByRole('option', { name: 'Semua status angkatan' }),
+      )
+
+      expect(values).toEqual([undefined])
+    })
   })
 })

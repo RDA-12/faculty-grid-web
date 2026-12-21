@@ -56,6 +56,12 @@ describe('CohortsSearchBar', () => {
       expect(screen.getByRole('button', { name: /hapus/i })).toBeVisible()
     })
 
+    it('should show filter cohort button', () => {
+      render(<CohortsSearchBar />)
+
+      expect(screen.getByTestId('FilterButton')).toBeVisible()
+    })
+
     it('should show add cohort button', () => {
       render(<CohortsSearchBar />)
 
@@ -87,7 +93,7 @@ describe('CohortsSearchBar', () => {
       expect(inputEl).toHaveValue('')
 
       expect(pushMock).toHaveBeenCalledExactlyOnceWith(
-        '/dashboard/cohorts?pageSize=10',
+        '/dashboard/cohorts?pageSize=10&page=1',
       )
     })
 
@@ -103,7 +109,29 @@ describe('CohortsSearchBar', () => {
       expect(inputEl).toHaveValue('')
 
       expect(pushMock).toHaveBeenCalledExactlyOnceWith(
-        '/dashboard/cohorts?pageSize=10',
+        '/dashboard/cohorts?pageSize=10&page=1',
+      )
+    })
+
+    it('should preserve active filters when clearing search input', async () => {
+      vi.mocked(useSearchParams).mockReturnValue(
+        new ReadonlyURLSearchParams({
+          page: '3',
+          pageSize: '25',
+          search: '2026',
+          status: 'active',
+          entryYear: '2026',
+        }),
+      )
+
+      const { user } = render(
+        <CohortsSearchBar initialParams={{ search: '2026' }} />,
+      )
+
+      await user.click(screen.getByRole('button', { name: /hapus/i }))
+
+      expect(pushMock).toHaveBeenCalledExactlyOnceWith(
+        '/dashboard/cohorts?page=1&pageSize=25&status=active&entryYear=2026',
       )
     })
   })
