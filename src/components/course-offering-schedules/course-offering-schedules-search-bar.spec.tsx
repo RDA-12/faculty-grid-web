@@ -66,6 +66,12 @@ describe('CourseOfferingSchedulesSearchBar', () => {
       expect(screen.getByRole('button', { name: /hapus/i })).toBeVisible()
     })
 
+    it('should shows filter course offering schedule button', () => {
+      render(<CourseOfferingSchedulesSearchBar />)
+
+      expect(screen.getByTestId('FilterButton')).toBeVisible()
+    })
+
     it('should shows add course offering schedule button', () => {
       render(<CourseOfferingSchedulesSearchBar />)
 
@@ -99,7 +105,7 @@ describe('CourseOfferingSchedulesSearchBar', () => {
       expect(inputEl).toHaveValue('')
 
       expect(pushMock).toHaveBeenCalledExactlyOnceWith(
-        '/dashboard/course-offering-schedules?pageSize=10',
+        '/dashboard/course-offering-schedules?pageSize=10&page=1',
       )
     })
 
@@ -117,7 +123,31 @@ describe('CourseOfferingSchedulesSearchBar', () => {
       expect(inputEl).toHaveValue('')
 
       expect(pushMock).toHaveBeenCalledExactlyOnceWith(
-        '/dashboard/course-offering-schedules?pageSize=10',
+        '/dashboard/course-offering-schedules?pageSize=10&page=1',
+      )
+    })
+
+    it('should preserve active filters when clearing search input', async () => {
+      vi.mocked(useSearchParams).mockReturnValue(
+        new ReadonlyURLSearchParams({
+          page: '3',
+          pageSize: '25',
+          search: 'algoritma',
+          termId: 'term-1',
+          dateFrom: '2026-09-01',
+        }),
+      )
+
+      const { user } = render(
+        <CourseOfferingSchedulesSearchBar
+          initialParams={{ search: 'algoritma' }}
+        />,
+      )
+
+      await user.click(screen.getByRole('button', { name: /hapus/i }))
+
+      expect(pushMock).toHaveBeenCalledExactlyOnceWith(
+        '/dashboard/course-offering-schedules?page=1&pageSize=25&termId=term-1&dateFrom=2026-09-01',
       )
     })
   })
