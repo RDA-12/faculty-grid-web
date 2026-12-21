@@ -53,5 +53,26 @@ describe('AcademicDegreeSelector', () => {
       await user.click(screen.getByRole('option', { name: labels[2] }))
       expect(lastValue).toBe(AcademicDegree.doctorate)
     })
+
+    it('should allow clearing selection to undefined when allowEmpty is true', async () => {
+      const values: Array<AcademicDegree | undefined> = []
+      const { user } = render(
+        <AcademicDegreeSelector
+          allowEmpty
+          value={AcademicDegree.bachelor}
+          onValueChange={(v) => {
+            values.push(v)
+          }}
+        />,
+      )
+
+      const selectEl = screen.getByRole('combobox', { hidden: true })
+      await user.click(selectEl)
+      await user.click(
+        screen.getByRole('option', { name: 'Semua pendidikan terakhir' }),
+      )
+
+      expect(values).toEqual([undefined])
+    })
   })
 })

@@ -57,6 +57,12 @@ describe('LecturersSearchBar', () => {
       expect(screen.getByRole('button', { name: /hapus/i })).toBeVisible()
     })
 
+    it('should shows filter lecturer button', () => {
+      render(<LecturersSearchBar />)
+
+      expect(screen.getByTestId('FilterButton')).toBeVisible()
+    })
+
     it('should shows add lecturer button', () => {
       render(<LecturersSearchBar />)
 
@@ -88,7 +94,7 @@ describe('LecturersSearchBar', () => {
       expect(inputEl).toHaveValue('')
 
       expect(pushMock).toHaveBeenCalledExactlyOnceWith(
-        '/dashboard/lecturers?pageSize=10',
+        '/dashboard/lecturers?pageSize=10&page=1',
       )
     })
 
@@ -117,20 +123,29 @@ describe('LecturersSearchBar', () => {
       expect(inputEl).toHaveValue('')
 
       expect(pushMock).toHaveBeenCalledExactlyOnceWith(
-        '/dashboard/lecturers?pageSize=10',
+        '/dashboard/lecturers?pageSize=10&page=1',
       )
     })
 
-    it('should push to guest lecturers destination when lecturerType is guest', async () => {
-      const { user } = render(
-        <LecturersSearchBar lecturerType={LecturerType.guest} />,
+    it('should preserve active filters when clearing search input', async () => {
+      vi.mocked(useSearchParams).mockReturnValue(
+        new ReadonlyURLSearchParams({
+          page: '3',
+          pageSize: '25',
+          search: 'budi',
+          programId: 'program-1',
+          academicDegree: 'doctorate',
+        }),
       )
 
-      await user.type(screen.getByLabelText(/search/i), 'andi')
-      await user.keyboard('{Enter}')
+      const { user } = render(
+        <LecturersSearchBar initialParams={{ search: 'budi' }} />,
+      )
+
+      await user.click(screen.getByRole('button', { name: /hapus/i }))
 
       expect(pushMock).toHaveBeenCalledExactlyOnceWith(
-        '/dashboard/guest-lecturers?pageSize=10&page=1&search=andi',
+        '/dashboard/lecturers?page=1&pageSize=25&programId=program-1&academicDegree=doctorate',
       )
     })
   })

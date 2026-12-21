@@ -19,6 +19,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createQueryString } from '@/lib/utils'
 import AddLecturerButton from './add-lecturer-button'
+import FilterLecturerButton from './filter-lecturer-button'
 
 type LecturersSearchBarProps = {
   initialParams?: LecturersQueryParams
@@ -73,14 +74,18 @@ export default function LecturersSearchBar({
             type="button"
             onClick={() => {
               reset({ search: '' })
-              const pageSize = searchParams.get('pageSize') ?? ''
-              router.push(getRoute(`pageSize=${pageSize}`))
+              const newSearchParams = createQueryString(searchParams, [
+                { key: 'page', value: '1' },
+                { key: 'search', value: undefined },
+              ])
+              router.push(getRoute(newSearchParams))
             }}
           >
             Hapus
           </InputGroupButton>
         </InputGroupAddon>
       </InputGroup>
+      <FilterLecturerButton lecturerType={lecturerType} />
       <AddLecturerButton lecturerType={lecturerType} />
     </div>
   )

@@ -53,5 +53,26 @@ describe('EmploymentStatusSelector', () => {
       await user.click(screen.getByRole('option', { name: labels[2] }))
       expect(lastValue).toBe(EmploymentStatus.contract)
     })
+
+    it('should allow clearing selection to undefined when allowEmpty is true', async () => {
+      const values: Array<EmploymentStatus | undefined> = []
+      const { user } = render(
+        <EmploymentStatusSelector
+          allowEmpty
+          value={EmploymentStatus.asn}
+          onValueChange={(v) => {
+            values.push(v)
+          }}
+        />,
+      )
+
+      const selectEl = screen.getByRole('combobox', { hidden: true })
+      await user.click(selectEl)
+      await user.click(
+        screen.getByRole('option', { name: 'Semua status kepegawaian' }),
+      )
+
+      expect(values).toEqual([undefined])
+    })
   })
 })
