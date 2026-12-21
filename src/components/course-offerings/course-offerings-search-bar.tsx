@@ -16,6 +16,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createQueryString } from '@/lib/utils'
 import AddCourseOfferingButton from './add-course-offering-button'
+import FilterCourseOfferingButton from './filter-course-offering-button'
 
 type CourseOfferingsSearchBarProps = {
   initialParams?: CourseOfferingsQueryParams
@@ -63,14 +64,18 @@ export default function CourseOfferingsSearchBar({
             type="button"
             onClick={() => {
               reset({ search: '' })
-              const pageSize = searchParams.get('pageSize') ?? ''
-              router.push(`/dashboard/course-offerings?pageSize=${pageSize}`)
+              const newSearchParams = createQueryString(searchParams, [
+                { key: 'page', value: '1' },
+                { key: 'search', value: undefined },
+              ])
+              router.push(`/dashboard/course-offerings?${newSearchParams}`)
             }}
           >
             Hapus
           </InputGroupButton>
         </InputGroupAddon>
       </InputGroup>
+      <FilterCourseOfferingButton />
       <AddCourseOfferingButton />
     </div>
   )

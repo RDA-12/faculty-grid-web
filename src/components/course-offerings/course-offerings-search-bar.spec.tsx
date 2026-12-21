@@ -56,6 +56,12 @@ describe('CourseOfferingsSearchBar', () => {
       expect(screen.getByRole('button', { name: /hapus/i })).toBeVisible()
     })
 
+    it('should shows filter course offering button', () => {
+      render(<CourseOfferingsSearchBar />)
+
+      expect(screen.getByTestId('FilterButton')).toBeVisible()
+    })
+
     it('should shows add course offering button', () => {
       render(<CourseOfferingsSearchBar />)
 
@@ -87,7 +93,7 @@ describe('CourseOfferingsSearchBar', () => {
       expect(inputEl).toHaveValue('')
 
       expect(pushMock).toHaveBeenCalledExactlyOnceWith(
-        '/dashboard/course-offerings?pageSize=10',
+        '/dashboard/course-offerings?pageSize=10&page=1',
       )
     })
 
@@ -103,7 +109,29 @@ describe('CourseOfferingsSearchBar', () => {
       expect(inputEl).toHaveValue('')
 
       expect(pushMock).toHaveBeenCalledExactlyOnceWith(
-        '/dashboard/course-offerings?pageSize=10',
+        '/dashboard/course-offerings?pageSize=10&page=1',
+      )
+    })
+
+    it('should preserve active filters when clearing search input', async () => {
+      vi.mocked(useSearchParams).mockReturnValue(
+        new ReadonlyURLSearchParams({
+          page: '3',
+          pageSize: '25',
+          search: 'kelas a',
+          termId: 'term-1',
+          courseId: 'course-1',
+        }),
+      )
+
+      const { user } = render(
+        <CourseOfferingsSearchBar initialParams={{ search: 'kelas a' }} />,
+      )
+
+      await user.click(screen.getByRole('button', { name: /hapus/i }))
+
+      expect(pushMock).toHaveBeenCalledExactlyOnceWith(
+        '/dashboard/course-offerings?page=1&pageSize=25&termId=term-1&courseId=course-1',
       )
     })
   })
