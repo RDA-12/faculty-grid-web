@@ -49,5 +49,26 @@ describe('TitleScopeSelector', () => {
       await user.click(screen.getByRole('option', { name: labels[1] }))
       expect(lastValue).toBe(TitleScope.program)
     })
+
+    it('should allow clearing selection to undefined when allowEmpty is true', async () => {
+      const values: Array<TitleScope | undefined> = []
+      const { user } = render(
+        <TitleScopeSelector
+          allowEmpty
+          value={TitleScope.faculty}
+          onValueChange={(v) => {
+            values.push(v)
+          }}
+        />,
+      )
+
+      const selectEl = screen.getByRole('combobox', { hidden: true })
+      await user.click(selectEl)
+      await user.click(
+        screen.getByRole('option', { name: 'Semua lingkup jabatan' }),
+      )
+
+      expect(values).toEqual([undefined])
+    })
   })
 })

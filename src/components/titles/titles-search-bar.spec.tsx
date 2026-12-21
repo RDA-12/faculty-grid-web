@@ -56,6 +56,12 @@ describe('TitlesSearchBar', () => {
       expect(screen.getByRole('button', { name: /hapus/i })).toBeVisible()
     })
 
+    it('should shows filter title button', () => {
+      render(<TitlesSearchBar />)
+
+      expect(screen.getByTestId('FilterButton')).toBeVisible()
+    })
+
     it('should shows add title button', () => {
       render(<TitlesSearchBar />)
 
@@ -87,7 +93,7 @@ describe('TitlesSearchBar', () => {
       expect(inputEl).toHaveValue('')
 
       expect(pushMock).toHaveBeenCalledExactlyOnceWith(
-        '/dashboard/titles?pageSize=10',
+        '/dashboard/titles?pageSize=10&page=1',
       )
     })
 
@@ -103,7 +109,28 @@ describe('TitlesSearchBar', () => {
       expect(inputEl).toHaveValue('')
 
       expect(pushMock).toHaveBeenCalledExactlyOnceWith(
-        '/dashboard/titles?pageSize=10',
+        '/dashboard/titles?pageSize=10&page=1',
+      )
+    })
+
+    it('should preserve active filters when clearing search input', async () => {
+      vi.mocked(useSearchParams).mockReturnValue(
+        new ReadonlyURLSearchParams({
+          page: '3',
+          pageSize: '25',
+          search: 'dekan',
+          scope: 'faculty',
+        }),
+      )
+
+      const { user } = render(
+        <TitlesSearchBar initialParams={{ search: 'dekan' }} />,
+      )
+
+      await user.click(screen.getByRole('button', { name: /hapus/i }))
+
+      expect(pushMock).toHaveBeenCalledExactlyOnceWith(
+        '/dashboard/titles?page=1&pageSize=25&scope=faculty',
       )
     })
   })
