@@ -53,5 +53,26 @@ describe('TermStatusSelector', () => {
       await user.click(screen.getByRole('option', { name: labels[2] }))
       expect(lastValue).toBe(TermStatus.archived)
     })
+
+    it('should allow clearing selection to undefined when allowEmpty is true', async () => {
+      const values: Array<TermStatus | undefined> = []
+      const { user } = render(
+        <TermStatusSelector
+          allowEmpty
+          value={TermStatus.active}
+          onValueChange={(v) => {
+            values.push(v)
+          }}
+        />,
+      )
+
+      const selectEl = screen.getByRole('combobox', { hidden: true })
+      await user.click(selectEl)
+      await user.click(
+        screen.getByRole('option', { name: 'Semua status semester' }),
+      )
+
+      expect(values).toEqual([undefined])
+    })
   })
 })

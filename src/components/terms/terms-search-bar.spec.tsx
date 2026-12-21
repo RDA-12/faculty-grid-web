@@ -56,6 +56,12 @@ describe('TermsSearchBar', () => {
       expect(screen.getByRole('button', { name: /hapus/i })).toBeVisible()
     })
 
+    it('should shows filter term button', () => {
+      render(<TermsSearchBar />)
+
+      expect(screen.getByTestId('FilterButton')).toBeVisible()
+    })
+
     it('should shows add term button', () => {
       render(<TermsSearchBar />)
 
@@ -87,7 +93,7 @@ describe('TermsSearchBar', () => {
       expect(inputEl).toHaveValue('')
 
       expect(pushMock).toHaveBeenCalledExactlyOnceWith(
-        '/dashboard/terms?pageSize=10',
+        '/dashboard/terms?pageSize=10&page=1',
       )
     })
 
@@ -103,7 +109,29 @@ describe('TermsSearchBar', () => {
       expect(inputEl).toHaveValue('')
 
       expect(pushMock).toHaveBeenCalledExactlyOnceWith(
-        '/dashboard/terms?pageSize=10',
+        '/dashboard/terms?pageSize=10&page=1',
+      )
+    })
+
+    it('should preserve active filters when clearing search input', async () => {
+      vi.mocked(useSearchParams).mockReturnValue(
+        new ReadonlyURLSearchParams({
+          page: '3',
+          pageSize: '25',
+          search: 'Semester Ganjil',
+          academicYearId: 'year-1',
+          status: 'active',
+        }),
+      )
+
+      const { user } = render(
+        <TermsSearchBar initialParams={{ search: 'Semester Ganjil' }} />,
+      )
+
+      await user.click(screen.getByRole('button', { name: /hapus/i }))
+
+      expect(pushMock).toHaveBeenCalledExactlyOnceWith(
+        '/dashboard/terms?page=1&pageSize=25&academicYearId=year-1&status=active',
       )
     })
   })

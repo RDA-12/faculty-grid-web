@@ -16,6 +16,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createQueryString } from '@/lib/utils'
 import AddTermButton from './add-term-button'
+import FilterTermButton from './filter-term-button'
 
 type TermsSearchBarProps = {
   initialParams?: TermsQueryParams
@@ -61,14 +62,18 @@ export default function TermsSearchBar({ initialParams }: TermsSearchBarProps) {
             type="button"
             onClick={() => {
               reset({ search: '' })
-              const pageSize = searchParams.get('pageSize') ?? ''
-              router.push(`/dashboard/terms?pageSize=${pageSize}`)
+              const newSearchParams = createQueryString(searchParams, [
+                { key: 'page', value: '1' },
+                { key: 'search', value: undefined },
+              ])
+              router.push(`/dashboard/terms?${newSearchParams}`)
             }}
           >
             Hapus
           </InputGroupButton>
         </InputGroupAddon>
       </InputGroup>
+      <FilterTermButton />
       <AddTermButton />
     </div>
   )
