@@ -9,12 +9,15 @@ import {
   type ReadonlyURLSearchParams,
 } from 'next/navigation'
 import z from 'zod'
+import type { AcademicYear } from '@/lib/academic-years/academic-year.types'
+import { useAcademicYear } from '@/lib/academic-years/academic-years.hook'
 import { useCourseOfferings } from '@/lib/course-offerings/course-offerings.hook'
 import { useLecturers } from '@/lib/lecturers/lecturers.hook'
 import { useRooms } from '@/lib/rooms/rooms.hook'
 import type { Term } from '@/lib/terms/term.types'
 import { useTerm } from '@/lib/terms/terms.hook'
 import { createQueryString } from '@/lib/utils'
+import AcademicYearsCombobox from '../academic-years/academic-years-combobox'
 import CourseOfferingsCombobox, {
   type CourseOfferingOption,
 } from '../course-offerings/course-offerings-combobox'
@@ -114,6 +117,9 @@ export default function CourseOfferingScheduleFilterForm({
     dateTo: initialDateTo,
   } = getCourseOfferingScheduleFilterParams(searchParams)
 
+  const [selectedAcademicYear, setSelectedAcademicYear] = useState<
+    AcademicYear | null | undefined
+  >(undefined)
   const [selectedTerm, setSelectedTerm] = useState<Term | null | undefined>(
     undefined,
   )
@@ -142,6 +148,7 @@ export default function CourseOfferingScheduleFilterForm({
     register,
     handleSubmit,
     control,
+    setValue,
     formState: { errors },
   } = useForm<CourseOfferingScheduleFilterFormValues>({
     resolver: zodResolver(CourseOfferingScheduleFilterFormSchema),
@@ -166,6 +173,19 @@ export default function CourseOfferingScheduleFilterForm({
     ? (rooms?.data.find((it) => it.id === initialRoomId) ?? null)
     : null
 
+  const initialAcademicYearId =
+    selectedTerm === undefined ? initialTerm?.academicYearId : undefined
+  const {
+    academicYear: initialAcademicYear,
+    isLoading: isLoadingInitialAcademicYear,
+  } = useAcademicYear(initialAcademicYearId)
+
+  const comboboxAcademicYear =
+    selectedAcademicYear !== undefined
+      ? selectedAcademicYear
+      : initialAcademicYearId
+        ? initialAcademicYear
+        : null
   const comboboxTerm =
     selectedTerm !== undefined
       ? selectedTerm
@@ -213,6 +233,29 @@ export default function CourseOfferingScheduleFilterForm({
       <form noValidate onSubmit={handleSubmit(onSubmit)}>
         <FieldGroup>
           <Field>
+            <FieldLabel htmlFor="Pilih tahun akademik">
+              Tahun Akademik
+            </FieldLabel>
+            <AcademicYearsCombobox
+              value={comboboxAcademicYear}
+              isLoading={
+                Boolean(initialAcademicYearId) && isLoadingInitialAcademicYear
+              }
+              onValueChange={(academicYear) => {
+                const nextAcademicYear = academicYear ?? null
+                setSelectedAcademicYear(nextAcademicYear)
+                if (
+                  nextAcademicYear &&
+                  comboboxTerm &&
+                  comboboxTerm.academicYearId !== nextAcademicYear.id
+                ) {
+                  setSelectedTerm(null)
+                  setValue('termId', undefined)
+                }
+              }}
+            />
+          </Field>
+          <Field>
             <FieldLabel htmlFor="Pilih semester">Semester</FieldLabel>
             <Controller
               name="termId"
@@ -220,6 +263,7 @@ export default function CourseOfferingScheduleFilterForm({
               render={({ field }) => (
                 <TermsCombobox
                   value={comboboxTerm}
+                  academicYearId={comboboxAcademicYear?.id}
                   isLoading={Boolean(initialTermId) && isLoadingInitialTerm}
                   onValueChange={(term) => {
                     setSelectedTerm(term ?? null)

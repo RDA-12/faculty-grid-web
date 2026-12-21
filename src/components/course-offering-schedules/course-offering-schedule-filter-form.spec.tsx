@@ -6,6 +6,11 @@ import {
 } from 'next/navigation'
 import type { AppRouterInstance } from 'next/dist/shared/lib/app-router-context.shared-runtime'
 import { render, screen } from '../../../test/rtl-helper'
+import { AcademicYearStatus } from '@/lib/academic-years/academic-year.types'
+import {
+  useAcademicYear,
+  useAcademicYears,
+} from '@/lib/academic-years/academic-years.hook'
 import { useCourseOfferings } from '@/lib/course-offerings/course-offerings.hook'
 import { LecturerType } from '@/lib/lecturers/lecturer.types'
 import { useLecturers } from '@/lib/lecturers/lecturers.hook'
@@ -24,6 +29,11 @@ vi.mock('next/navigation', async (importOriginal) => {
     useRouter: vi.fn(),
   }
 })
+
+vi.mock('@/lib/academic-years/academic-years.hook', () => ({
+  useAcademicYears: vi.fn(),
+  useAcademicYear: vi.fn(),
+}))
 
 vi.mock('@/lib/terms/terms.hook', () => ({
   useTerms: vi.fn(),
@@ -47,6 +57,20 @@ describe('CourseOfferingScheduleFilterForm', () => {
   const useRouterMock: unknown = {
     push: pushMock,
   }
+  const year1 = {
+    id: 'year-1',
+    name: '2026/2027',
+    startDate: '2026-08-01',
+    endDate: '2027-07-31',
+    status: AcademicYearStatus.active,
+  }
+  const year2 = {
+    id: 'year-2',
+    name: '2027/2028',
+    startDate: '2027-08-01',
+    endDate: '2028-07-31',
+    status: AcademicYearStatus.planned,
+  }
   const term1 = {
     id: 'term-1',
     academicYearId: 'year-1',
@@ -54,6 +78,14 @@ describe('CourseOfferingScheduleFilterForm', () => {
     startDate: '2026-08-01',
     endDate: '2026-12-31',
     status: TermStatus.active,
+  }
+  const term2 = {
+    id: 'term-2',
+    academicYearId: 'year-2',
+    name: 'Semester Genap',
+    startDate: '2028-01-01',
+    endDate: '2028-06-30',
+    status: TermStatus.planned,
   }
   const courseOffering1 = {
     id: 'offering-1',
@@ -86,14 +118,35 @@ describe('CourseOfferingScheduleFilterForm', () => {
     vi.mocked(useSearchParams).mockReturnValue(
       new ReadonlyURLSearchParams({ pageSize: '10' }),
     )
-    vi.mocked(useTerms).mockReturnValue({
-      terms: {
-        data: [term1],
-        pagination: { page: 1, pageSize: 10, total: 1 },
+    vi.mocked(useAcademicYears).mockReturnValue({
+      academicYears: {
+        data: [year1, year2],
+        pagination: { page: 1, pageSize: 10, total: 2 },
       },
       error: null,
       isLoading: false,
       refresh: vi.fn(),
+    })
+    vi.mocked(useAcademicYear).mockReturnValue({
+      academicYear: null,
+      error: null,
+      isLoading: false,
+      refresh: vi.fn(),
+    })
+    vi.mocked(useTerms).mockImplementation((_initial, params) => {
+      const allTerms = [term1, term2]
+      const filtered = params?.academicYearId
+        ? allTerms.filter((t) => t.academicYearId === params.academicYearId)
+        : allTerms
+      return {
+        terms: {
+          data: filtered,
+          pagination: { page: 1, pageSize: 10, total: filtered.length },
+        },
+        error: null,
+        isLoading: false,
+        refresh: vi.fn(),
+      }
     })
     vi.mocked(useTerm).mockReturnValue({
       term: null,
@@ -138,6 +191,9 @@ describe('CourseOfferingScheduleFilterForm', () => {
         screen.getByTestId('CourseOfferingScheduleFilterForm'),
       ).toBeVisible()
       expect(
+        screen.getByRole('combobox', { name: 'Pilih tahun akademik' }),
+      ).toBeVisible()
+      expect(
         screen.getByRole('combobox', { name: 'Pilih semester' }),
       ).toBeVisible()
       expect(
@@ -173,10 +229,20 @@ describe('CourseOfferingScheduleFilterForm', () => {
         isLoading: false,
         refresh: vi.fn(),
       })
+      vi.mocked(useAcademicYear).mockReturnValue({
+        academicYear: year1,
+        error: null,
+        isLoading: false,
+        refresh: vi.fn(),
+      })
 
       render(<CourseOfferingScheduleFilterForm />)
 
       expect(useTerm).toHaveBeenCalledWith('term-1')
+      expect(useAcademicYear).toHaveBeenCalledWith('year-1')
+      expect(
+        screen.getByRole('combobox', { name: 'Pilih tahun akademik' }),
+      ).toHaveValue('2026/2027')
       expect(
         screen.getByRole('combobox', { name: 'Pilih semester' }),
       ).toHaveValue('Semester Ganjil')
@@ -279,6 +345,42 @@ describe('CourseOfferingScheduleFilterForm', () => {
         '/dashboard/course-offering-schedules?page=1&pageSize=25&search=algoritma',
       )
       expect(onComplete).toHaveBeenCalledOnce()
+    })
+
+    it('should cascade academic year selection to terms and clear mismatched term when academic year changes', async () => {
+      const { user } = render(<CourseOfferingScheduleFilterForm />)
+
+      await user.click(
+        screen.getByRole('combobox', { name: 'Pilih tahun akademik' }),
+      )
+      await user.click(screen.getByRole('option', { name: '2026/2027' }))
+
+      expect(useTerms).toHaveBeenLastCalledWith(undefined, {
+        search: undefined,
+        academicYearId: 'year-1',
+      })
+
+      await user.click(screen.getByRole('combobox', { name: 'Pilih semester' }))
+      expect(
+        screen.queryByRole('option', { name: 'Semester Genap' }),
+      ).not.toBeInTheDocument()
+      await user.click(screen.getByRole('option', { name: 'Semester Ganjil' }))
+      expect(
+        screen.getByRole('combobox', { name: 'Pilih semester' }),
+      ).toHaveValue('Semester Ganjil')
+
+      await user.click(
+        screen.getByRole('combobox', { name: 'Pilih tahun akademik' }),
+      )
+      await user.click(screen.getByRole('option', { name: '2027/2028' }))
+
+      expect(
+        screen.getByRole('combobox', { name: 'Pilih semester' }),
+      ).toHaveValue('')
+      expect(useTerms).toHaveBeenLastCalledWith(undefined, {
+        search: undefined,
+        academicYearId: 'year-2',
+      })
     })
   })
 })
