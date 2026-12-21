@@ -56,6 +56,12 @@ describe('StaffSearchBar', () => {
       expect(screen.getByRole('button', { name: /hapus/i })).toBeVisible()
     })
 
+    it('should show filter staff button', () => {
+      render(<StaffSearchBar />)
+
+      expect(screen.getByTestId('FilterButton')).toBeVisible()
+    })
+
     it('should show add staff button', () => {
       render(<StaffSearchBar />)
 
@@ -87,7 +93,7 @@ describe('StaffSearchBar', () => {
       expect(inputEl).toHaveValue('')
 
       expect(pushMock).toHaveBeenCalledExactlyOnceWith(
-        '/dashboard/staff?pageSize=10',
+        '/dashboard/staff?pageSize=10&page=1',
       )
     })
 
@@ -103,7 +109,29 @@ describe('StaffSearchBar', () => {
       expect(inputEl).toHaveValue('')
 
       expect(pushMock).toHaveBeenCalledExactlyOnceWith(
-        '/dashboard/staff?pageSize=10',
+        '/dashboard/staff?pageSize=10&page=1',
+      )
+    })
+
+    it('should preserve active filters when clearing search input', async () => {
+      vi.mocked(useSearchParams).mockReturnValue(
+        new ReadonlyURLSearchParams({
+          page: '3',
+          pageSize: '25',
+          search: 'siti',
+          facultyId: 'faculty-1',
+          employmentStatus: 'asn',
+        }),
+      )
+
+      const { user } = render(
+        <StaffSearchBar initialParams={{ search: 'siti' }} />,
+      )
+
+      await user.click(screen.getByRole('button', { name: /hapus/i }))
+
+      expect(pushMock).toHaveBeenCalledExactlyOnceWith(
+        '/dashboard/staff?page=1&pageSize=25&facultyId=faculty-1&employmentStatus=asn',
       )
     })
   })

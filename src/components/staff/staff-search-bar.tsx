@@ -16,6 +16,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createQueryString } from '@/lib/utils'
 import AddStaffButton from './add-staff-button'
+import FilterStaffButton from './filter-staff-button'
 
 type StaffSearchBarProps = {
   initialParams?: StaffQueryParams
@@ -61,14 +62,18 @@ export default function StaffSearchBar({ initialParams }: StaffSearchBarProps) {
             type="button"
             onClick={() => {
               reset({ search: '' })
-              const pageSize = searchParams.get('pageSize') ?? ''
-              router.push(`/dashboard/staff?pageSize=${pageSize}`)
+              const newSearchParams = createQueryString(searchParams, [
+                { key: 'page', value: '1' },
+                { key: 'search', value: undefined },
+              ])
+              router.push(`/dashboard/staff?${newSearchParams}`)
             }}
           >
             Hapus
           </InputGroupButton>
         </InputGroupAddon>
       </InputGroup>
+      <FilterStaffButton />
       <AddStaffButton />
     </div>
   )
